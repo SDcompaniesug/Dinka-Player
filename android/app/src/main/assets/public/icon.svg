@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#09090b"/>
+  <circle cx="256" cy="256" r="184" stroke="url(#gold)" stroke-width="14" stroke-dasharray="920 240" stroke-linecap="round" transform="rotate(-48 256 256)"/>
+  <circle cx="256" cy="256" r="144" stroke="url(#titanium)" stroke-width="14" stroke-dasharray="720 200" stroke-linecap="round" transform="rotate(-48 256 256)"/>
+  <circle cx="256" cy="256" r="104" stroke="url(#gold)" stroke-width="14" stroke-dasharray="520 150" stroke-linecap="round" transform="rotate(-48 256 256)"/>
+  <circle cx="256" cy="256" r="64" stroke="url(#titanium)" stroke-width="14" stroke-dasharray="310 100" stroke-linecap="round" transform="rotate(-48 256 256)"/>
+  <path d="M180 144L256 286L332 144" stroke="url(#gold)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="gold" x1="96" y1="96" x2="416" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f3d59b"/>
+      <stop offset="50%" stop-color="#d4a359"/>
+      <stop offset="100%" stop-color="#9e7438"/>
+    </linearGradient>
+    <linearGradient id="titanium" x1="416" y1="96" x2="96" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#d4d4d8"/>
+      <stop offset="100%" stop-color="#71717a"/>
+    </linearGradient>
+  </defs>
+</svg>

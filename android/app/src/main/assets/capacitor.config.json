@@ -1,0 +1,22 @@
+{
+	"appId": "com.vesper.audio",
+	"appName": "Vesper Audio",
+	"webDir": "dist",
+	"backgroundColor": "#09090b",
+	"android": {
+		"allowMixedContent": true,
+		"backgroundColor": "#09090b"
+	},
+	"plugins": {
+		"SplashScreen": {
+			"launchShowDuration": 1800,
+			"launchAutoHide": true,
+			"backgroundColor": "#09090b",
+			"androidSplashResourceName": "splash",
+			"androidScaleType": "CENTER_INSIDE",
+			"showSpinner": false,
+			"splashFullScreen": true,
+			"splashImmersive": true
+		}
+	}
+}
