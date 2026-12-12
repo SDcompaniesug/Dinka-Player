@@ -1,16 +1,21 @@
 import React, {useRef, useState} from 'react';
 import {
   ArrowLeft,
+  ArrowLeftRight,
+  AudioLines,
   Check,
+  ChevronRight,
   FolderOpen,
+  History,
   Image as ImageIcon,
+  Infinity as InfinityIcon,
   Info,
+  Palette,
   RotateCcw,
   Share2,
   ShieldCheck,
   Star,
   Trash2,
-  X,
 } from 'lucide-react';
 import {THEME_OPTIONS} from '../lib/themeEngine';
 import type {AudioEngineSettings} from '../types/audio';
@@ -31,6 +36,8 @@ interface SettingsViewProps {
   onBack: () => void;
 }
 
+type InfoDialogKind = 'about' | 'privacy' | 'rate' | 'share' | null;
+
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   hasCustomWallpaper,
@@ -46,7 +53,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onBack,
 }) => {
   const wallpaperInputRef = useRef<HTMLInputElement | null>(null);
-  const [infoModal, setInfoModal] = useState<'about' | 'privacy' | null>(null);
+  const [infoModal, setInfoModal] = useState<InfoDialogKind>(null);
 
   const handleShareApp = async () => {
     const shareText =
@@ -145,9 +152,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           <div className="pt-1 flex items-center justify-between gap-3">
-            <span className="text-sm font-medium text-white">
-              Dynamic Wallpaper &amp; Art Colors
-            </span>
+            <div className="flex items-center gap-3 min-w-0">
+              <Palette
+                className="w-4 h-4 shrink-0"
+                style={{color: accentColor}}
+              />
+              <span className="text-sm font-medium text-white truncate">
+                Dynamic Wallpaper &amp; Art Colors
+              </span>
+            </div>
             <button
               type="button"
               role="switch"
@@ -259,9 +272,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </h2>
 
           <div className="space-y-1.5">
-            <div className="flex justify-between text-sm font-medium text-white">
-              <span>Seamless Crossfade</span>
-              <span className="font-mono-nums text-xs" style={{color: accentColor}}>
+            <div className="flex items-center justify-between text-sm font-medium text-white">
+              <div className="flex items-center gap-3">
+                <ArrowLeftRight
+                  className="w-4 h-4 shrink-0"
+                  style={{color: accentColor}}
+                />
+                <span>Seamless Crossfade</span>
+              </div>
+              <span
+                className="font-mono-nums text-xs"
+                style={{color: accentColor}}
+              >
                 {settings.crossfadeSeconds === 0
                   ? 'Off'
                   : `${settings.crossfadeSeconds}s`}
@@ -286,6 +308,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {[
             {
               title: 'Live Audio Visualizer',
+              icon: AudioLines,
               checked: settings.visualizerEnabled,
               toggle: () =>
                 onUpdateSettings({
@@ -295,6 +318,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             },
             {
               title: 'Gapless Transitions',
+              icon: InfinityIcon,
               checked: settings.gaplessEnabled,
               toggle: () =>
                 onUpdateSettings({
@@ -304,6 +328,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             },
             {
               title: 'Resume Last Track on Launch',
+              icon: History,
               checked: settings.resumeOnLaunch,
               toggle: () =>
                 onUpdateSettings({
@@ -311,32 +336,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   resumeOnLaunch: !settings.resumeOnLaunch,
                 }),
             },
-          ].map((row) => (
-            <div
-              key={row.title}
-              className="flex items-center justify-between gap-3 pt-1"
-            >
-              <span className="text-sm font-medium text-white">{row.title}</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={row.checked}
-                onClick={row.toggle}
-                className="w-12 h-7 rounded-full p-1 transition-colors shrink-0"
-                style={{
-                  backgroundColor: row.checked
-                    ? accentColor
-                    : 'rgba(255,255,255,0.18)',
-                }}
+          ].map((row) => {
+            const RowIcon = row.icon;
+            return (
+              <div
+                key={row.title}
+                className="flex items-center justify-between gap-3 pt-1"
               >
-                <span
-                  className={`block w-5 h-5 rounded-full bg-[#0B0D14] transition-transform ${
-                    row.checked ? 'translate-x-5' : ''
-                  }`}
-                />
-              </button>
-            </div>
-          ))}
+                <div className="flex items-center gap-3 min-w-0">
+                  <RowIcon
+                    className="w-4 h-4 shrink-0"
+                    style={{color: accentColor}}
+                  />
+                  <span className="text-sm font-medium text-white truncate">
+                    {row.title}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={row.checked}
+                  onClick={row.toggle}
+                  className="w-12 h-7 rounded-full p-1 transition-colors shrink-0"
+                  style={{
+                    backgroundColor: row.checked
+                      ? accentColor
+                      : 'rgba(255,255,255,0.18)',
+                  }}
+                >
+                  <span
+                    className={`block w-5 h-5 rounded-full bg-[#0B0D14] transition-transform ${
+                      row.checked ? 'translate-x-5' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+            );
+          })}
         </section>
 
         {/* Library & Storage (No slider/progress line, no subtext) */}
@@ -352,7 +388,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onClick={onRescanLibrary}
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-black/25 hover:bg-white/10 text-sm font-medium text-white transition-colors"
             >
-              <FolderOpen className="w-4 h-4" />
+              <FolderOpen className="w-4 h-4" style={{color: accentColor}} />
               <span>{isScanning ? 'Scanning...' : 'Rescan Audio Library'}</span>
             </button>
 
@@ -370,50 +406,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <PWAInstallButton />
         </section>
 
-        {/* App & Info */}
-        <section className={`rounded-3xl p-5 space-y-2 ${cardClass}`}>
-          <h2 className="font-display text-base font-semibold text-white pb-1">
+        {/* App & Info with left icons + small right chevron */}
+        <section className={`rounded-3xl p-5 space-y-1 ${cardClass}`}>
+          <h2 className="font-display text-base font-semibold text-white pb-1.5">
             App &amp; Info
           </h2>
 
-          <button
-            type="button"
-            onClick={() => setInfoModal('about')}
-            className="w-full flex items-center gap-3.5 px-2 py-2.5 rounded-xl text-sm font-medium text-white hover:bg-white/10 transition-colors"
-          >
-            <Info className="w-4 h-4 shrink-0" style={{color: accentColor}} />
-            <span>About</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setInfoModal('privacy')}
-            className="w-full flex items-center gap-3.5 px-2 py-2.5 rounded-xl text-sm font-medium text-white hover:bg-white/10 transition-colors"
-          >
-            <ShieldCheck
-              className="w-4 h-4 shrink-0"
-              style={{color: accentColor}}
-            />
-            <span>Privacy &amp; Policy</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onShowToast('Thanks for rating Vesper Music!')}
-            className="w-full flex items-center gap-3.5 px-2 py-2.5 rounded-xl text-sm font-medium text-white hover:bg-white/10 transition-colors"
-          >
-            <Star className="w-4 h-4 shrink-0" style={{color: accentColor}} />
-            <span>Rate App</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleShareApp()}
-            className="w-full flex items-center gap-3.5 px-2 py-2.5 rounded-xl text-sm font-medium text-white hover:bg-white/10 transition-colors"
-          >
-            <Share2 className="w-4 h-4 shrink-0" style={{color: accentColor}} />
-            <span>Share App</span>
-          </button>
+          {[
+            {id: 'about' as const, label: 'About', icon: Info},
+            {id: 'privacy' as const, label: 'Privacy & Policy', icon: ShieldCheck},
+            {id: 'rate' as const, label: 'Rate App', icon: Star},
+            {id: 'share' as const, label: 'Share App', icon: Share2},
+          ].map((item) => {
+            const IconComp = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setInfoModal(item.id)}
+                className="w-full flex items-center gap-3.5 px-2 py-2.5 rounded-xl text-sm font-medium text-white hover:bg-white/10 transition-colors"
+              >
+                <IconComp
+                  className="w-4 h-4 shrink-0"
+                  style={{color: accentColor}}
+                />
+                <span className="flex-1 text-left">{item.label}</span>
+                <ChevronRight className="w-4 h-4 text-zinc-400 shrink-0" />
+              </button>
+            );
+          })}
         </section>
 
         {/* Developer Credits with Real Vector Icons */}
@@ -458,39 +479,67 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </section>
       </div>
 
-      {/* About / Privacy Modal */}
+      {/* Centered Material 3 Dialogs matching screenshot */}
       {infoModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-5">
-          <div className="w-full max-w-sm rounded-3xl bg-[#151824] p-5 shadow-2xl space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-semibold text-white">
-                {infoModal === 'about'
-                  ? 'About Vesper Music'
-                  : 'Privacy & Policy'}
-              </h3>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-6"
+          onClick={() => setInfoModal(null)}
+        >
+          <div
+            className="w-full max-w-[330px] rounded-[28px] bg-[#1A1D28] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="font-display text-[22px] font-normal text-white leading-snug">
+              {infoModal === 'about' && 'About Vesper Music'}
+              {infoModal === 'privacy' && 'Privacy & Policy'}
+              {infoModal === 'rate' && 'Rate Vesper Music'}
+              {infoModal === 'share' && 'Share Vesper Music'}
+            </h3>
+
+            <p className="mt-3.5 text-sm text-zinc-300 leading-relaxed">
+              {infoModal === 'about' &&
+                'Vesper Music v2.0 is an offline lossless music player supporting FLAC, ALAC, WAV, AIFF, OPUS, M4A, AAC, and MP3 with seamless crossfade, synced lyrics, dynamic themes, and background playback. Developed by AndroidCus.'}
+              {infoModal === 'privacy' &&
+                'Vesper Music runs 100% offline on your device. Your audio files and playlists never leave your phone. Storage permission reads local songs and artwork, and notification permission powers background playback controls with zero analytics or ads.'}
+              {infoModal === 'rate' &&
+                'Enjoying Vesper Music? Rate the app to support future offline lossless audio improvements and new dynamic themes.'}
+              {infoModal === 'share' &&
+                'Share Vesper Music with friends so they can enjoy local lossless audio playback, custom wallpapers, and synced lyrics.'}
+            </p>
+
+            <div className="mt-6 flex items-center justify-end gap-2">
+              {(infoModal === 'rate' || infoModal === 'share') && (
+                <button
+                  type="button"
+                  onClick={() => setInfoModal(null)}
+                  className="px-4 py-2 rounded-full text-sm font-semibold hover:bg-white/5 transition-colors"
+                  style={{color: accentColor}}
+                >
+                  Cancel
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() => setInfoModal(null)}
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-white"
+                onClick={() => {
+                  const kind = infoModal;
+                  setInfoModal(null);
+                  if (kind === 'rate') {
+                    onShowToast('Thanks for supporting Vesper Music!');
+                  } else if (kind === 'share') {
+                    void handleShareApp();
+                  }
+                }}
+                className="px-4 py-2 rounded-full text-sm font-semibold hover:bg-white/5 transition-colors"
+                style={{color: accentColor}}
               >
-                <X className="w-4 h-4" />
+                {infoModal === 'rate'
+                  ? 'Rate'
+                  : infoModal === 'share'
+                    ? 'Share'
+                    : 'Close'}
               </button>
             </div>
-            {infoModal === 'about' ? (
-              <p className="text-xs text-zinc-300 leading-relaxed">
-                Vesper Music v2.0 is an offline local lossless music player
-                supporting FLAC, ALAC, WAV, AIFF, OPUS, M4A, AAC, and MP3 with
-                seamless crossfade, synced lyrics, dynamic themes, and
-                background playback. Developed by AndroidCus.
-              </p>
-            ) : (
-              <p className="text-xs text-zinc-300 leading-relaxed">
-                Vesper Music operates 100% offline on your device. Audio files
-                and playlists never leave your device. Storage access is used
-                only to read local music and artwork, and notification access is
-                used only for background playback controls.
-              </p>
-            )}
           </div>
         </div>
       )}

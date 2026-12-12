@@ -68,8 +68,7 @@ fun SettingsScreen(
 ) {
     val palette = LocalVesperPalette.current
     val context = LocalContext.current
-    var showAboutDialog by remember { mutableStateOf(false) }
-    var showPrivacyDialog by remember { mutableStateOf(false) }
+    var activeInfoDialog by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -169,6 +168,7 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
                     SettingsToggleRow(
+                        iconRes = R.drawable.ic_palette,
                         title = "Dynamic Wallpaper & Art Colors",
                         checked = settings.dynamicColorsEnabled,
                         onCheckedChange = {
@@ -250,13 +250,25 @@ fun SettingsScreen(
             // Playback & Audio Settings
             item {
                 SectionCard(title = "Playback & Audio") {
-                    Text(
-                        text = if (settings.crossfadeSeconds == 0) "Seamless Crossfade: Off"
-                        else "Seamless Crossfade: ${settings.crossfadeSeconds}s",
-                        color = palette.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_crossfade),
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = if (settings.crossfadeSeconds == 0) "Seamless Crossfade: Off"
+                            else "Seamless Crossfade: ${settings.crossfadeSeconds}s",
+                            color = palette.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                     Slider(
                         value = settings.crossfadeSeconds.toFloat(),
                         onValueChange = {
@@ -272,6 +284,7 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(6.dp))
                     SettingsToggleRow(
+                        iconRes = R.drawable.ic_visualizer,
                         title = "Live Audio Visualizer",
                         checked = settings.visualizerEnabled,
                         onCheckedChange = {
@@ -280,6 +293,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     SettingsToggleRow(
+                        iconRes = R.drawable.ic_gapless,
                         title = "Gapless Transitions",
                         checked = settings.gaplessEnabled,
                         onCheckedChange = {
@@ -288,6 +302,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     SettingsToggleRow(
+                        iconRes = R.drawable.ic_history,
                         title = "Resume Last Track on Launch",
                         checked = settings.resumeOnLaunch,
                         onCheckedChange = {
@@ -308,58 +323,40 @@ fun SettingsScreen(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_refresh),
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
                         Text("Rescan Device Audio Library", fontWeight = FontWeight.Medium)
                     }
                 }
             }
 
-            // About, Privacy & Policy, Rate App, Share App
+            // About, Privacy & Policy, Rate App, Share App with right chevrons + centered Android dialogs
             item {
                 SectionCard(title = "App & Info") {
                     SettingsActionRow(
                         iconRes = R.drawable.ic_info,
                         label = "About",
-                        onClick = { showAboutDialog = true }
+                        onClick = { activeInfoDialog = "about" }
                     )
                     SettingsActionRow(
                         iconRes = R.drawable.ic_shield,
                         label = "Privacy & Policy",
-                        onClick = { showPrivacyDialog = true }
+                        onClick = { activeInfoDialog = "privacy" }
                     )
                     SettingsActionRow(
                         iconRes = R.drawable.ic_star,
                         label = "Rate App",
-                        onClick = {
-                            val marketIntent = Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("market://details?id=${context.packageName}")
-                            )
-                            val webIntent = Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("https://play.google.com/store/apps/details?id=${context.packageName}")
-                            )
-                            val opened = runCatching { context.startActivity(marketIntent); true }
-                                .getOrElse {
-                                    runCatching { context.startActivity(webIntent); true }.getOrDefault(false)
-                                }
-                            if (!opened) {
-                                Toast.makeText(context, "Thanks for supporting Vesper Music!", Toast.LENGTH_SHORT).show()
-                            }
-                        }
+                        onClick = { activeInfoDialog = "rate" }
                     )
                     SettingsActionRow(
                         iconRes = R.drawable.ic_share,
                         label = "Share App",
-                        onClick = {
-                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(
-                                    Intent.EXTRA_TEXT,
-                                    "Listen to lossless offline audio with Vesper Music! Contact developer: https://t.me/androidcus"
-                                )
-                            }
-                            context.startActivity(Intent.createChooser(sendIntent, "Share Vesper Music"))
-                        }
+                        onClick = { activeInfoDialog = "share" }
                     )
                 }
             }
@@ -434,44 +431,187 @@ fun SettingsScreen(
         }
     }
 
-    if (showAboutDialog) {
-        AlertDialog(
-            onDismissRequest = { showAboutDialog = false },
-            containerColor = Color(0xFF151822),
-            titleContentColor = Color.White,
-            textContentColor = Color(0xFFD4D4D8),
-            title = { Text("About Vesper Music", fontWeight = FontWeight.SemiBold) },
-            text = {
-                Text(
-                    "Vesper Music v2.0\n\nOffline local lossless music player supporting FLAC, ALAC, WAV, AIFF, OPUS, M4A, AAC, and MP3 with seamless crossfade, synced lyrics, dynamic themes, and background playback.\n\nDeveloped by AndroidCus.",
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showAboutDialog = false }) { Text("Close") }
-            }
-        )
-    }
+    when (activeInfoDialog) {
+        "about" -> {
+            AlertDialog(
+                onDismissRequest = { activeInfoDialog = null },
+                shape = RoundedCornerShape(28.dp),
+                containerColor = Color(0xFF1A1D28),
+                titleContentColor = Color.White,
+                textContentColor = Color(0xFFD4D4D8),
+                title = {
+                    Text(
+                        text = "About Vesper Music",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Normal
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Vesper Music v2.0 is an offline lossless music player supporting FLAC, ALAC, WAV, AIFF, OPUS, M4A, AAC, and MP3 with seamless crossfade, synced lyrics, dynamic themes, and background playback. Developed by AndroidCus.",
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { activeInfoDialog = null }) {
+                        Text(
+                            text = "Close",
+                            color = palette.accent,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            )
+        }
 
-    if (showPrivacyDialog) {
-        AlertDialog(
-            onDismissRequest = { showPrivacyDialog = false },
-            containerColor = Color(0xFF151822),
-            titleContentColor = Color.White,
-            textContentColor = Color(0xFFD4D4D8),
-            title = { Text("Privacy & Policy", fontWeight = FontWeight.SemiBold) },
-            text = {
-                Text(
-                    "Vesper Music operates 100% offline on your device.\n\n• Audio files and playlists never leave your phone.\n• Storage permission is used strictly to read local audio metadata and cover art.\n• Notification permission is used strictly to display media playback controls.\n• Zero analytics, zero ads, and zero personal data collection.",
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showPrivacyDialog = false }) { Text("Close") }
-            }
-        )
+        "privacy" -> {
+            AlertDialog(
+                onDismissRequest = { activeInfoDialog = null },
+                shape = RoundedCornerShape(28.dp),
+                containerColor = Color(0xFF1A1D28),
+                titleContentColor = Color.White,
+                textContentColor = Color(0xFFD4D4D8),
+                title = {
+                    Text(
+                        text = "Privacy & Policy",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Normal
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Vesper Music runs 100% offline on your device. Your audio files and playlists never leave your phone. Storage permission reads local songs and artwork, and notification permission powers background playback controls with zero analytics or ads.",
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { activeInfoDialog = null }) {
+                        Text(
+                            text = "Close",
+                            color = palette.accent,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            )
+        }
+
+        "rate" -> {
+            AlertDialog(
+                onDismissRequest = { activeInfoDialog = null },
+                shape = RoundedCornerShape(28.dp),
+                containerColor = Color(0xFF1A1D28),
+                titleContentColor = Color.White,
+                textContentColor = Color(0xFFD4D4D8),
+                title = {
+                    Text(
+                        text = "Rate Vesper Music",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Normal
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Enjoying Vesper Music? Rate the app to support future offline lossless audio improvements and new dynamic themes.",
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp
+                    )
+                },
+                dismissButton = {
+                    TextButton(onClick = { activeInfoDialog = null }) {
+                        Text(
+                            text = "Cancel",
+                            color = palette.accent,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            activeInfoDialog = null
+                            val marketIntent = Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("market://details?id=${context.packageName}")
+                            )
+                            val webIntent = Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://play.google.com/store/apps/details?id=${context.packageName}")
+                            )
+                            val opened = runCatching { context.startActivity(marketIntent); true }
+                                .getOrElse {
+                                    runCatching { context.startActivity(webIntent); true }.getOrDefault(false)
+                                }
+                            if (!opened) {
+                                Toast.makeText(context, "Thanks for supporting Vesper Music!", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    ) {
+                        Text(
+                            text = "Rate",
+                            color = palette.accent,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            )
+        }
+
+        "share" -> {
+            AlertDialog(
+                onDismissRequest = { activeInfoDialog = null },
+                shape = RoundedCornerShape(28.dp),
+                containerColor = Color(0xFF1A1D28),
+                titleContentColor = Color.White,
+                textContentColor = Color(0xFFD4D4D8),
+                title = {
+                    Text(
+                        text = "Share Vesper Music",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Normal
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Share Vesper Music with friends so they can enjoy local lossless audio playback, custom wallpapers, and synced lyrics.",
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp
+                    )
+                },
+                dismissButton = {
+                    TextButton(onClick = { activeInfoDialog = null }) {
+                        Text(
+                            text = "Cancel",
+                            color = palette.accent,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            activeInfoDialog = null
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    "Listen to lossless offline audio with Vesper Music! Contact developer: https://t.me/androidcus"
+                                )
+                            }
+                            context.startActivity(Intent.createChooser(sendIntent, "Share Vesper Music"))
+                        }
+                    ) {
+                        Text(
+                            text = "Share",
+                            color = palette.accent,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -500,6 +640,7 @@ private fun SectionCard(
 
 @Composable
 private fun SettingsToggleRow(
+    iconRes: Int,
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
@@ -510,6 +651,13 @@ private fun SettingsToggleRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        Icon(
+            painter = painterResource(id = iconRes),
+            contentDescription = null,
+            tint = palette.accent,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = title,
             color = palette.textPrimary,
@@ -556,7 +704,14 @@ private fun SettingsActionRow(
             text = label,
             color = palette.textPrimary,
             fontSize = 14.sp,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            painter = painterResource(id = R.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = palette.textSecondary,
+            modifier = Modifier.size(18.dp)
         )
     }
 }
