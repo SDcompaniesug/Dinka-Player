@@ -2,13 +2,14 @@ package com.vesper.music.player
 
 import android.content.ComponentName
 import android.content.Context
-import android.media.audiofx.Visualizer
+import android.content.Intent
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.vesper.music.data.PaletteExtractor
 import com.vesper.music.model.AudioTrack
 import com.vesper.music.model.RepeatMode
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +30,6 @@ class VesperPlayerController(
     private var controller: MediaController? = null
     private var progressJob: Job? = null
     private var sleepJob: Job? = null
-    private var visualizer: Visualizer? = null
 
     private val _queue = MutableStateFlow<List<AudioTrack>>(emptyList())
     val queue: StateFlow<List<AudioTrack>> = _queue.asStateFlow()
@@ -73,6 +73,14 @@ class VesperPlayerController(
                 val ctrl = future.get()
                 controller = ctrl
                 ctrl.repeatMode = Player.REPEAT_MODE_ALL
+                // Sync state if service was already playing in background
+                _isPlaying.value = ctrl.isPlaying
+                ctrl.currentMediaItem?.mediaId?.toLongOrNull()?.let { playingId ->
+                    _queue.value.firstOrNull { it.id == playingId }?.let { t ->
+                        _currentTrack.value = t
+                        _durationMs.value = t.durationMs
+                    }
+                }
                 attachListeners(ctrl)
                 startProgressLoop()
             }
@@ -109,14 +117,12 @@ class VesperPlayerController(
                     _positionMs.value = pos
                     _durationMs.value = dur
 
-                    // Enforce A-B Loop
                     val a = abStartMs
                     val b = abEndMs
                     if (a != null && b != null && b > a && pos >= b) {
                         ctrl.seekTo(a)
                     }
 
-                    // Crossfade envelope near track end
                     if (crossfadeSeconds > 0 && dur > 4000L && ctrl.isPlaying) {
                         val remMs = dur - pos
                         val cfMs = crossfadeSeconds * 1000L
@@ -133,7 +139,6 @@ class VesperPlayerController(
                         ctrl.volume = 1f
                     }
 
-                    // Update visualizer bars safely
                     if (ctrl.isPlaying) {
                         tick++
                         updateReactiveSpectrum(tick)
@@ -155,6 +160,22 @@ class VesperPlayerController(
         _spectrumBars.value = next
     }
 
+    private fun buildMediaItem(track: AudioTrack, artworkBytes: ByteArray? = null): MediaItem {
+        val metaBuilder = MediaMetadata.Builder()
+            .setTitle(track.title)
+            .setArtist(track.artist)
+            .setAlbumTitle(track.album)
+            .setArtworkUri(track.contentUri)
+        if (artworkBytes != null) {
+            metaBuilder.setArtworkData(artworkBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+        }
+        return MediaItem.Builder()
+            .setMediaId(track.id.toString())
+            .setUri(track.contentUri)
+            .setMediaMetadata(metaBuilder.build())
+            .build()
+    }
+
     fun playTracks(tracks: List<AudioTrack>, startIndex: Int = 0, speed: Float = 1.0f) {
         if (tracks.isEmpty()) return
         val ctrl = controller ?: return
@@ -166,25 +187,59 @@ class VesperPlayerController(
         abStartMs = null
         abEndMs = null
 
-        val items = tracks.map { track ->
-            val meta = MediaMetadata.Builder()
-                .setTitle(track.title)
-                .setArtist(track.artist)
-                .setAlbumTitle(track.album)
-                .setArtworkUri(track.albumArtUri)
-                .build()
-            MediaItem.Builder()
-                .setMediaId(track.id.toString())
-                .setUri(track.contentUri)
-                .setMediaMetadata(meta)
-                .build()
+        runCatching {
+            context.startService(Intent(context, VesperPlaybackService::class.java))
         }
 
-        ctrl.setMediaItems(items, safeIndex, 0L)
-        ctrl.setPlaybackSpeed(speed)
-        ctrl.prepare()
-        ctrl.play()
-        onTrackChangedCallback?.invoke(chosen)
+        scope.launch {
+            val artBytes = PaletteExtractor.loadAlbumArtBytes(context, chosen, 512)
+            val items = tracks.mapIndexed { index, track ->
+                buildMediaItem(track, if (index == safeIndex) artBytes else null)
+            }
+            ctrl.setMediaItems(items, safeIndex, 0L)
+            ctrl.setPlaybackSpeed(speed)
+            ctrl.prepare()
+            ctrl.play()
+            onTrackChangedCallback?.invoke(chosen)
+        }
+    }
+
+    fun playNext(track: AudioTrack) {
+        val ctrl = controller ?: return
+        val currentQueue = _queue.value.toMutableList()
+        if (currentQueue.isEmpty()) {
+            playTracks(listOf(track), 0)
+            return
+        }
+        val insertIndex = (ctrl.currentMediaItemIndex + 1).coerceIn(0, currentQueue.size)
+        currentQueue.add(insertIndex, track)
+        _queue.value = currentQueue
+        scope.launch {
+            val artBytes = PaletteExtractor.loadAlbumArtBytes(context, track, 512)
+            ctrl.addMediaItem(insertIndex, buildMediaItem(track, artBytes))
+        }
+    }
+
+    fun addToQueue(track: AudioTrack) {
+        val ctrl = controller ?: return
+        val currentQueue = _queue.value.toMutableList()
+        if (currentQueue.isEmpty()) {
+            playTracks(listOf(track), 0)
+            return
+        }
+        currentQueue.add(track)
+        _queue.value = currentQueue
+        scope.launch {
+            val artBytes = PaletteExtractor.loadAlbumArtBytes(context, track, 512)
+            ctrl.addMediaItem(buildMediaItem(track, artBytes))
+        }
+    }
+
+    fun updateTrackInQueue(updated: AudioTrack) {
+        _queue.value = _queue.value.map { if (it.id == updated.id) updated else it }
+        if (_currentTrack.value?.id == updated.id) {
+            _currentTrack.value = updated
+        }
     }
 
     fun togglePlayPause() {
@@ -265,7 +320,6 @@ class VesperPlayerController(
     fun release() {
         progressJob?.cancel()
         sleepJob?.cancel()
-        runCatching { visualizer?.release() }
         controller?.release()
         controller = null
     }

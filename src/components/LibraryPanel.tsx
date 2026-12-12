@@ -3,18 +3,25 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  ArrowUpDown,
   Disc3,
   Download,
   FileAudio,
   Folder,
+  Heart,
+  Info,
+  LayoutGrid,
+  List,
   ListPlus,
+  MoreVertical,
   Pencil,
   Play,
   Plus,
   Trash2,
+  X,
 } from 'lucide-react';
 import {formatDuration} from '../lib/audioMetadata';
-import type {HomeTab, Playlist, Track} from '../types/audio';
+import type {HomeTab, Playlist, SortOrder, Track} from '../types/audio';
 import {AudioVisualizerCanvas} from './AudioVisualizerCanvas';
 
 interface LibraryPanelProps {
@@ -27,13 +34,18 @@ interface LibraryPanelProps {
   activeTab: HomeTab;
   selectedPlaylistId: string | null;
   searchQuery: string;
+  sortOrder: SortOrder;
+  foldersGridView: boolean;
   accentColor: string;
-  accentSecondary: string;
   cardClass: string;
+  onSortChange: (order: SortOrder) => void;
+  onToggleFoldersView: () => void;
   onSelectPlaylist: (id: string | null) => void;
   onPickFiles: (files: FileList) => void;
   onPlayTrack: (track: Track, list?: Track[]) => void;
+  onPlayNext: (track: Track) => void;
   onAddToQueue: (track: Track) => void;
+  onToggleFavorite: (trackId: string) => void;
   onDeleteTrack: (trackId: string) => void;
   onEditTrack: (track: Track) => void;
   onCreatePlaylist: (name: string) => void;
@@ -47,6 +59,12 @@ interface LibraryPanelProps {
   onExportPlaylistM3u: (playlist: Playlist) => void;
 }
 
+const SORT_LABELS: Record<SortOrder, string> = {
+  'date-desc': 'Newest',
+  'date-asc': 'Oldest',
+  'title-asc': 'Title A–Z',
+};
+
 export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   tracks,
   playlists,
@@ -57,13 +75,18 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   activeTab,
   selectedPlaylistId,
   searchQuery,
+  sortOrder,
+  foldersGridView,
   accentColor,
-  accentSecondary,
   cardClass,
+  onSortChange,
+  onToggleFoldersView,
   onSelectPlaylist,
   onPickFiles,
   onPlayTrack,
+  onPlayNext,
   onAddToQueue,
+  onToggleFavorite,
   onDeleteTrack,
   onEditTrack,
   onCreatePlaylist,
@@ -75,22 +98,35 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
+  const [sheetTrack, setSheetTrack] = useState<Track | null>(null);
+  const [detailsTrack, setDetailsTrack] = useState<Track | null>(null);
 
   const filteredTracks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return tracks;
-    return tracks.filter(
-      (t) =>
-        t.title.toLowerCase().includes(q) ||
-        t.artist.toLowerCase().includes(q) ||
-        t.album.toLowerCase().includes(q) ||
-        (t.folder || '').toLowerCase().includes(q) ||
-        t.format.toLowerCase().includes(q),
-    );
-  }, [tracks, searchQuery]);
+    const matched = !q
+      ? tracks
+      : tracks.filter(
+          (t) =>
+            t.title.toLowerCase().includes(q) ||
+            t.artist.toLowerCase().includes(q) ||
+            t.album.toLowerCase().includes(q) ||
+            (t.folder || '').toLowerCase().includes(q) ||
+            t.format.toLowerCase().includes(q),
+        );
+    const copy = [...matched];
+    if (sortOrder === 'date-desc') {
+      copy.sort((a, b) => (b.dateAdded || 0) - (a.dateAdded || 0));
+    } else if (sortOrder === 'date-asc') {
+      copy.sort((a, b) => (a.dateAdded || 0) - (b.dateAdded || 0));
+    } else {
+      copy.sort((a, b) => a.title.localeCompare(b.title));
+    }
+    return copy;
+  }, [tracks, searchQuery, sortOrder]);
 
-  const losslessTracks = useMemo(
-    () => filteredTracks.filter((t) => t.isLossless),
+  const favoriteTracks = useMemo(
+    () => filteredTracks.filter((t) => t.favorite),
     [filteredTracks],
   );
 
@@ -184,7 +220,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     return (
       <div
         key={`${track.id}-${playlistCtx?.index ?? 'lib'}`}
-        className="group flex items-center gap-3 px-3 py-2.5 rounded-2xl transition-colors"
+        className="group flex items-center gap-2.5 px-2.5 py-2 rounded-2xl transition-colors"
         style={
           isCurrent
             ? {backgroundColor: `${accentColor}22`}
@@ -225,31 +261,13 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           >
             {track.title}
           </div>
-          <div className="mt-0.5 text-xs text-zinc-400 truncate font-mono-nums">
-            {track.artist} · {track.format} · {formatDuration(track.duration)}
+          <div className="mt-0.5 text-xs text-zinc-400 truncate">
+            {track.artist} · {track.format}
           </div>
         </button>
 
         <div className="flex items-center gap-0.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => onAddToQueue(track)}
-            aria-label="Add to queue"
-            className="w-9 h-9 flex items-center justify-center rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
-          >
-            <ListPlus className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onEditTrack(track)}
-            aria-label="Add to playlist or edit track"
-            className="w-9 h-9 flex items-center justify-center rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
-          >
-            <Pencil className="w-3.5 h-3.5" />
-          </button>
-
-          {playlistCtx ? (
+          {playlistCtx && (
             <>
               <button
                 type="button"
@@ -262,7 +280,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                   )
                 }
                 aria-label="Move track up"
-                className="w-8 h-9 flex items-center justify-center rounded-xl text-zinc-400 hover:text-white disabled:opacity-30"
+                className="w-7 h-9 flex items-center justify-center rounded-xl text-zinc-400 hover:text-white disabled:opacity-30"
               >
                 <ArrowUp className="w-3.5 h-3.5" />
               </button>
@@ -277,7 +295,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                   )
                 }
                 aria-label="Move track down"
-                className="w-8 h-9 flex items-center justify-center rounded-xl text-zinc-400 hover:text-white disabled:opacity-30"
+                className="w-7 h-9 flex items-center justify-center rounded-xl text-zinc-400 hover:text-white disabled:opacity-30"
               >
                 <ArrowDown className="w-3.5 h-3.5" />
               </button>
@@ -287,21 +305,37 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                   onRemoveFromPlaylist(playlistCtx.playlistId, track.id)
                 }
                 aria-label="Remove from playlist"
-                className="w-8 h-9 flex items-center justify-center rounded-xl text-zinc-400 hover:text-rose-400"
+                className="w-7 h-9 flex items-center justify-center rounded-xl text-zinc-400 hover:text-rose-400"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onDeleteTrack(track.id)}
-              aria-label="Remove track"
-              className="w-8 h-9 flex items-center justify-center rounded-xl text-zinc-500 hover:text-rose-400 hover:bg-white/10 transition-colors"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => onToggleFavorite(track.id)}
+            aria-label={track.favorite ? 'Remove favorite' : 'Add favorite'}
+            className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-white/10 transition-colors"
+            style={{color: track.favorite ? accentColor : '#a1a1aa'}}
+          >
+            <Heart
+              className={`w-4 h-4 ${track.favorite ? 'fill-current' : ''}`}
+            />
+          </button>
+
+          <span className="text-xs text-zinc-400 font-mono-nums tabular-nums px-1">
+            {formatDuration(track.duration)}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setSheetTrack(track)}
+            aria-label="Song options"
+            className="w-9 h-9 flex items-center justify-center rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
+          >
+            <MoreVertical className="w-4 h-4" />
+          </button>
         </div>
       </div>
     );
@@ -315,13 +349,13 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       }}
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
-      className={`space-y-5 pb-28 transition-colors ${
+      className={`space-y-4 pb-28 transition-colors ${
         isDragging ? 'ring-2 ring-white/30 rounded-3xl' : ''
       }`}
     >
       {/* HOME TAB */}
       {activeTab === 'home' && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           {visualizerEnabled && isPlaying && (
             <div className={`rounded-3xl p-4 space-y-2 ${cardClass}`}>
               <div className="text-xs font-medium text-zinc-400">
@@ -337,52 +371,6 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               </div>
             </div>
           )}
-
-          {/* Quick Summary Cards */}
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                if (filteredTracks.length > 0) {
-                  const shuffled = [...filteredTracks].sort(
-                    () => Math.random() - 0.5,
-                  );
-                  onPlayTrack(shuffled[0], shuffled);
-                }
-              }}
-              className={`rounded-2xl p-4 text-left transition-transform active:scale-[0.98] ${cardClass}`}
-            >
-              <div
-                className="font-display text-2xl font-bold tabular-nums"
-                style={{color: accentColor}}
-              >
-                {filteredTracks.length}
-              </div>
-              <div className="mt-0.5 text-sm font-medium text-white">
-                Shuffle All Songs
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (losslessTracks.length > 0) {
-                  onPlayTrack(losslessTracks[0], losslessTracks);
-                }
-              }}
-              className={`rounded-2xl p-4 text-left transition-transform active:scale-[0.98] ${cardClass}`}
-            >
-              <div
-                className="font-display text-2xl font-bold tabular-nums"
-                style={{color: accentSecondary}}
-              >
-                {losslessTracks.length}
-              </div>
-              <div className="mt-0.5 text-sm font-medium text-white">
-                Lossless Audio
-              </div>
-            </button>
-          </div>
 
           {/* Recently Played Horizontal Strip */}
           {recentTracks.length > 0 && (
@@ -425,11 +413,55 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             </div>
           )}
 
-          {/* Library List (no Grant Storage banner on Home page) */}
-          <div className="space-y-2.5">
-            <h2 className="font-display text-base font-semibold text-white">
-              {filteredTracks.length === 0 ? 'No Audio Found' : 'Your Library'}
-            </h2>
+          {/* Your Library with Date Filter on right, ALL songs displayed */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-base font-semibold text-white">
+                {filteredTracks.length === 0
+                  ? 'No Audio Found'
+                  : `Your Library (${filteredTracks.length})`}
+              </h2>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setSortMenuOpen((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-zinc-300 hover:text-white ${cardClass}`}
+                >
+                  <ArrowUpDown className="w-3.5 h-3.5" style={{color: accentColor}} />
+                  <span>{SORT_LABELS[sortOrder]}</span>
+                </button>
+
+                {sortMenuOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30"
+                      onClick={() => setSortMenuOpen(false)}
+                    />
+                    <div className="absolute right-0 top-9 z-40 w-36 rounded-2xl bg-[#181C28]/95 backdrop-blur-2xl shadow-2xl py-1 overflow-hidden">
+                      {(['date-desc', 'date-asc', 'title-asc'] as SortOrder[]).map(
+                        (opt) => (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => {
+                              onSortChange(opt);
+                              setSortMenuOpen(false);
+                            }}
+                            className="w-full px-3.5 py-2 text-left text-xs hover:bg-white/10"
+                            style={{
+                              color: sortOrder === opt ? accentColor : '#e4e4e7',
+                            }}
+                          >
+                            {SORT_LABELS[opt]}
+                          </button>
+                        ),
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
 
             {filteredTracks.length === 0 ? (
               <div className={`rounded-3xl p-6 text-center ${cardClass}`}>
@@ -441,9 +473,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               </div>
             ) : (
               <div className="space-y-1">
-                {filteredTracks
-                  .slice(0, 25)
-                  .map((t) => renderTrackRow(t, filteredTracks))}
+                {filteredTracks.map((t) => renderTrackRow(t, filteredTracks))}
               </div>
             )}
           </div>
@@ -459,6 +489,19 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             </div>
           ) : (
             filteredTracks.map((t) => renderTrackRow(t, filteredTracks))
+          )}
+        </div>
+      )}
+
+      {/* FAVORITES TAB */}
+      {activeTab === 'favorites' && (
+        <div className="space-y-1">
+          {favoriteTracks.length === 0 ? (
+            <div className={`rounded-3xl p-8 text-center text-sm text-zinc-400 ${cardClass}`}>
+              No favorite songs yet. Tap the heart icon on any song.
+            </div>
+          ) : (
+            favoriteTracks.map((t) => renderTrackRow(t, favoriteTracks))
           )}
         </div>
       )}
@@ -644,32 +687,85 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 </button>
               ))}
             </div>
+          ) : activeTab === 'folders' ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-xs text-zinc-400">
+                  {folders.length} folders
+                </span>
+                <button
+                  type="button"
+                  onClick={onToggleFoldersView}
+                  aria-label={foldersGridView ? 'List view' : 'Grid view'}
+                  className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-white/10 transition-colors"
+                  style={{color: accentColor}}
+                >
+                  {foldersGridView ? (
+                    <List className="w-4 h-4" />
+                  ) : (
+                    <LayoutGrid className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+
+              {foldersGridView ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {folders.map((f) => (
+                    <button
+                      key={f.name}
+                      type="button"
+                      onClick={() => setSelectedGroup(f.name)}
+                      className="rounded-2xl p-3.5 text-left bg-white/[0.05] hover:bg-white/[0.08] transition-colors"
+                    >
+                      <Folder
+                        className="w-9 h-9 mb-2.5"
+                        style={{color: accentColor}}
+                      />
+                      <div className="text-sm font-semibold text-white truncate">
+                        {f.name}
+                      </div>
+                      <div className="text-xs text-zinc-400 font-mono-nums">
+                        {f.tracks.length} songs
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {folders.map((f) => (
+                    <button
+                      key={f.name}
+                      type="button"
+                      onClick={() => setSelectedGroup(f.name)}
+                      className="w-full rounded-2xl px-2.5 py-3 flex items-center gap-3 text-left hover:bg-white/[0.06] transition-colors"
+                    >
+                      <Folder
+                        className="w-7 h-7 shrink-0"
+                        style={{color: accentColor}}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-medium text-white truncate">
+                          {f.name}
+                        </div>
+                        <div className="text-xs text-zinc-400 font-mono-nums">
+                          {f.tracks.length} songs
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           ) : (
-            <div className="space-y-2.5">
-              {(activeTab === 'folders'
-                ? folders.map((f) => ({
-                    name: f.name,
-                    count: f.tracks.length,
-                    cover: undefined as string | undefined,
-                  }))
-                : artists.map((a) => ({
-                    name: a.name,
-                    count: a.tracks.length,
-                    cover: a.cover,
-                  }))
-              ).map((item) => (
+            <div className="space-y-1">
+              {artists.map((item) => (
                 <button
                   key={item.name}
                   type="button"
                   onClick={() => setSelectedGroup(item.name)}
-                  className={`w-full rounded-2xl p-3.5 flex items-center gap-3 text-left ${cardClass}`}
+                  className="w-full rounded-2xl px-2.5 py-2.5 flex items-center gap-3 text-left hover:bg-white/[0.06] transition-colors"
                 >
-                  {activeTab === 'folders' ? (
-                    <Folder
-                      className="w-6 h-6 shrink-0"
-                      style={{color: accentColor}}
-                    />
-                  ) : item.cover ? (
+                  {item.cover ? (
                     <img
                       src={item.cover}
                       alt={item.name}
@@ -689,7 +785,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                       {item.name}
                     </div>
                     <div className="text-xs text-zinc-400 font-mono-nums">
-                      {item.count} songs
+                      {item.tracks.length} songs
                     </div>
                   </div>
                 </button>
@@ -697,6 +793,156 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             </div>
           )}
         </>
+      )}
+
+      {/* Slide-Up Bottom Sheet Dialog for 3-dot Song Menu */}
+      {sheetTrack && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm">
+          <div
+            className="fixed inset-0"
+            onClick={() => setSheetTrack(null)}
+          />
+          <div className="relative z-10 w-full max-w-lg rounded-t-3xl bg-[#151822] px-5 pt-3 pb-7 shadow-2xl space-y-2">
+            <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mb-2" />
+
+            <div className="flex items-center gap-3 pb-2 border-b border-white/[0.08]">
+              <div className="w-12 h-12 rounded-xl overflow-hidden bg-white/[0.06] shrink-0 flex items-center justify-center">
+                {sheetTrack.coverArtUrl ? (
+                  <img
+                    src={sheetTrack.coverArtUrl}
+                    alt={sheetTrack.album}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <FileAudio
+                    className="w-5 h-5"
+                    style={{color: accentColor}}
+                  />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-white truncate">
+                  {sheetTrack.title}
+                </div>
+                <div className="text-xs text-zinc-400 truncate">
+                  {sheetTrack.artist} · {formatDuration(sheetTrack.duration)}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-0.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  onPlayNext(sheetTrack);
+                  setSheetTrack(null);
+                }}
+                className="w-full flex items-center gap-3.5 px-2 py-3 rounded-xl text-sm text-white hover:bg-white/10"
+              >
+                <Play className="w-4 h-4" style={{color: accentColor}} />
+                <span>Play Next</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onAddToQueue(sheetTrack);
+                  setSheetTrack(null);
+                }}
+                className="w-full flex items-center gap-3.5 px-2 py-3 rounded-xl text-sm text-white hover:bg-white/10"
+              >
+                <ListPlus className="w-4 h-4 text-zinc-300" />
+                <span>Add to Queue</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleFavorite(sheetTrack.id);
+                  setSheetTrack(null);
+                }}
+                className="w-full flex items-center gap-3.5 px-2 py-3 rounded-xl text-sm text-white hover:bg-white/10"
+              >
+                <Heart
+                  className={`w-4 h-4 ${sheetTrack.favorite ? 'fill-current' : ''}`}
+                  style={sheetTrack.favorite ? {color: accentColor} : undefined}
+                />
+                <span>
+                  {sheetTrack.favorite
+                    ? 'Remove from Favorites'
+                    : 'Add to Favorites'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const t = sheetTrack;
+                  setSheetTrack(null);
+                  onEditTrack(t);
+                }}
+                className="w-full flex items-center gap-3.5 px-2 py-3 rounded-xl text-sm text-white hover:bg-white/10"
+              >
+                <Pencil className="w-4 h-4 text-zinc-300" />
+                <span>Edit Song &amp; Playlists</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const t = sheetTrack;
+                  setSheetTrack(null);
+                  setDetailsTrack(t);
+                }}
+                className="w-full flex items-center gap-3.5 px-2 py-3 rounded-xl text-sm text-white hover:bg-white/10"
+              >
+                <Info className="w-4 h-4 text-zinc-300" />
+                <span>Song Details</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteTrack(sheetTrack.id);
+                  setSheetTrack(null);
+                }}
+                className="w-full flex items-center gap-3.5 px-2 py-3 rounded-xl text-sm text-rose-400 hover:bg-rose-500/10"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Remove from Library</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Song Details Dialog */}
+      {detailsTrack && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-5">
+          <div className="w-full max-w-xs rounded-3xl bg-[#151824] p-5 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-base font-semibold text-white">
+                Song Details
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDetailsTrack(null)}
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-1.5 text-xs text-zinc-300">
+              <div>Title: {detailsTrack.title}</div>
+              <div>Artist: {detailsTrack.artist}</div>
+              <div>Album: {detailsTrack.album}</div>
+              <div>Format: {detailsTrack.format}</div>
+              <div>Duration: {formatDuration(detailsTrack.duration)}</div>
+              <div>Folder: {detailsTrack.folder || 'Device Library'}</div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

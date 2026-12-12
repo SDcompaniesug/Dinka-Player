@@ -1,6 +1,8 @@
 package com.vesper.music.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,10 +17,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -36,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -51,10 +54,12 @@ import com.vesper.music.ui.components.formatDurationMs
 import com.vesper.music.ui.theme.LocalVesperPalette
 import com.vesper.music.ui.theme.vesperGlassCard
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NowPlayingScreen(
     track: AudioTrack,
     isPlaying: Boolean,
+    isFavorite: Boolean,
     positionMs: Long,
     durationMs: Long,
     shuffleEnabled: Boolean,
@@ -63,6 +68,7 @@ fun NowPlayingScreen(
     playbackSpeed: Float,
     sleepRemainingMinutes: Int?,
     onBack: () -> Unit,
+    onToggleFavorite: () -> Unit,
     onTogglePlay: () -> Unit,
     onSeekTo: (Long) -> Unit,
     onPrev: () -> Unit,
@@ -71,7 +77,8 @@ fun NowPlayingScreen(
     onCycleRepeat: () -> Unit,
     onSpeedChange: (Float) -> Unit,
     onSleepTimerSelect: (Int?) -> Unit,
-    onAddToPlaylistClick: () -> Unit
+    onAddToPlaylistClick: () -> Unit,
+    onEditSongClick: () -> Unit
 ) {
     val palette = LocalVesperPalette.current
     var showOverflow by remember { mutableStateOf(false) }
@@ -88,10 +95,10 @@ fun NowPlayingScreen(
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 22.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Top Bar: Back arrow on left, ONLY overflow menu on right (no share or star icons)
+        // Top Bar: small down chevron on left, overflow menu on right (no share or star icons)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -99,9 +106,10 @@ fun NowPlayingScreen(
         ) {
             IconButton(onClick = onBack) {
                 Icon(
-                    painter = painterResource(id = R.drawable.ic_back),
-                    contentDescription = "Back",
-                    tint = palette.textPrimary
+                    painter = painterResource(id = R.drawable.ic_chevron_down),
+                    contentDescription = "Collapse player",
+                    tint = palette.textPrimary,
+                    modifier = Modifier.size(24.dp)
                 )
             }
 
@@ -122,6 +130,13 @@ fun NowPlayingScreen(
                         onClick = {
                             showOverflow = false
                             showLyricsOverlay = !showLyricsOverlay
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Edit Song Info") },
+                        onClick = {
+                            showOverflow = false
+                            onEditSongClick()
                         }
                     )
                     DropdownMenuItem(
@@ -212,8 +227,9 @@ fun NowPlayingScreen(
             } else {
                 AlbumArtImage(
                     track = track,
-                    size = 330.dp,
+                    size = 340.dp,
                     cornerRadius = 22.dp,
+                    maxDecodeSize = 720,
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
@@ -221,17 +237,45 @@ fun NowPlayingScreen(
             }
         }
 
-        // Bottom Metadata, Seek Bar & 5-Button Transport Controls
+        // Bottom Metadata (Sliding Title clipped left of Heart Favorite icon), Seek Bar & 5-Button Transport
         Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = track.title,
-                color = palette.textPrimary,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clipToBounds()
+                ) {
+                    Text(
+                        text = track.title,
+                        color = palette.textPrimary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                IconButton(
+                    onClick = onToggleFavorite,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            id = if (isFavorite) R.drawable.ic_heart_filled else R.drawable.ic_heart
+                        ),
+                        contentDescription = if (isFavorite) "Remove favorite" else "Favorite",
+                        tint = if (isFavorite) palette.accent else Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = track.artist,
                 color = palette.textSecondary,
@@ -240,7 +284,7 @@ fun NowPlayingScreen(
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Slider(
                 value = sliderFraction,
@@ -269,9 +313,8 @@ fun NowPlayingScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            // 5-button centered transport row matching screenshot
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

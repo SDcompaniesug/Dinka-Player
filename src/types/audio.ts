@@ -66,9 +66,12 @@ export type HomeTab =
   | 'home'
   | 'songs'
   | 'playlists'
+  | 'favorites'
   | 'folders'
   | 'artists'
   | 'albums';
+
+export type SortOrder = 'date-desc' | 'date-asc' | 'title-asc';
 
 export type ThemeStyle =
   | 'obsidian'
@@ -98,6 +101,8 @@ export interface AudioEngineSettings {
   visualizerEnabled: boolean;
   minTrackSeconds: number;
   resumeOnLaunch: boolean;
+  librarySort: SortOrder;
+  foldersGridView: boolean;
 }
 
 export interface StorageQuotaInfo {

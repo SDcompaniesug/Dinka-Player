@@ -27,12 +27,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -105,14 +109,14 @@ fun FirstLaunchPermissionDialog(
         textContentColor = Color(0xFFD4D4D8),
         title = {
             Text(
-                text = "Allow Audio Storage Access",
+                text = "Allow Audio & Notification Access",
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 18.sp
             )
         },
         text = {
             Text(
-                text = "Vesper Music needs permission to read audio files stored on your device so it can play your songs, albums, folders, and lossless tracks offline.",
+                text = "Vesper Music needs storage access to read all audio files on your device and notification permission to show playback controls while playing in the background.",
                 fontSize = 14.sp,
                 lineHeight = 20.sp
             )
@@ -125,7 +129,7 @@ fun FirstLaunchPermissionDialog(
                     contentColor = Color(0xFF09090B)
                 )
             ) {
-                Text("Grant Permission", fontWeight = FontWeight.SemiBold)
+                Text("Grant Permissions", fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
@@ -149,7 +153,7 @@ fun TopBarHeader(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -174,7 +178,7 @@ fun TopBarHeader(
                         ),
                         contentDescription = "Search",
                         tint = palette.textPrimary,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(21.dp)
                     )
                 }
                 IconButton(onClick = onOpenSettings) {
@@ -182,7 +186,7 @@ fun TopBarHeader(
                         painter = painterResource(id = R.drawable.ic_settings),
                         contentDescription = "Settings",
                         tint = palette.textPrimary,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(21.dp)
                     )
                 }
             }
@@ -196,7 +200,7 @@ fun TopBarHeader(
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = palette.accent,
-                    unfocusedBorderColor = palette.cardBorder,
+                    unfocusedBorderColor = Color.Transparent,
                     focusedTextColor = palette.textPrimary,
                     unfocusedTextColor = palette.textPrimary,
                     focusedContainerColor = palette.cardSurface,
@@ -205,7 +209,7 @@ fun TopBarHeader(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp)
+                    .padding(top = 6.dp)
             )
         }
     }
@@ -221,22 +225,22 @@ fun CategoryTabStrip(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 16.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         HomeTab.entries.forEach { tab ->
             val selected = tab == selectedTab
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(if (selected) palette.accent.copy(alpha = 0.22f) else palette.cardSurface)
                     .clickable { onSelectTab(tab) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .padding(horizontal = 11.dp, vertical = 6.dp)
             ) {
                 Text(
                     text = tab.label,
                     color = if (selected) palette.accent else palette.textSecondary,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1
                 )
@@ -249,16 +253,17 @@ fun CategoryTabStrip(
 fun AlbumArtImage(
     track: AudioTrack?,
     size: Dp,
-    cornerRadius: Dp = 12.dp,
+    cornerRadius: Dp = 10.dp,
+    maxDecodeSize: Int = 420,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val palette = LocalVesperPalette.current
-    var bitmap by remember(track?.albumId) { mutableStateOf<Bitmap?>(null) }
+    var bitmap by remember(track?.id) { mutableStateOf<Bitmap?>(null) }
 
-    LaunchedEffect(track?.albumId) {
+    LaunchedEffect(track?.id) {
         bitmap = if (track != null) {
-            PaletteExtractor.loadAlbumArtBitmap(context, track.albumArtUri)
+            PaletteExtractor.loadAlbumArtBitmap(context, track, maxDecodeSize)
         } else {
             null
         }
@@ -272,7 +277,7 @@ fun AlbumArtImage(
         contentAlignment = Alignment.Center
     ) {
         val bmp = bitmap
-        if (bmp != null) {
+        if (bmp != null && !bmp.isRecycled) {
             Image(
                 bitmap = bmp.asImageBitmap(),
                 contentDescription = track?.album,
@@ -283,8 +288,8 @@ fun AlbumArtImage(
             Icon(
                 painter = painterResource(id = R.drawable.ic_music_note),
                 contentDescription = null,
-                tint = palette.accent.copy(alpha = 0.7f),
-                modifier = Modifier.size(size * 0.44f)
+                tint = palette.accent.copy(alpha = 0.72f),
+                modifier = Modifier.size(size * 0.42f)
             )
         }
     }
@@ -365,8 +370,10 @@ fun BottomMiniPlayer(
 fun TrackRowItem(
     track: AudioTrack,
     isCurrent: Boolean,
+    isFavorite: Boolean,
     onClick: () -> Unit,
-    trailingAction: (@Composable () -> Unit)? = null
+    onToggleFavorite: () -> Unit,
+    onMoreClick: () -> Unit
 ) {
     val palette = LocalVesperPalette.current
     Row(
@@ -375,7 +382,7 @@ fun TrackRowItem(
             .clip(RoundedCornerShape(14.dp))
             .background(if (isCurrent) palette.accent.copy(alpha = 0.14f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .padding(start = 10.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AlbumArtImage(track = track, size = 48.dp, cornerRadius = 10.dp)
@@ -391,15 +398,285 @@ fun TrackRowItem(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "${track.artist} · ${track.formatLabel} · ${formatDurationMs(track.durationMs)}",
+                text = "${track.artist} · ${track.formatLabel}",
                 color = palette.textSecondary,
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        trailingAction?.invoke()
+        IconButton(
+            onClick = onToggleFavorite,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(
+                painter = painterResource(
+                    id = if (isFavorite) R.drawable.ic_heart_filled else R.drawable.ic_heart
+                ),
+                contentDescription = if (isFavorite) "Remove favorite" else "Favorite",
+                tint = if (isFavorite) palette.accent else palette.textSecondary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Text(
+            text = formatDurationMs(track.durationMs),
+            color = palette.textSecondary,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+        IconButton(
+            onClick = onMoreClick,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_more_vert),
+                contentDescription = "Song options",
+                tint = palette.textSecondary,
+                modifier = Modifier.size(19.dp)
+            )
+        }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SongActionsBottomSheet(
+    track: AudioTrack,
+    isFavorite: Boolean,
+    onDismiss: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onAddToPlaylist: () -> Unit,
+    onEditSong: () -> Unit,
+    onAudioDetails: () -> Unit,
+    onRemoveSong: () -> Unit
+) {
+    val palette = LocalVesperPalette.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Color(0xFF151822),
+        contentColor = Color.White,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                AlbumArtImage(track = track, size = 50.dp, cornerRadius = 12.dp)
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = track.title,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${track.artist} · ${formatDurationMs(track.durationMs)}",
+                        color = palette.textSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            Spacer(modifier = Modifier.height(6.dp))
+
+            SheetActionItem(
+                iconRes = R.drawable.ic_play,
+                label = "Play Next",
+                tint = palette.accent,
+                onClick = {
+                    onPlayNext()
+                    onDismiss()
+                }
+            )
+            SheetActionItem(
+                iconRes = R.drawable.ic_queue,
+                label = "Add to Queue",
+                tint = Color.White,
+                onClick = {
+                    onAddToQueue()
+                    onDismiss()
+                }
+            )
+            SheetActionItem(
+                iconRes = if (isFavorite) R.drawable.ic_heart_filled else R.drawable.ic_heart,
+                label = if (isFavorite) "Remove from Favorites" else "Add to Favorites",
+                tint = if (isFavorite) palette.accent else Color.White,
+                onClick = {
+                    onToggleFavorite()
+                    onDismiss()
+                }
+            )
+            SheetActionItem(
+                iconRes = R.drawable.ic_playlist,
+                label = "Add to Playlist",
+                tint = Color.White,
+                onClick = {
+                    onDismiss()
+                    onAddToPlaylist()
+                }
+            )
+            SheetActionItem(
+                iconRes = R.drawable.ic_edit,
+                label = "Edit Song Info",
+                tint = Color.White,
+                onClick = {
+                    onDismiss()
+                    onEditSong()
+                }
+            )
+            SheetActionItem(
+                iconRes = R.drawable.ic_info,
+                label = "Song Details",
+                tint = Color.White,
+                onClick = {
+                    onDismiss()
+                    onAudioDetails()
+                }
+            )
+            SheetActionItem(
+                iconRes = R.drawable.ic_delete,
+                label = "Remove from Library",
+                tint = Color(0xFFFB7185),
+                onClick = {
+                    onRemoveSong()
+                    onDismiss()
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SheetActionItem(
+    iconRes: Int,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(id = iconRes),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(14.dp))
+        Text(
+            text = label,
+            color = if (tint == Color(0xFFFB7185)) tint else Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+@Composable
+fun EditSongDialog(
+    track: AudioTrack,
+    onDismiss: () -> Unit,
+    onSave: (title: String, artist: String, album: String) -> Unit
+) {
+    val palette = LocalVesperPalette.current
+    var title by remember(track.id) { mutableStateOf(track.title) }
+    var artist by remember(track.id) { mutableStateOf(track.artist) }
+    var album by remember(track.id) { mutableStateOf(track.album) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF151822),
+        titleContentColor = Color.White,
+        title = {
+            Text("Edit Song", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Title") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = palette.accent,
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = artist,
+                    onValueChange = { artist = it },
+                    label = { Text("Artist") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = palette.accent,
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = album,
+                    onValueChange = { album = it },
+                    label = { Text("Album") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = palette.accent,
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(
+                        title.trim().ifBlank { track.title },
+                        artist.trim().ifBlank { track.artist },
+                        album.trim().ifBlank { track.album }
+                    )
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.accent,
+                    contentColor = Color(0xFF09090B)
+                )
+            ) {
+                Text("Save", fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = palette.textSecondary)
+            }
+        }
+    )
 }
 
 fun formatDurationMs(ms: Long): String {

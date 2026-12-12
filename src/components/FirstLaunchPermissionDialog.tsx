@@ -15,7 +15,7 @@ export const FirstLaunchPermissionDialog: React.FC<
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md p-5">
-      <div className="w-full max-w-sm rounded-3xl bg-[#141824]/95 border border-white/[0.14] p-6 shadow-2xl space-y-4">
+      <div className="w-full max-w-sm rounded-3xl bg-[#141824]/95 p-6 shadow-2xl space-y-4">
         <div
           className="w-12 h-12 rounded-2xl flex items-center justify-center"
           style={{backgroundColor: `${accentColor}26`}}
@@ -25,12 +25,12 @@ export const FirstLaunchPermissionDialog: React.FC<
 
         <div className="space-y-2">
           <h2 className="font-display text-lg font-semibold text-white">
-            Allow Audio Storage Access
+            Allow Audio &amp; Notification Access
           </h2>
           <p className="text-sm text-zinc-300 leading-relaxed">
-            Vesper Music needs permission to read audio files on your device so
-            it can display and play your songs, albums, folders, and lossless
-            tracks offline.
+            Vesper Music needs storage permission to read all audio files on
+            your device and notification permission to show playback controls
+            while playing in the background.
           </p>
         </div>
 
@@ -48,7 +48,7 @@ export const FirstLaunchPermissionDialog: React.FC<
             className="px-5 py-2.5 rounded-xl text-sm font-semibold text-zinc-950 transition-opacity hover:opacity-90"
             style={{backgroundColor: accentColor}}
           >
-            Grant Permission
+            Grant Permissions
           </button>
         </div>
       </div>

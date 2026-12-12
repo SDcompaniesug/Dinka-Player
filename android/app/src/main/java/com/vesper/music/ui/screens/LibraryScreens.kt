@@ -1,5 +1,6 @@
 package com.vesper.music.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -50,35 +52,46 @@ import com.vesper.music.ui.theme.vesperGlassCard
 @Composable
 fun SongsScreen(
     tracks: List<AudioTrack>,
+    favoriteIds: Set<Long>,
     currentTrackId: Long?,
+    emptyMessage: String = "No songs found in your library.",
     onPlayTracks: (List<AudioTrack>, Int) -> Unit,
-    onAddToPlaylistRequest: (AudioTrack) -> Unit
+    onToggleFavorite: (Long) -> Unit,
+    onOpenSongMenu: (AudioTrack) -> Unit
 ) {
     val palette = LocalVesperPalette.current
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        items(tracks, key = { it.id }) { track ->
-            TrackRowItem(
-                track = track,
-                isCurrent = track.id == currentTrackId,
-                onClick = {
-                    val idx = tracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
-                    onPlayTracks(tracks, idx)
-                },
-                trailingAction = {
-                    IconButton(onClick = { onAddToPlaylistRequest(track) }) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_add),
-                            contentDescription = "Add to playlist",
-                            tint = palette.textSecondary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
+    if (tracks.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = emptyMessage,
+                color = palette.textSecondary,
+                fontSize = 14.sp
             )
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            items(tracks, key = { it.id }) { track ->
+                TrackRowItem(
+                    track = track,
+                    isCurrent = track.id == currentTrackId,
+                    isFavorite = track.id in favoriteIds,
+                    onClick = {
+                        val idx = tracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+                        onPlayTracks(tracks, idx)
+                    },
+                    onToggleFavorite = { onToggleFavorite(track.id) },
+                    onMoreClick = { onOpenSongMenu(track) }
+                )
+            }
         }
     }
 }
@@ -87,10 +100,13 @@ fun SongsScreen(
 fun PlaylistsScreen(
     tracks: List<AudioTrack>,
     playlists: List<UserPlaylist>,
+    favoriteIds: Set<Long>,
     currentTrackId: Long?,
     onCreatePlaylist: (String) -> Unit,
     onDeletePlaylist: (String) -> Unit,
-    onPlayTracks: (List<AudioTrack>, Int) -> Unit
+    onPlayTracks: (List<AudioTrack>, Int) -> Unit,
+    onToggleFavorite: (Long) -> Unit,
+    onOpenSongMenu: (AudioTrack) -> Unit
 ) {
     val palette = LocalVesperPalette.current
     var selectedPlaylist by remember { mutableStateOf<UserPlaylist?>(null) }
@@ -146,10 +162,13 @@ fun PlaylistsScreen(
                     TrackRowItem(
                         track = track,
                         isCurrent = track.id == currentTrackId,
+                        isFavorite = track.id in favoriteIds,
                         onClick = {
                             val idx = playlistTracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
                             onPlayTracks(playlistTracks, idx)
-                        }
+                        },
+                        onToggleFavorite = { onToggleFavorite(track.id) },
+                        onMoreClick = { onOpenSongMenu(track) }
                     )
                 }
             }
@@ -173,7 +192,9 @@ fun PlaylistsScreen(
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = palette.accent,
-                            unfocusedBorderColor = palette.cardBorder,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedContainerColor = palette.cardSurface,
+                            unfocusedContainerColor = palette.cardSurface,
                             focusedTextColor = palette.textPrimary,
                             unfocusedTextColor = palette.textPrimary
                         ),
@@ -245,8 +266,13 @@ fun PlaylistsScreen(
 fun GroupedLibraryScreen(
     tracks: List<AudioTrack>,
     groupBy: String, // "folder" | "artist" | "album"
+    favoriteIds: Set<Long>,
     currentTrackId: Long?,
-    onPlayTracks: (List<AudioTrack>, Int) -> Unit
+    foldersGridView: Boolean,
+    onToggleFoldersView: () -> Unit,
+    onPlayTracks: (List<AudioTrack>, Int) -> Unit,
+    onToggleFavorite: (Long) -> Unit,
+    onOpenSongMenu: (AudioTrack) -> Unit
 ) {
     val palette = LocalVesperPalette.current
     var selectedGroup by remember(groupBy) { mutableStateOf<String?>(null) }
@@ -293,10 +319,13 @@ fun GroupedLibraryScreen(
                     TrackRowItem(
                         track = track,
                         isCurrent = track.id == currentTrackId,
+                        isFavorite = track.id in favoriteIds,
                         onClick = {
                             val idx = groupTracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
                             onPlayTracks(groupTracks, idx)
-                        }
+                        },
+                        onToggleFavorite = { onToggleFavorite(track.id) },
+                        onMoreClick = { onOpenSongMenu(track) }
                     )
                 }
             }
@@ -342,33 +371,138 @@ fun GroupedLibraryScreen(
                 }
             }
         }
+    } else if (groupBy == "folder") {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "${grouped.size} folders",
+                    color = palette.textSecondary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                IconButton(
+                    onClick = onToggleFoldersView,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            id = if (foldersGridView) R.drawable.ic_list else R.drawable.ic_grid
+                        ),
+                        contentDescription = if (foldersGridView) "List view" else "Grid view",
+                        tint = palette.accent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            if (foldersGridView) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    items(grouped.keys.toList(), key = { it }) { key ->
+                        val list = grouped[key].orEmpty()
+                        Column(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(palette.cardSurface.copy(alpha = 0.55f))
+                                .clickable { selectedGroup = key }
+                                .padding(14.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_folder),
+                                contentDescription = null,
+                                tint = palette.accent,
+                                modifier = Modifier.size(36.dp)
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = key,
+                                color = palette.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${list.size} songs",
+                                color = palette.textSecondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(grouped.keys.toList(), key = { it }) { key ->
+                        val list = grouped[key].orEmpty()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { selectedGroup = key }
+                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_folder),
+                                contentDescription = null,
+                                tint = palette.accent,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = key,
+                                    color = palette.textPrimary,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${list.size} songs",
+                                    color = palette.textSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     } else {
+        // Artists list (borderless)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             items(grouped.keys.toList(), key = { it }) { key ->
                 val list = grouped[key].orEmpty()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .vesperGlassCard(16.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable { selectedGroup = key }
-                        .padding(14.dp),
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (groupBy == "folder") {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_folder),
-                            contentDescription = null,
-                            tint = palette.accent,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    } else {
-                        AlbumArtImage(track = list.firstOrNull(), size = 44.dp, cornerRadius = 22.dp)
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
+                    AlbumArtImage(track = list.firstOrNull(), size = 46.dp, cornerRadius = 23.dp)
+                    Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = key,

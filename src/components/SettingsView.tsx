@@ -1,21 +1,24 @@
-import React, {useRef} from 'react';
+import React, {useRef, useState} from 'react';
 import {
   ArrowLeft,
   Check,
   FolderOpen,
   Image as ImageIcon,
+  Info,
   RotateCcw,
+  Share2,
+  ShieldCheck,
+  Star,
   Trash2,
+  X,
 } from 'lucide-react';
-import {formatBytes} from '../lib/audioMetadata';
 import {THEME_OPTIONS} from '../lib/themeEngine';
-import type {AudioEngineSettings, StorageQuotaInfo} from '../types/audio';
+import type {AudioEngineSettings} from '../types/audio';
 import {OfflineIndicator, PWAInstallButton} from './PWAInstallButton';
 
 interface SettingsViewProps {
   settings: AudioEngineSettings;
   hasCustomWallpaper: boolean;
-  storageQuota: StorageQuotaInfo;
   isScanning: boolean;
   accentColor: string;
   cardClass: string;
@@ -24,13 +27,13 @@ interface SettingsViewProps {
   onClearWallpaper: () => void;
   onRescanLibrary: () => void;
   onClearOfflineCache: () => void;
+  onShowToast: (msg: string) => void;
   onBack: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   hasCustomWallpaper,
-  storageQuota,
   isScanning,
   accentColor,
   cardClass,
@@ -39,9 +42,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onClearWallpaper,
   onRescanLibrary,
   onClearOfflineCache,
+  onShowToast,
   onBack,
 }) => {
   const wallpaperInputRef = useRef<HTMLInputElement | null>(null);
+  const [infoModal, setInfoModal] = useState<'about' | 'privacy' | null>(null);
+
+  const handleShareApp = async () => {
+    const shareText =
+      'Listen to lossless offline audio with Vesper Music! Contact developer: https://t.me/androidcus';
+    if (navigator.share) {
+      try {
+        await navigator.share({title: 'Vesper Music', text: shareText});
+        return;
+      } catch {
+        // User cancelled or unsupported
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareText);
+      onShowToast('Share link copied to clipboard.');
+    } catch {
+      onShowToast('Vesper Music by AndroidCus.');
+    }
+  };
 
   return (
     <div className="min-h-screen flex flex-col max-w-2xl mx-auto w-full pt-safe pb-safe">
@@ -71,17 +95,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </h1>
       </header>
 
-      <div className="px-4 pb-12 space-y-4">
-        {/* Live Themes & Appearance */}
-        <section className={`rounded-3xl p-4 sm:p-5 space-y-3 ${cardClass}`}>
-          <div>
-            <h2 className="font-display text-base font-semibold text-white">
-              Themes &amp; Appearance
-            </h2>
-            <p className="text-xs text-zinc-400">
-              Applies immediately without closing or restarting
-            </p>
-          </div>
+      <div className="px-4 pb-12 space-y-5">
+        {/* Live Themes & Appearance — uniform compact horizontal tiles, no subtexts */}
+        <section className={`rounded-3xl p-5 space-y-4 ${cardClass}`}>
+          <h2 className="font-display text-base font-semibold text-white">
+            Themes &amp; Appearance
+          </h2>
 
           <div className="flex items-stretch gap-2.5 overflow-x-auto pb-1 snap-x snap-mandatory">
             {THEME_OPTIONS.map((opt) => {
@@ -93,22 +112,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onClick={() =>
                     onUpdateSettings({...settings, themeStyle: opt.id})
                   }
-                  className="w-[158px] shrink-0 snap-start flex flex-col justify-between gap-2.5 p-3 rounded-2xl border text-left transition-all"
+                  className="w-[116px] h-[74px] shrink-0 snap-start flex flex-col justify-between p-2.5 rounded-2xl text-left transition-all"
                   style={
                     selected
-                      ? {
-                          backgroundColor: `${accentColor}24`,
-                          borderColor: accentColor,
-                        }
-                      : {
-                          backgroundColor: 'rgba(0,0,0,0.24)',
-                          borderColor: 'rgba(255,255,255,0.08)',
-                        }
+                      ? {backgroundColor: `${accentColor}26`}
+                      : {backgroundColor: 'rgba(0,0,0,0.26)'}
                   }
                 >
                   <div className="flex items-center justify-between w-full">
                     <span
-                      className="w-8 h-8 rounded-xl border border-white/20 shrink-0"
+                      className="w-6 h-6 rounded-lg shrink-0"
                       style={{
                         background: `linear-gradient(135deg, ${opt.previewTop}, ${opt.previewBottom})`,
                       }}
@@ -120,28 +133,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       />
                     )}
                   </div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium text-white truncate">
-                      {opt.label}
-                    </div>
-                    <div className="text-[11px] text-zinc-400 line-clamp-2 leading-snug mt-0.5">
-                      {opt.subtitle}
-                    </div>
+                  <div
+                    className="text-xs font-medium truncate"
+                    style={{color: selected ? accentColor : '#ffffff'}}
+                  >
+                    {opt.label}
                   </div>
                 </button>
               );
             })}
           </div>
 
-          <div className="pt-2 flex items-center justify-between gap-3">
-            <div>
-              <div className="text-sm font-medium text-white">
-                Dynamic Wallpaper &amp; Art Colors
-              </div>
-              <div className="text-xs text-zinc-400">
-                Extract live accents from active album art or wallpaper
-              </div>
-            </div>
+          <div className="pt-1 flex items-center justify-between gap-3">
+            <span className="text-sm font-medium text-white">
+              Dynamic Wallpaper &amp; Art Colors
+            </span>
             <button
               type="button"
               role="switch"
@@ -169,7 +175,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </section>
 
         {/* Custom Gallery Wallpaper */}
-        <section className={`rounded-3xl p-4 sm:p-5 space-y-4 ${cardClass}`}>
+        <section className={`rounded-3xl p-5 space-y-4 ${cardClass}`}>
           <h2 className="font-display text-base font-semibold text-white">
             Custom Gallery Wallpaper
           </h2>
@@ -189,7 +195,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={onClearWallpaper}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl border border-white/15 text-sm font-medium text-zinc-200 hover:bg-white/10 transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white/10 text-sm font-medium text-zinc-200 hover:bg-white/15 transition-colors"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Reset</span>
@@ -247,7 +253,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </section>
 
         {/* Playback & Audio */}
-        <section className={`rounded-3xl p-4 sm:p-5 space-y-4 ${cardClass}`}>
+        <section className={`rounded-3xl p-5 space-y-4 ${cardClass}`}>
           <h2 className="font-display text-base font-semibold text-white">
             Playback &amp; Audio
           </h2>
@@ -257,7 +263,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <span>Seamless Crossfade</span>
               <span className="font-mono-nums text-xs" style={{color: accentColor}}>
                 {settings.crossfadeSeconds === 0
-                  ? 'Off (Gapless)'
+                  ? 'Off'
                   : `${settings.crossfadeSeconds}s`}
               </span>
             </div>
@@ -280,7 +286,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {[
             {
               title: 'Live Audio Visualizer',
-              sub: 'Show real-time frequency bars on Home',
               checked: settings.visualizerEnabled,
               toggle: () =>
                 onUpdateSettings({
@@ -290,7 +295,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             },
             {
               title: 'Gapless Transitions',
-              sub: 'Eliminate silence gaps between consecutive tracks',
               checked: settings.gaplessEnabled,
               toggle: () =>
                 onUpdateSettings({
@@ -300,7 +304,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             },
             {
               title: 'Resume Last Track on Launch',
-              sub: 'Remember active queue and playback position',
               checked: settings.resumeOnLaunch,
               toggle: () =>
                 onUpdateSettings({
@@ -311,12 +314,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           ].map((row) => (
             <div
               key={row.title}
-              className="flex items-center justify-between gap-3"
+              className="flex items-center justify-between gap-3 pt-1"
             >
-              <div>
-                <div className="text-sm font-medium text-white">{row.title}</div>
-                <div className="text-xs text-zinc-400">{row.sub}</div>
-              </div>
+              <span className="text-sm font-medium text-white">{row.title}</span>
               <button
                 type="button"
                 role="switch"
@@ -339,49 +339,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           ))}
         </section>
 
-        {/* Library & Storage */}
-        <section className={`rounded-3xl p-4 sm:p-5 space-y-4 ${cardClass}`}>
+        {/* Library & Storage (No slider/progress line, no subtext) */}
+        <section className={`rounded-3xl p-5 space-y-3.5 ${cardClass}`}>
           <h2 className="font-display text-base font-semibold text-white">
             Library &amp; Storage
           </h2>
-
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-sm font-medium text-white">
-              <span>Minimum Track Duration</span>
-              <span className="font-mono-nums text-xs" style={{color: accentColor}}>
-                {settings.minTrackSeconds}s
-              </span>
-            </div>
-            <p className="text-xs text-zinc-400">
-              Filter out short notification tones or voice clips
-            </p>
-            <input
-              type="range"
-              min={0}
-              max={60}
-              step={5}
-              value={settings.minTrackSeconds}
-              onChange={(e) =>
-                onUpdateSettings({
-                  ...settings,
-                  minTrackSeconds: Number(e.target.value),
-                })
-              }
-              className="studio-range w-full"
-            />
-          </div>
-
-          <div className="flex items-center justify-between text-xs text-zinc-300 font-mono-nums">
-            <span>Offline Cache ({storageQuota.cachedTracksCount} tracks)</span>
-            <span>{formatBytes(storageQuota.usageBytes)}</span>
-          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <button
               type="button"
               disabled={isScanning}
               onClick={onRescanLibrary}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-sm font-medium text-white transition-colors"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-black/25 hover:bg-white/10 text-sm font-medium text-white transition-colors"
             >
               <FolderOpen className="w-4 h-4" />
               <span>{isScanning ? 'Scanning...' : 'Rescan Audio Library'}</span>
@@ -390,7 +359,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={onClearOfflineCache}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-black/25 border border-white/10 hover:border-rose-400/40 text-sm font-medium text-zinc-200 hover:text-rose-300 transition-colors"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-black/25 text-sm font-medium text-zinc-200 hover:text-rose-300 transition-colors"
             >
               <Trash2 className="w-4 h-4" />
               <span>Clear Offline Cache</span>
@@ -401,23 +370,64 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <PWAInstallButton />
         </section>
 
+        {/* App & Info */}
+        <section className={`rounded-3xl p-5 space-y-2 ${cardClass}`}>
+          <h2 className="font-display text-base font-semibold text-white pb-1">
+            App &amp; Info
+          </h2>
+
+          <button
+            type="button"
+            onClick={() => setInfoModal('about')}
+            className="w-full flex items-center gap-3.5 px-2 py-2.5 rounded-xl text-sm font-medium text-white hover:bg-white/10 transition-colors"
+          >
+            <Info className="w-4 h-4 shrink-0" style={{color: accentColor}} />
+            <span>About</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setInfoModal('privacy')}
+            className="w-full flex items-center gap-3.5 px-2 py-2.5 rounded-xl text-sm font-medium text-white hover:bg-white/10 transition-colors"
+          >
+            <ShieldCheck
+              className="w-4 h-4 shrink-0"
+              style={{color: accentColor}}
+            />
+            <span>Privacy &amp; Policy</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onShowToast('Thanks for rating Vesper Music!')}
+            className="w-full flex items-center gap-3.5 px-2 py-2.5 rounded-xl text-sm font-medium text-white hover:bg-white/10 transition-colors"
+          >
+            <Star className="w-4 h-4 shrink-0" style={{color: accentColor}} />
+            <span>Rate App</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleShareApp()}
+            className="w-full flex items-center gap-3.5 px-2 py-2.5 rounded-xl text-sm font-medium text-white hover:bg-white/10 transition-colors"
+          >
+            <Share2 className="w-4 h-4 shrink-0" style={{color: accentColor}} />
+            <span>Share App</span>
+          </button>
+        </section>
+
         {/* Developer Credits with Real Vector Icons */}
-        <section className={`rounded-3xl p-4 sm:p-5 space-y-3 ${cardClass}`}>
-          <div>
-            <h2 className="font-display text-base font-semibold text-white">
-              Developer Credits
-            </h2>
-            <p className="text-xs text-zinc-400">
-              Built with precision by AndroidCus
-            </p>
-          </div>
+        <section className={`rounded-3xl p-5 space-y-3.5 ${cardClass}`}>
+          <h2 className="font-display text-base font-semibold text-white">
+            Developer Credits
+          </h2>
 
           <div className="grid grid-cols-2 gap-3">
             <a
               href="https://t.me/androidcus"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2.5 px-4 py-3 rounded-2xl border border-[#229ED9]/45 bg-[#229ED9]/20 hover:bg-[#229ED9]/30 transition-colors text-sm font-medium text-white"
+              className="flex items-center justify-center gap-2.5 px-4 py-3 rounded-2xl bg-[#229ED9]/20 hover:bg-[#229ED9]/30 transition-colors text-sm font-medium text-white"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -433,7 +443,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               href="https://wa.me/+256708562567"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2.5 px-4 py-3 rounded-2xl border border-[#25D366]/45 bg-[#25D366]/20 hover:bg-[#25D366]/30 transition-colors text-sm font-medium text-white"
+              className="flex items-center justify-center gap-2.5 px-4 py-3 rounded-2xl bg-[#25D366]/20 hover:bg-[#25D366]/30 transition-colors text-sm font-medium text-white"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -447,6 +457,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </section>
       </div>
+
+      {/* About / Privacy Modal */}
+      {infoModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-5">
+          <div className="w-full max-w-sm rounded-3xl bg-[#151824] p-5 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-base font-semibold text-white">
+                {infoModal === 'about'
+                  ? 'About Vesper Music'
+                  : 'Privacy & Policy'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setInfoModal(null)}
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {infoModal === 'about' ? (
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                Vesper Music v2.0 is an offline local lossless music player
+                supporting FLAC, ALAC, WAV, AIFF, OPUS, M4A, AAC, and MP3 with
+                seamless crossfade, synced lyrics, dynamic themes, and
+                background playback. Developed by AndroidCus.
+              </p>
+            ) : (
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                Vesper Music operates 100% offline on your device. Audio files
+                and playlists never leave your device. Storage access is used
+                only to read local music and artwork, and notification access is
+                used only for background playback controls.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

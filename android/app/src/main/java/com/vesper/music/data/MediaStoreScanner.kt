@@ -2,11 +2,11 @@ package com.vesper.music.data
 
 import android.content.ContentUris
 import android.content.Context
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
 import com.vesper.music.model.AudioTrack
 import com.vesper.music.model.LyricLine
+import com.vesper.music.model.SongMetadataOverride
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -15,12 +15,15 @@ object MediaStoreScanner {
 
     private val losslessExtensions = setOf("flac", "alac", "wav", "aiff", "aif")
 
-    suspend fun scanDeviceAudio(context: Context, minDurationSeconds: Int): List<AudioTrack> =
+    suspend fun scanDeviceAudio(
+        context: Context,
+        overrides: Map<Long, SongMetadataOverride> = emptyMap(),
+        hiddenIds: Set<Long> = emptySet()
+    ): List<AudioTrack> =
         withContext(Dispatchers.IO) {
             val result = mutableListOf<AudioTrack>()
             val resolver = context.contentResolver
             val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-            val minDurationMs = minDurationSeconds * 1000L
 
             val projection = arrayOf(
                 MediaStore.Audio.Media._ID,
@@ -32,11 +35,13 @@ object MediaStoreScanner {
                 MediaStore.Audio.Media.MIME_TYPE,
                 MediaStore.Audio.Media.SIZE,
                 MediaStore.Audio.Media.DATA,
-                MediaStore.Audio.Media.YEAR
+                MediaStore.Audio.Media.YEAR,
+                MediaStore.Audio.Media.DATE_ADDED,
+                MediaStore.Audio.Media.DATE_MODIFIED
             )
 
             val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.MIME_TYPE} LIKE 'audio/%'"
-            val sortOrder = "${MediaStore.Audio.Media.TITLE} ASC"
+            val sortOrder = "${MediaStore.Audio.Media.DATE_ADDED} DESC"
 
             runCatching {
                 resolver.query(collection, projection, selection, null, sortOrder)?.use { cursor ->
@@ -50,11 +55,14 @@ object MediaStoreScanner {
                     val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
                     val dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
                     val yearCol = cursor.getColumnIndex(MediaStore.Audio.Media.YEAR)
+                    val dateAddedCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATE_ADDED)
+                    val dateModCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATE_MODIFIED)
 
                     while (cursor.moveToNext()) {
                         val id = cursor.getLong(idCol)
+                        if (id in hiddenIds) continue
                         val durationMs = cursor.getLong(durCol)
-                        if (durationMs < minDurationMs) continue
+                        if (durationMs <= 0L) continue
 
                         val rawTitle = cursor.getString(titleCol)?.trim().orEmpty()
                         val rawArtist = cursor.getString(artistCol)?.trim().orEmpty()
@@ -64,6 +72,11 @@ object MediaStoreScanner {
                         val size = cursor.getLong(sizeCol)
                         val filePath = if (dataCol >= 0) cursor.getString(dataCol) else null
                         val year = if (yearCol >= 0) cursor.getInt(yearCol) else 0
+                        val dateAddedSec = when {
+                            dateAddedCol >= 0 -> cursor.getLong(dateAddedCol)
+                            dateModCol >= 0 -> cursor.getLong(dateModCol)
+                            else -> 0L
+                        }
 
                         val ext = filePath?.substringAfterLast('.', "")?.lowercase().orEmpty()
                         val formatLabel = resolveFormat(ext, mime)
@@ -83,12 +96,28 @@ object MediaStoreScanner {
                             albumId
                         )
 
+                        val baseTitle = rawTitle.ifBlank {
+                            filePath?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Unknown Track"
+                        }
+                        val baseArtist = if (rawArtist.isBlank() || rawArtist == "<unknown>") {
+                            "Unknown Artist"
+                        } else {
+                            rawArtist
+                        }
+                        val baseAlbum = if (rawAlbum.isBlank() || rawAlbum == "<unknown>") {
+                            "Device Library"
+                        } else {
+                            rawAlbum
+                        }
+
+                        val override = overrides[id]
+
                         result.add(
                             AudioTrack(
                                 id = id,
-                                title = rawTitle.ifBlank { filePath?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Unknown Track" },
-                                artist = if (rawArtist.isBlank() || rawArtist == "<unknown>") "Unknown Artist" else rawArtist,
-                                album = if (rawAlbum.isBlank() || rawAlbum == "<unknown>") "Device Library" else rawAlbum,
+                                title = override?.title?.takeIf { it.isNotBlank() } ?: baseTitle,
+                                artist = override?.artist?.takeIf { it.isNotBlank() } ?: baseArtist,
+                                album = override?.album?.takeIf { it.isNotBlank() } ?: baseAlbum,
                                 albumId = albumId,
                                 folder = folderName,
                                 filePath = filePath,
@@ -99,7 +128,8 @@ object MediaStoreScanner {
                                 sizeBytes = size,
                                 contentUri = contentUri,
                                 albumArtUri = albumArtUri,
-                                year = year
+                                year = year,
+                                dateAdded = dateAddedSec
                             )
                         )
                     }
@@ -118,16 +148,6 @@ object MediaStoreScanner {
                     val parsed = parseLrc(lrcFile.readText())
                     if (parsed.isNotEmpty()) return@withContext parsed
                 }
-            }
-
-            // Try MediaMetadataRetriever embedded lyrics
-            val retriever = MediaMetadataRetriever()
-            try {
-                retriever.setDataSource(context, track.contentUri)
-                // Key 1000 is not standard public constant; check common file sidecar only if unavailable
-            } catch (_: Exception) {
-            } finally {
-                runCatching { retriever.release() }
             }
             emptyList()
         }

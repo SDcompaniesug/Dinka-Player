@@ -3,6 +3,8 @@ package com.vesper.music.data
 import android.content.Context
 import android.net.Uri
 import com.vesper.music.model.AppSettings
+import com.vesper.music.model.SongMetadataOverride
+import com.vesper.music.model.SortOrder
 import com.vesper.music.model.ThemeStyle
 import com.vesper.music.model.UserPlaylist
 import org.json.JSONArray
@@ -23,6 +25,8 @@ class PreferencesRepository(private val context: Context) {
     fun loadSettings(): AppSettings {
         val styleName = prefs.getString("theme_style", ThemeStyle.GLASSIC.name) ?: ThemeStyle.GLASSIC.name
         val style = runCatching { ThemeStyle.valueOf(styleName) }.getOrDefault(ThemeStyle.GLASSIC)
+        val sortName = prefs.getString("library_sort", SortOrder.DATE_DESC.name) ?: SortOrder.DATE_DESC.name
+        val sort = runCatching { SortOrder.valueOf(sortName) }.getOrDefault(SortOrder.DATE_DESC)
         return AppSettings(
             themeStyle = style,
             dynamicColorsEnabled = prefs.getBoolean("dynamic_colors", true),
@@ -33,9 +37,10 @@ class PreferencesRepository(private val context: Context) {
             gaplessEnabled = prefs.getBoolean("gapless_enabled", true),
             playbackSpeed = prefs.getFloat("playback_speed", 1.0f),
             visualizerEnabled = prefs.getBoolean("visualizer_enabled", true),
-            minTrackSeconds = prefs.getInt("min_track_seconds", 10),
             resumeOnLaunch = prefs.getBoolean("resume_on_launch", true),
-            pauseOnHeadsetDisconnect = prefs.getBoolean("pause_headset_disconnect", true)
+            pauseOnHeadsetDisconnect = prefs.getBoolean("pause_headset_disconnect", true),
+            librarySort = sort,
+            foldersGridView = prefs.getBoolean("folders_grid_view", true)
         )
     }
 
@@ -50,9 +55,10 @@ class PreferencesRepository(private val context: Context) {
             .putBoolean("gapless_enabled", settings.gaplessEnabled)
             .putFloat("playback_speed", settings.playbackSpeed)
             .putBoolean("visualizer_enabled", settings.visualizerEnabled)
-            .putInt("min_track_seconds", settings.minTrackSeconds)
             .putBoolean("resume_on_launch", settings.resumeOnLaunch)
             .putBoolean("pause_headset_disconnect", settings.pauseOnHeadsetDisconnect)
+            .putString("library_sort", settings.librarySort.name)
+            .putBoolean("folders_grid_view", settings.foldersGridView)
             .apply()
     }
 
@@ -70,6 +76,61 @@ class PreferencesRepository(private val context: Context) {
 
     fun clearCustomWallpaper() {
         File(context.filesDir, "vesper_custom_wallpaper.jpg").delete()
+    }
+
+    fun loadFavoriteIds(): Set<Long> {
+        val raw = prefs.getString("favorite_track_ids", "") ?: ""
+        if (raw.isBlank()) return emptySet()
+        return raw.split(",").mapNotNull { it.toLongOrNull() }.toSet()
+    }
+
+    fun saveFavoriteIds(ids: Set<Long>) {
+        prefs.edit().putString("favorite_track_ids", ids.joinToString(",")).apply()
+    }
+
+    fun loadHiddenTrackIds(): Set<Long> {
+        val raw = prefs.getString("hidden_track_ids", "") ?: ""
+        if (raw.isBlank()) return emptySet()
+        return raw.split(",").mapNotNull { it.toLongOrNull() }.toSet()
+    }
+
+    fun saveHiddenTrackIds(ids: Set<Long>) {
+        prefs.edit().putString("hidden_track_ids", ids.joinToString(",")).apply()
+    }
+
+    fun loadSongOverrides(): Map<Long, SongMetadataOverride> {
+        val raw = prefs.getString("song_overrides_json", null) ?: return emptyMap()
+        return runCatching {
+            val root = JSONObject(raw)
+            buildMap {
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val id = key.toLongOrNull() ?: continue
+                    val obj = root.getJSONObject(key)
+                    put(
+                        id,
+                        SongMetadataOverride(
+                            title = obj.optString("title"),
+                            artist = obj.optString("artist"),
+                            album = obj.optString("album")
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    fun saveSongOverrides(map: Map<Long, SongMetadataOverride>) {
+        val root = JSONObject()
+        map.forEach { (id, ov) ->
+            val obj = JSONObject()
+            obj.put("title", ov.title)
+            obj.put("artist", ov.artist)
+            obj.put("album", ov.album)
+            root.put(id.toString(), obj)
+        }
+        prefs.edit().putString("song_overrides_json", root.toString()).apply()
     }
 
     fun loadPlaylists(): List<UserPlaylist> {

@@ -28,8 +28,10 @@ export const DEFAULT_SETTINGS: AudioEngineSettings = {
   muted: false,
   visualizerMode: 'spectrum',
   visualizerEnabled: true,
-  minTrackSeconds: 10,
+  minTrackSeconds: 0,
   resumeOnLaunch: true,
+  librarySort: 'date-desc',
+  foldersGridView: true,
 };
 
 let dbPromise: Promise<IDBDatabase> | null = null;

@@ -41,6 +41,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes vesperSlideTitle {
+  0%,
+  15% {
+    transform: translateX(0%);
+  }
+  75%,
+  90% {
+    transform: translateX(-38%);
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
+.vesper-marquee-title {
+  display: inline-block;
+  white-space: nowrap;
+  animation: vesperSlideTitle 10s ease-in-out infinite;
+}
+
 input[type='range'].studio-range {
   -webkit-appearance: none;
   appearance: none;

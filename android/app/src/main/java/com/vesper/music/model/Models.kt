@@ -6,18 +6,25 @@ enum class HomeTab(val label: String) {
     HOME("Home"),
     SONGS("Songs"),
     PLAYLISTS("Playlists"),
+    FAVORITES("Favorites"),
     FOLDERS("Folders"),
     ARTISTS("Artists"),
     ALBUMS("Albums")
 }
 
-enum class ThemeStyle(val label: String, val subtitle: String) {
-    OBSIDIAN("Obsidian Dark", "Deep matte studio dark"),
-    GLASSIC("Pure Glassic", "Real frosted translucent glass"),
-    MIDNIGHT_AURORA("Midnight Aurora", "Indigo & violet gradient"),
-    SUNSET_EMBER("Sunset Ember", "Warm amber & burgundy gradient"),
-    EMERALD_ABYSS("Emerald Abyss", "Deep teal & slate gradient"),
-    DYNAMIC_ARTWORK("Dynamic Colors", "Adapts live to cover & wallpaper")
+enum class SortOrder(val label: String) {
+    DATE_DESC("Newest"),
+    DATE_ASC("Oldest"),
+    TITLE_ASC("Title A–Z")
+}
+
+enum class ThemeStyle(val label: String) {
+    OBSIDIAN("Obsidian Dark"),
+    GLASSIC("Pure Glassic"),
+    MIDNIGHT_AURORA("Midnight Aurora"),
+    SUNSET_EMBER("Sunset Ember"),
+    EMERALD_ABYSS("Emerald Abyss"),
+    DYNAMIC_ARTWORK("Dynamic Colors")
 }
 
 enum class RepeatMode {
@@ -39,7 +46,14 @@ data class AudioTrack(
     val sizeBytes: Long,
     val contentUri: Uri,
     val albumArtUri: Uri,
-    val year: Int = 0
+    val year: Int = 0,
+    val dateAdded: Long = 0L
+)
+
+data class SongMetadataOverride(
+    val title: String,
+    val artist: String,
+    val album: String
 )
 
 data class UserPlaylist(
@@ -63,9 +77,10 @@ data class AppSettings(
     val gaplessEnabled: Boolean = true,
     val playbackSpeed: Float = 1.0f,
     val visualizerEnabled: Boolean = true,
-    val minTrackSeconds: Int = 10,
     val resumeOnLaunch: Boolean = true,
-    val pauseOnHeadsetDisconnect: Boolean = true
+    val pauseOnHeadsetDisconnect: Boolean = true,
+    val librarySort: SortOrder = SortOrder.DATE_DESC,
+    val foldersGridView: Boolean = true
 )
 
 data class DynamicColors(

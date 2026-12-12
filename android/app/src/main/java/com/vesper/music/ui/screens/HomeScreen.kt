@@ -12,21 +12,32 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vesper.music.R
 import com.vesper.music.model.AudioTrack
+import com.vesper.music.model.SortOrder
 import com.vesper.music.ui.components.AlbumArtImage
 import com.vesper.music.ui.components.TrackRowItem
 import com.vesper.music.ui.theme.LocalVesperPalette
@@ -36,20 +47,25 @@ import com.vesper.music.ui.theme.vesperGlassCard
 fun HomeScreen(
     tracks: List<AudioTrack>,
     recentIds: List<Long>,
+    favoriteIds: Set<Long>,
     currentTrackId: Long?,
     spectrumBars: FloatArray,
     visualizerEnabled: Boolean,
     isPlaying: Boolean,
-    onPlayTracks: (List<AudioTrack>, Int) -> Unit
+    sortOrder: SortOrder,
+    onSortChange: (SortOrder) -> Unit,
+    onPlayTracks: (List<AudioTrack>, Int) -> Unit,
+    onToggleFavorite: (Long) -> Unit,
+    onOpenSongMenu: (AudioTrack) -> Unit
 ) {
     val palette = LocalVesperPalette.current
     val recentTracks = recentIds.mapNotNull { id -> tracks.firstOrNull { it.id == id } }
-    val losslessTracks = tracks.filter { it.isLossless }
+    var showSortMenu by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         if (visualizerEnabled && isPlaying) {
             item {
@@ -82,64 +98,6 @@ fun HomeScreen(
                                     .background(palette.accent)
                             )
                         }
-                    }
-                }
-            }
-        }
-
-        // Quick Library Summary Row
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .vesperGlassCard(16.dp)
-                        .clickable {
-                            if (tracks.isNotEmpty()) onPlayTracks(tracks.shuffled(), 0)
-                        }
-                        .padding(14.dp)
-                ) {
-                    Column {
-                        Text(
-                            text = "${tracks.size}",
-                            color = palette.accent,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Shuffle All Songs",
-                            color = palette.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .vesperGlassCard(16.dp)
-                        .clickable {
-                            if (losslessTracks.isNotEmpty()) onPlayTracks(losslessTracks, 0)
-                        }
-                        .padding(14.dp)
-                ) {
-                    Column {
-                        Text(
-                            text = "${losslessTracks.size}",
-                            color = palette.accentSecondary,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Lossless Audio",
-                            color = palette.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
-                        )
                     }
                 }
             }
@@ -190,13 +148,66 @@ fun HomeScreen(
             }
         }
 
+        // Your Library header + Date filter on the right
         item {
-            Text(
-                text = if (tracks.isEmpty()) "No Audio Found" else "Your Library",
-                color = palette.textPrimary,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = if (tracks.isEmpty()) "No Audio Found" else "Your Library (${tracks.size})",
+                    color = palette.textPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Box {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(palette.cardSurface)
+                            .clickable { showSortMenu = true }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_sort),
+                            contentDescription = "Sort by date",
+                            tint = palette.accent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = sortOrder.label,
+                            color = palette.textSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = showSortMenu,
+                        onDismissRequest = { showSortMenu = false }
+                    ) {
+                        SortOrder.entries.forEach { order ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = order.label,
+                                        color = if (order == sortOrder) palette.accent else palette.textPrimary,
+                                        fontWeight = if (order == sortOrder) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                },
+                                onClick = {
+                                    showSortMenu = false
+                                    onSortChange(order)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         if (tracks.isEmpty()) {
@@ -209,7 +220,7 @@ fun HomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No audio files detected yet. If storage access was skipped on launch, allow audio permissions in Android Settings and re-scan in Vesper Settings.",
+                        text = "No audio files detected yet. Allow audio permission or tap Rescan in Settings.",
                         color = palette.textSecondary,
                         fontSize = 13.sp,
                         lineHeight = 19.sp
@@ -217,14 +228,17 @@ fun HomeScreen(
                 }
             }
         } else {
-            items(tracks.take(25), key = { it.id }) { track ->
+            items(tracks, key = { it.id }) { track ->
                 TrackRowItem(
                     track = track,
                     isCurrent = track.id == currentTrackId,
+                    isFavorite = track.id in favoriteIds,
                     onClick = {
                         val idx = tracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
                         onPlayTracks(tracks, idx)
-                    }
+                    },
+                    onToggleFavorite = { onToggleFavorite(track.id) },
+                    onMoreClick = { onOpenSongMenu(track) }
                 )
             }
         }

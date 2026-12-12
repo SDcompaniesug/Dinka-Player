@@ -32,7 +32,6 @@ import {
   DEFAULT_SETTINGS,
   deletePlaylistFromDb,
   deleteTrackFromDb,
-  getStorageQuotaInfo,
   loadAllTracksFromDb,
   loadDirectoryHandle,
   loadPlaybackResume,
@@ -63,7 +62,6 @@ import type {
   LyricsData,
   Playlist,
   RepeatMode,
-  StorageQuotaInfo,
   Track,
 } from './types/audio';
 
@@ -73,6 +71,7 @@ const HOME_TABS: {id: HomeTab; label: string}[] = [
   {id: 'home', label: 'Home'},
   {id: 'songs', label: 'Songs'},
   {id: 'playlists', label: 'Playlists'},
+  {id: 'favorites', label: 'Favorites'},
   {id: 'folders', label: 'Folders'},
   {id: 'artists', label: 'Artists'},
   {id: 'albums', label: 'Albums'},
@@ -117,11 +116,6 @@ export default function App() {
   const [savedDirHandle, setSavedDirHandle] =
     useState<FileSystemDirectoryHandle | null>(null);
   const [isScanning, setIsScanning] = useState(false);
-  const [storageQuota, setStorageQuota] = useState<StorageQuotaInfo>({
-    usageBytes: 0,
-    quotaBytes: 0,
-    cachedTracksCount: 0,
-  });
 
   const [editingTrack, setEditingTrack] = useState<Track | null>(null);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
@@ -134,7 +128,6 @@ export default function App() {
   const shuffleRef = useRef<boolean>(shuffle);
   const sleepEndOfTrackRef = useRef<boolean>(sleepEndOfTrack);
   const tracksRef = useRef<Track[]>(tracks);
-  const minTrackSecRef = useRef<number>(settings.minTrackSeconds);
 
   queueRef.current = queue;
   currentTrackIdRef.current = currentTrackId;
@@ -142,7 +135,6 @@ export default function App() {
   shuffleRef.current = shuffle;
   sleepEndOfTrackRef.current = sleepEndOfTrack;
   tracksRef.current = tracks;
-  minTrackSecRef.current = settings.minTrackSeconds;
 
   const folderAccessInputRef = useRef<HTMLInputElement | null>(null);
   const audioAccessInputRef = useRef<HTMLInputElement | null>(null);
@@ -161,12 +153,6 @@ export default function App() {
     () => tracks.find((t) => t.id === currentTrackId) || null,
     [tracks, currentTrackId],
   );
-
-  const refreshQuota = useCallback(async (trackList: Track[]) => {
-    const cachedCount = trackList.filter((t) => t.cachedOffline).length;
-    const quota = await getStorageQuotaInfo(cachedCount);
-    setStorageQuota(quota);
-  }, []);
 
   // Extract live dynamic colors whenever active album art or custom wallpaper changes
   useEffect(() => {
@@ -400,7 +386,6 @@ export default function App() {
       if (!mounted) return;
       setTracks(initialTracks);
       setQueue(initialTracks);
-      void refreshQuota(initialTracks);
 
       if (savedSettings.resumeOnLaunch && initialTracks.length > 0) {
         const resumeTrack =
@@ -425,7 +410,7 @@ export default function App() {
     return () => {
       mounted = false;
     };
-  }, [refreshQuota]);
+  }, []);
 
   useEffect(() => {
     if (!currentTrackId) return;
@@ -484,11 +469,7 @@ export default function App() {
       for (let i = 0; i < audioEntries.length; i++) {
         const {file, folder} = audioEntries[i];
         const meta = await extractAudioMetadata(file);
-        if (
-          meta.duration !== undefined &&
-          meta.duration > 0 &&
-          meta.duration < minTrackSecRef.current
-        ) {
+        if (meta.duration !== undefined && meta.duration <= 0) {
           continue;
         }
         const baseKey = file.name.replace(/\.[^/.]+$/, '').toLowerCase();
@@ -532,7 +513,6 @@ export default function App() {
       setTracks(allTracks);
       setQueue(allTracks);
       setIsScanning(false);
-      void refreshQuota(allTracks);
 
       if (imported.length > 0 && !currentTrackIdRef.current) {
         setCurrentTrackId(imported[0].id);
@@ -542,7 +522,7 @@ export default function App() {
         showToast(`Loaded ${imported.length} device audio tracks.`);
       }
     },
-    [refreshQuota, showToast],
+    [showToast],
   );
 
   const scanDirectoryHandle = useCallback(
@@ -585,7 +565,6 @@ export default function App() {
         setTracks(hydrated);
         setQueue(hydrated);
         setIsScanning(false);
-        void refreshQuota(hydrated);
       } catch {
         setIsScanning(false);
       }
@@ -672,7 +651,6 @@ export default function App() {
     const nextTracks = tracks.filter((t) => t.id !== trackId);
     setTracks(nextTracks);
     setQueue((prev) => prev.filter((t) => t.id !== trackId));
-    void refreshQuota(nextTracks);
     if (currentTrackId === trackId) {
       audioEngine.pause();
       setIsPlaying(false);
@@ -685,7 +663,6 @@ export default function App() {
     const remaining = await loadAllTracksFromDb();
     setTracks(remaining);
     setQueue(remaining);
-    void refreshQuota(remaining);
     showToast('Cleared offline audio cache.');
   };
 
@@ -695,6 +672,29 @@ export default function App() {
       setTracks((prev) => prev.map((t) => (t.id === trackId ? updated : t)));
       showToast('Lyrics saved offline.');
     }
+  };
+
+  const handleToggleFavorite = async (trackId: string) => {
+    const target = tracks.find((t) => t.id === trackId);
+    if (!target) return;
+    const updated = await updateTrackMetadataInDb(trackId, {
+      favorite: !target.favorite,
+    });
+    if (updated) {
+      setTracks((prev) => prev.map((t) => (t.id === trackId ? updated : t)));
+    }
+  };
+
+  const handlePlayNext = (track: Track) => {
+    setQueue((prev) => {
+      if (prev.length === 0) return [track];
+      const idx = prev.findIndex((t) => t.id === currentTrackId);
+      const insertAt = idx >= 0 ? idx + 1 : 0;
+      const copy = [...prev];
+      copy.splice(insertAt, 0, track);
+      return copy;
+    });
+    showToast(`Playing "${track.title}" next.`);
   };
 
   const handleCreatePlaylist = async (name: string) => {
@@ -842,7 +842,6 @@ export default function App() {
           <SettingsView
             settings={settings}
             hasCustomWallpaper={Boolean(wallpaperUrl)}
-            storageQuota={storageQuota}
             isScanning={isScanning}
             accentColor={themeTokens.accent}
             cardClass={themeTokens.cardClass}
@@ -851,6 +850,7 @@ export default function App() {
             onClearWallpaper={() => void handleClearWallpaper()}
             onRescanLibrary={() => void handleRescanLibrary()}
             onClearOfflineCache={() => void handleClearOfflineCache()}
+            onShowToast={showToast}
             onBack={() => setScreen('library')}
           />
         )}
@@ -870,6 +870,7 @@ export default function App() {
             accentColor={themeTokens.accent}
             cardClass={themeTokens.cardClass}
             onBack={() => setScreen('library')}
+            onToggleFavorite={() => void handleToggleFavorite(currentTrack.id)}
             onTogglePlay={() => void audioEngine.togglePlayPause()}
             onPrev={handlePrev}
             onNext={() => handleNext(true)}
@@ -949,8 +950,8 @@ export default function App() {
                 />
               )}
 
-              {/* Category Tabs: Home, Songs, Playlists, Folders, Artists, Albums */}
-              <nav className="flex items-center gap-2 overflow-x-auto pb-1">
+              {/* Compact Category Tabs: Home, Songs, Playlists, Favorites, Folders, Artists, Albums */}
+              <nav className="flex items-center gap-1.5 overflow-x-auto pb-1">
                 {HOME_TABS.map((tab) => {
                   const selected = activeTab === tab.id;
                   return (
@@ -961,7 +962,7 @@ export default function App() {
                         setActiveTab(tab.id);
                         if (tab.id !== 'playlists') setSelectedPlaylistId(null);
                       }}
-                      className={`px-3.5 py-2 rounded-xl text-xs whitespace-nowrap shrink-0 transition-colors ${
+                      className={`px-3 py-1.5 rounded-lg text-xs whitespace-nowrap shrink-0 transition-colors ${
                         selected
                           ? 'font-semibold'
                           : `${themeTokens.cardClass} text-zinc-300 font-medium`
@@ -993,16 +994,28 @@ export default function App() {
                 activeTab={activeTab}
                 selectedPlaylistId={selectedPlaylistId}
                 searchQuery={searchQuery}
+                sortOrder={settings.librarySort}
+                foldersGridView={settings.foldersGridView}
                 accentColor={themeTokens.accent}
-                accentSecondary={themeTokens.accentSecondary}
                 cardClass={themeTokens.cardClass}
+                onSortChange={(order) =>
+                  handleUpdateSettings({...settings, librarySort: order})
+                }
+                onToggleFoldersView={() =>
+                  handleUpdateSettings({
+                    ...settings,
+                    foldersGridView: !settings.foldersGridView,
+                  })
+                }
                 onSelectPlaylist={setSelectedPlaylistId}
                 onPickFiles={handlePickFiles}
                 onPlayTrack={(t, list) => void playTrackItem(t, list, 0, true)}
+                onPlayNext={handlePlayNext}
                 onAddToQueue={(t) => {
                   setQueue((prev) => [...prev, t]);
                   showToast(`Added "${t.title}" to queue.`);
                 }}
+                onToggleFavorite={(id) => void handleToggleFavorite(id)}
                 onDeleteTrack={(id) => void handleDeleteTrack(id)}
                 onEditTrack={setEditingTrack}
                 onCreatePlaylist={(name) => void handleCreatePlaylist(name)}

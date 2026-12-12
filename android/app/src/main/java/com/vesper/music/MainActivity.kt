@@ -5,12 +5,14 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.vesper.music.data.MediaStoreScanner
@@ -39,13 +42,18 @@ import com.vesper.music.model.AudioTrack
 import com.vesper.music.model.DynamicColors
 import com.vesper.music.model.HomeTab
 import com.vesper.music.model.LyricLine
+import com.vesper.music.model.SongMetadataOverride
+import com.vesper.music.model.SortOrder
 import com.vesper.music.model.UserPlaylist
 import com.vesper.music.player.VesperPlayerController
 import com.vesper.music.ui.components.BottomMiniPlayer
 import com.vesper.music.ui.components.CategoryTabStrip
+import com.vesper.music.ui.components.EditSongDialog
 import com.vesper.music.ui.components.FirstLaunchPermissionDialog
+import com.vesper.music.ui.components.SongActionsBottomSheet
 import com.vesper.music.ui.components.TopBarHeader
 import com.vesper.music.ui.components.VesperSplashOverlay
+import com.vesper.music.ui.components.formatDurationMs
 import com.vesper.music.ui.screens.GroupedLibraryScreen
 import com.vesper.music.ui.screens.HomeScreen
 import com.vesper.music.ui.screens.NowPlayingScreen
@@ -84,6 +92,9 @@ private fun VesperMusicAppRoot() {
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
     var playlists by remember { mutableStateOf(repo.loadPlaylists()) }
     var recentIds by remember { mutableStateOf(repo.loadRecentTrackIds()) }
+    var favoriteIds by remember { mutableStateOf(repo.loadFavoriteIds()) }
+    var songOverrides by remember { mutableStateOf(repo.loadSongOverrides()) }
+    var hiddenTrackIds by remember { mutableStateOf(repo.loadHiddenTrackIds()) }
 
     var selectedTab by remember { mutableStateOf(HomeTab.HOME) }
     var activeScreen by remember { mutableStateOf(ActiveScreen.LIBRARY) }
@@ -96,7 +107,11 @@ private fun VesperMusicAppRoot() {
         mutableStateOf(DynamicColors(0xFFE5A478.toInt(), 0xFF9C7BEA.toInt(), 0xFF1A1E2B.toInt()))
     }
     var activeLyrics by remember { mutableStateOf<List<LyricLine>>(emptyList()) }
+
     var playlistTargetTrack by remember { mutableStateOf<AudioTrack?>(null) }
+    var bottomSheetTrack by remember { mutableStateOf<AudioTrack?>(null) }
+    var editTargetTrack by remember { mutableStateOf<AudioTrack?>(null) }
+    var detailsTargetTrack by remember { mutableStateOf<AudioTrack?>(null) }
 
     val currentTrack by playerController.currentTrack.collectAsState()
     val isPlaying by playerController.isPlaying.collectAsState()
@@ -116,11 +131,32 @@ private fun VesperMusicAppRoot() {
         return ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
     }
 
+    fun hasNotificationPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
     fun scanLibrary() {
         if (!hasAudioPermission()) return
         scope.launch {
-            tracks = MediaStoreScanner.scanDeviceAudio(context, settings.minTrackSeconds)
+            tracks = MediaStoreScanner.scanDeviceAudio(
+                context = context,
+                overrides = songOverrides,
+                hiddenIds = hiddenTrackIds
+            )
         }
+    }
+
+    fun toggleFavorite(trackId: Long) {
+        val next = if (trackId in favoriteIds) favoriteIds - trackId else favoriteIds + trackId
+        favoriteIds = next
+        repo.saveFavoriteIds(next)
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -149,7 +185,7 @@ private fun VesperMusicAppRoot() {
         }
     }
 
-    // Connect Media3 controller & check 1st launch permission dialog
+    // Connect Media3 controller & check audio + notification permissions
     LaunchedEffect(Unit) {
         playerController.connect { newTrack ->
             repo.pushRecentTrackId(newTrack.id)
@@ -157,13 +193,18 @@ private fun VesperMusicAppRoot() {
         }
         playerController.setCrossfadeSeconds(settings.crossfadeSeconds)
 
-        delay(1200L)
+        delay(1000L)
         showSplash = false
 
-        if (hasAudioPermission()) {
+        val audioOk = hasAudioPermission()
+        val notifOk = hasNotificationPermission()
+        if (audioOk) {
             scanLibrary()
-        } else if (!repo.hasCompletedFirstLaunchPermission()) {
+        }
+        if (!audioOk && !repo.hasCompletedFirstLaunchPermission()) {
             showPermissionDialog = true
+        } else if (audioOk && !notifOk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
         }
     }
 
@@ -175,12 +216,12 @@ private fun VesperMusicAppRoot() {
     }
 
     // Load custom wallpaper bitmap & extract dynamic colors live
-    LaunchedEffect(settings.customWallpaperPath, currentTrack?.albumId, settings.dynamicColorsEnabled) {
+    LaunchedEffect(settings.customWallpaperPath, currentTrack?.id, settings.dynamicColorsEnabled) {
         val wpBmp = PaletteExtractor.loadWallpaperBitmap(context, settings.customWallpaperPath)
         wallpaperBitmap = wpBmp
         if (settings.dynamicColorsEnabled) {
             val sourceBmp = currentTrack?.let {
-                PaletteExtractor.loadAlbumArtBitmap(context, it.albumArtUri)
+                PaletteExtractor.loadAlbumArtBitmap(context, it, 320)
             } ?: wpBmp
             dynamicColors = PaletteExtractor.extractColors(sourceBmp)
         }
@@ -200,15 +241,24 @@ private fun VesperMusicAppRoot() {
         activeScreen = ActiveScreen.LIBRARY
     }
 
-    val filteredTracks = remember(tracks, searchQuery) {
+    val sortedAndFilteredTracks = remember(tracks, searchQuery, settings.librarySort) {
         val q = searchQuery.trim().lowercase()
-        if (q.isEmpty()) tracks
+        val matched = if (q.isEmpty()) tracks
         else tracks.filter {
             it.title.lowercase().contains(q) ||
                 it.artist.lowercase().contains(q) ||
                 it.album.lowercase().contains(q) ||
                 it.folder.lowercase().contains(q)
         }
+        when (settings.librarySort) {
+            SortOrder.DATE_DESC -> matched.sortedByDescending { it.dateAdded }
+            SortOrder.DATE_ASC -> matched.sortedBy { it.dateAdded }
+            SortOrder.TITLE_ASC -> matched.sortedBy { it.title.lowercase() }
+        }
+    }
+
+    val favoriteTracks = remember(sortedAndFilteredTracks, favoriteIds) {
+        sortedAndFilteredTracks.filter { it.id in favoriteIds }
     }
 
     VesperMusicTheme(settings = settings, dynamicColors = dynamicColors) {
@@ -229,7 +279,12 @@ private fun VesperMusicAppRoot() {
                             settings = next
                             repo.saveSettings(next)
                         },
-                        onRescanLibrary = { scanLibrary() },
+                        onRescanLibrary = {
+                            hiddenTrackIds = emptySet()
+                            repo.saveHiddenTrackIds(emptySet())
+                            scanLibrary()
+                            Toast.makeText(context, "Library rescanned", Toast.LENGTH_SHORT).show()
+                        },
                         onBack = { activeScreen = ActiveScreen.LIBRARY }
                     )
                 }
@@ -240,6 +295,7 @@ private fun VesperMusicAppRoot() {
                         NowPlayingScreen(
                             track = active,
                             isPlaying = isPlaying,
+                            isFavorite = active.id in favoriteIds,
                             positionMs = positionMs,
                             durationMs = durationMs,
                             shuffleEnabled = shuffleEnabled,
@@ -248,6 +304,7 @@ private fun VesperMusicAppRoot() {
                             playbackSpeed = settings.playbackSpeed,
                             sleepRemainingMinutes = sleepRemaining,
                             onBack = { activeScreen = ActiveScreen.LIBRARY },
+                            onToggleFavorite = { toggleFavorite(active.id) },
                             onTogglePlay = { playerController.togglePlayPause() },
                             onSeekTo = { playerController.seekTo(it) },
                             onPrev = { playerController.skipPrevious() },
@@ -261,7 +318,8 @@ private fun VesperMusicAppRoot() {
                                 playerController.setPlaybackSpeed(spd)
                             },
                             onSleepTimerSelect = { mins -> playerController.setSleepTimer(mins) },
-                            onAddToPlaylistClick = { playlistTargetTrack = active }
+                            onAddToPlaylistClick = { playlistTargetTrack = active },
+                            onEditSongClick = { editTargetTrack = active }
                         )
                     } else {
                         activeScreen = ActiveScreen.LIBRARY
@@ -290,29 +348,41 @@ private fun VesperMusicAppRoot() {
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 when (selectedTab) {
                                     HomeTab.HOME -> HomeScreen(
-                                        tracks = filteredTracks,
+                                        tracks = sortedAndFilteredTracks,
                                         recentIds = recentIds,
+                                        favoriteIds = favoriteIds,
                                         currentTrackId = currentTrack?.id,
                                         spectrumBars = spectrumBars,
                                         visualizerEnabled = settings.visualizerEnabled,
                                         isPlaying = isPlaying,
+                                        sortOrder = settings.librarySort,
+                                        onSortChange = { order ->
+                                            val next = settings.copy(librarySort = order)
+                                            settings = next
+                                            repo.saveSettings(next)
+                                        },
                                         onPlayTracks = { list, idx ->
                                             playerController.playTracks(list, idx, settings.playbackSpeed)
-                                        }
+                                        },
+                                        onToggleFavorite = { toggleFavorite(it) },
+                                        onOpenSongMenu = { bottomSheetTrack = it }
                                     )
 
                                     HomeTab.SONGS -> SongsScreen(
-                                        tracks = filteredTracks,
+                                        tracks = sortedAndFilteredTracks,
+                                        favoriteIds = favoriteIds,
                                         currentTrackId = currentTrack?.id,
                                         onPlayTracks = { list, idx ->
                                             playerController.playTracks(list, idx, settings.playbackSpeed)
                                         },
-                                        onAddToPlaylistRequest = { playlistTargetTrack = it }
+                                        onToggleFavorite = { toggleFavorite(it) },
+                                        onOpenSongMenu = { bottomSheetTrack = it }
                                     )
 
                                     HomeTab.PLAYLISTS -> PlaylistsScreen(
                                         tracks = tracks,
                                         playlists = playlists,
+                                        favoriteIds = favoriteIds,
                                         currentTrackId = currentTrack?.id,
                                         onCreatePlaylist = { name ->
                                             val next = playlists + UserPlaylist(
@@ -330,34 +400,67 @@ private fun VesperMusicAppRoot() {
                                         },
                                         onPlayTracks = { list, idx ->
                                             playerController.playTracks(list, idx, settings.playbackSpeed)
-                                        }
+                                        },
+                                        onToggleFavorite = { toggleFavorite(it) },
+                                        onOpenSongMenu = { bottomSheetTrack = it }
+                                    )
+
+                                    HomeTab.FAVORITES -> SongsScreen(
+                                        tracks = favoriteTracks,
+                                        favoriteIds = favoriteIds,
+                                        currentTrackId = currentTrack?.id,
+                                        emptyMessage = "No favorite songs yet. Tap the heart icon on any song.",
+                                        onPlayTracks = { list, idx ->
+                                            playerController.playTracks(list, idx, settings.playbackSpeed)
+                                        },
+                                        onToggleFavorite = { toggleFavorite(it) },
+                                        onOpenSongMenu = { bottomSheetTrack = it }
                                     )
 
                                     HomeTab.FOLDERS -> GroupedLibraryScreen(
-                                        tracks = filteredTracks,
+                                        tracks = sortedAndFilteredTracks,
                                         groupBy = "folder",
+                                        favoriteIds = favoriteIds,
                                         currentTrackId = currentTrack?.id,
+                                        foldersGridView = settings.foldersGridView,
+                                        onToggleFoldersView = {
+                                            val next = settings.copy(foldersGridView = !settings.foldersGridView)
+                                            settings = next
+                                            repo.saveSettings(next)
+                                        },
                                         onPlayTracks = { list, idx ->
                                             playerController.playTracks(list, idx, settings.playbackSpeed)
-                                        }
+                                        },
+                                        onToggleFavorite = { toggleFavorite(it) },
+                                        onOpenSongMenu = { bottomSheetTrack = it }
                                     )
 
                                     HomeTab.ARTISTS -> GroupedLibraryScreen(
-                                        tracks = filteredTracks,
+                                        tracks = sortedAndFilteredTracks,
                                         groupBy = "artist",
+                                        favoriteIds = favoriteIds,
                                         currentTrackId = currentTrack?.id,
+                                        foldersGridView = false,
+                                        onToggleFoldersView = {},
                                         onPlayTracks = { list, idx ->
                                             playerController.playTracks(list, idx, settings.playbackSpeed)
-                                        }
+                                        },
+                                        onToggleFavorite = { toggleFavorite(it) },
+                                        onOpenSongMenu = { bottomSheetTrack = it }
                                     )
 
                                     HomeTab.ALBUMS -> GroupedLibraryScreen(
-                                        tracks = filteredTracks,
+                                        tracks = sortedAndFilteredTracks,
                                         groupBy = "album",
+                                        favoriteIds = favoriteIds,
                                         currentTrackId = currentTrack?.id,
+                                        foldersGridView = false,
+                                        onToggleFoldersView = {},
                                         onPlayTracks = { list, idx ->
                                             playerController.playTracks(list, idx, settings.playbackSpeed)
-                                        }
+                                        },
+                                        onToggleFavorite = { toggleFavorite(it) },
+                                        onOpenSongMenu = { bottomSheetTrack = it }
                                     )
                                 }
                             }
@@ -396,6 +499,78 @@ private fun VesperMusicAppRoot() {
                     onDismissClick = {
                         repo.markFirstLaunchPermissionAsked()
                         showPermissionDialog = false
+                    }
+                )
+            }
+
+            val sheetTrack = bottomSheetTrack
+            if (sheetTrack != null) {
+                SongActionsBottomSheet(
+                    track = sheetTrack,
+                    isFavorite = sheetTrack.id in favoriteIds,
+                    onDismiss = { bottomSheetTrack = null },
+                    onPlayNext = {
+                        playerController.playNext(sheetTrack)
+                        Toast.makeText(context, "Playing next", Toast.LENGTH_SHORT).show()
+                    },
+                    onAddToQueue = {
+                        playerController.addToQueue(sheetTrack)
+                        Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
+                    },
+                    onToggleFavorite = { toggleFavorite(sheetTrack.id) },
+                    onAddToPlaylist = { playlistTargetTrack = sheetTrack },
+                    onEditSong = { editTargetTrack = sheetTrack },
+                    onAudioDetails = { detailsTargetTrack = sheetTrack },
+                    onRemoveSong = {
+                        val nextHidden = hiddenTrackIds + sheetTrack.id
+                        hiddenTrackIds = nextHidden
+                        repo.saveHiddenTrackIds(nextHidden)
+                        tracks = tracks.filterNot { it.id == sheetTrack.id }
+                    }
+                )
+            }
+
+            val editTrack = editTargetTrack
+            if (editTrack != null) {
+                EditSongDialog(
+                    track = editTrack,
+                    onDismiss = { editTargetTrack = null },
+                    onSave = { newTitle, newArtist, newAlbum ->
+                        val ov = SongMetadataOverride(newTitle, newArtist, newAlbum)
+                        val nextMap = songOverrides + (editTrack.id to ov)
+                        songOverrides = nextMap
+                        repo.saveSongOverrides(nextMap)
+
+                        val updatedTrack = editTrack.copy(
+                            title = newTitle,
+                            artist = newArtist,
+                            album = newAlbum
+                        )
+                        tracks = tracks.map { if (it.id == editTrack.id) updatedTrack else it }
+                        playerController.updateTrackInQueue(updatedTrack)
+                        editTargetTrack = null
+                        Toast.makeText(context, "Song updated", Toast.LENGTH_SHORT).show()
+                    }
+                )
+            }
+
+            val detailsTrack = detailsTargetTrack
+            if (detailsTrack != null) {
+                AlertDialog(
+                    onDismissRequest = { detailsTargetTrack = null },
+                    title = { Text("Song Details") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Title: ${detailsTrack.title}")
+                            Text("Artist: ${detailsTrack.artist}")
+                            Text("Album: ${detailsTrack.album}")
+                            Text("Format: ${detailsTrack.formatLabel}")
+                            Text("Duration: ${formatDurationMs(detailsTrack.durationMs)}")
+                            Text("Folder: ${detailsTrack.folder}")
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { detailsTargetTrack = null }) { Text("Close") }
                     }
                 )
             }

@@ -42,8 +42,10 @@ class VesperAudioEngine {
     muted: false,
     visualizerMode: 'spectrum',
     visualizerEnabled: true,
-    minTrackSeconds: 10,
+    minTrackSeconds: 0,
     resumeOnLaunch: true,
+    librarySort: 'date-desc',
+    foldersGridView: true,
   };
 
   private freqData: Uint8Array<ArrayBuffer> = new Uint8Array(new ArrayBuffer(1024));

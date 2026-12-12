@@ -1,7 +1,8 @@
 import React, {useState} from 'react';
 import {
-  ArrowLeft,
+  ChevronDown,
   Disc3,
+  Heart,
   MoreVertical,
   Pause,
   Play,
@@ -30,6 +31,7 @@ interface NowPlayingViewProps {
   accentColor: string;
   cardClass: string;
   onBack: () => void;
+  onToggleFavorite: () => void;
   onTogglePlay: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -57,6 +59,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
   accentColor,
   cardClass,
   onBack,
+  onToggleFavorite,
   onTogglePlay,
   onPrev,
   onNext,
@@ -84,15 +87,15 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
 
   return (
     <div className="min-h-screen flex flex-col justify-between px-5 sm:px-8 pt-safe pb-safe py-4 max-w-md mx-auto w-full relative">
-      {/* Top Bar: Back arrow on left, ONLY vertical overflow menu on right (NO share or star icons) */}
+      {/* Top Bar: small downward chevron left, vertical overflow menu right */}
       <header className="flex items-center justify-between h-12 relative">
         <button
           type="button"
           onClick={onBack}
-          aria-label="Back to library"
+          aria-label="Collapse player"
           className="w-10 h-10 -ml-2 flex items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors"
         >
-          <ArrowLeft className="w-6 h-6" />
+          <ChevronDown className="w-6 h-6" />
         </button>
 
         <div className="relative">
@@ -111,7 +114,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
                 className="fixed inset-0 z-30"
                 onClick={() => setMenuOpen(false)}
               />
-              <div className="absolute right-0 top-11 z-40 w-52 rounded-2xl bg-[#181C28]/95 backdrop-blur-2xl border border-white/15 shadow-2xl py-1.5 overflow-hidden">
+              <div className="absolute right-0 top-11 z-40 w-52 rounded-2xl bg-[#181C28]/95 backdrop-blur-2xl shadow-2xl py-1.5 overflow-hidden">
                 <button
                   type="button"
                   onClick={() => {
@@ -130,7 +133,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
                   }}
                   className="w-full px-4 py-2.5 text-left text-sm text-zinc-100 hover:bg-white/10"
                 >
-                  Add to Playlist &amp; Tags
+                  Edit Song &amp; Playlists
                 </button>
                 <button
                   type="button"
@@ -196,7 +199,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
             />
           </div>
         ) : (
-          <div className="w-full aspect-square rounded-[22px] overflow-hidden bg-[#121622] shadow-2xl shadow-black/60 border border-white/[0.08] flex items-center justify-center">
+          <div className="w-full aspect-square rounded-[22px] overflow-hidden bg-[#121622] shadow-2xl shadow-black/60 flex items-center justify-center">
             {track.coverArtUrl ? (
               <img
                 src={track.coverArtUrl}
@@ -214,12 +217,31 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
         )}
       </div>
 
-      {/* Bottom Track Info, Seek Slider, Timestamps & 5-Button Centered Transport */}
+      {/* Bottom Track Info (Sliding title behind favorite icon), Seek Slider & 5-Button Transport */}
       <div className="pb-5 space-y-5">
         <div className="space-y-1">
-          <h1 className="font-display text-[22px] font-semibold text-white truncate">
-            {track.title}
-          </h1>
+          <div className="flex items-center gap-3">
+            <div className="flex-1 min-w-0 overflow-hidden">
+              <h1
+                className={`font-display text-[22px] font-semibold text-white ${
+                  track.title.length > 22 ? 'vesper-marquee-title' : 'truncate'
+                }`}
+              >
+                {track.title}
+              </h1>
+            </div>
+            <button
+              type="button"
+              onClick={onToggleFavorite}
+              aria-label={track.favorite ? 'Remove favorite' : 'Favorite'}
+              className="w-10 h-10 -mr-1.5 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors shrink-0"
+              style={{color: track.favorite ? accentColor : 'rgba(255,255,255,0.85)'}}
+            >
+              <Heart
+                className={`w-6 h-6 ${track.favorite ? 'fill-current' : ''}`}
+              />
+            </button>
+          </div>
           <p className="text-sm text-zinc-300 truncate">{track.artist}</p>
         </div>
 
@@ -249,7 +271,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
           </div>
         </div>
 
-        {/* 5-Button Centered Transport Row Matching Screenshot */}
+        {/* 5-Button Centered Transport Row */}
         <div className="flex items-center justify-between px-1 pt-1">
           <button
             type="button"
@@ -314,7 +336,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
       {/* Overflow Modals */}
       {modal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-5">
-          <div className="w-full max-w-xs rounded-3xl bg-[#151824] border border-white/15 p-5 shadow-2xl space-y-4">
+          <div className="w-full max-w-xs rounded-3xl bg-[#151824] p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-base font-semibold text-white">
                 {modal === 'speed'
@@ -344,16 +366,15 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
                       onChangeSpeed(spd);
                       setModal(null);
                     }}
-                    className="py-2 rounded-xl text-sm font-medium border transition-colors"
+                    className="py-2 rounded-xl text-sm font-medium transition-colors"
                     style={
                       playbackSpeed === spd
                         ? {
                             backgroundColor: `${accentColor}26`,
-                            borderColor: accentColor,
                             color: accentColor,
                           }
                         : {
-                            borderColor: 'rgba(255,255,255,0.1)',
+                            backgroundColor: 'rgba(255,255,255,0.06)',
                             color: '#e4e4e7',
                           }
                     }
