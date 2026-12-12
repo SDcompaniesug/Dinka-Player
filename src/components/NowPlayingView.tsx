@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   ChevronDown,
   Disc3,
@@ -30,6 +30,10 @@ interface NowPlayingViewProps {
   abLoop: {a: number | null; b: number | null};
   accentColor: string;
   cardClass: string;
+  waveProgressEnabled: boolean;
+  artworkRotationEnabled: boolean;
+  isGlass: boolean;
+  solidSurfaceColor: string;
   onBack: () => void;
   onToggleFavorite: () => void;
   onTogglePlay: () => void;
@@ -45,6 +49,109 @@ interface NowPlayingViewProps {
   onEditTrack: (track: Track) => void;
 }
 
+const WaveProgressSeekBar: React.FC<{
+  progress: number;
+  isPlaying: boolean;
+  onSeekFraction: (frac: number) => void;
+}> = ({progress, isPlaying, onSeekFraction}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [phase, setPhase] = useState(0);
+  const draggingRef = useRef(false);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    let rafId = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = (now - last) / 1000;
+      last = now;
+      setPhase((p) => (p + dt * 4.5) % (Math.PI * 2));
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [isPlaying]);
+
+  const computeFraction = (clientX: number) => {
+    const el = containerRef.current;
+    if (!el) return 0;
+    const rect = el.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (clientX - rect.left) / Math.max(1, rect.width)));
+  };
+
+  const width = 320;
+  const height = 28;
+  const midY = height / 2;
+  const clamped = Math.min(1, Math.max(0, progress));
+  const thumbX = clamped * width;
+  const amp = 4.2;
+  const wavelength = 22;
+
+  let pathD = '';
+  const step = 3;
+  for (let x = 0; x <= thumbX; x += step) {
+    const y = midY + Math.sin((x / wavelength) * Math.PI * 2 - phase) * amp;
+    pathD += x === 0 ? `M 0 ${y.toFixed(2)}` : ` L ${x} ${y.toFixed(2)}`;
+  }
+  const endY = midY + Math.sin((thumbX / wavelength) * Math.PI * 2 - phase) * amp;
+  if (thumbX > 0) {
+    pathD += ` L ${thumbX.toFixed(2)} ${endY.toFixed(2)}`;
+  }
+  const clampedThumbX = Math.min(width - 6, Math.max(6, thumbX));
+
+  return (
+    <div
+      ref={containerRef}
+      role="slider"
+      aria-label="Wave track progress"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(clamped * 100)}
+      tabIndex={0}
+      onPointerDown={(e) => {
+        draggingRef.current = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        onSeekFraction(computeFraction(e.clientX));
+      }}
+      onPointerMove={(e) => {
+        if (!draggingRef.current) return;
+        onSeekFraction(computeFraction(e.clientX));
+      }}
+      onPointerUp={() => {
+        draggingRef.current = false;
+      }}
+      className="relative w-full h-7 cursor-pointer touch-none flex items-center"
+    >
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
+        className="w-full h-full overflow-visible"
+      >
+        <line
+          x1={thumbX}
+          y1={midY}
+          x2={width}
+          y2={midY}
+          stroke="rgba(255,255,255,0.28)"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        {thumbX > 2 && (
+          <path
+            d={pathD}
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+        <circle cx={clampedThumbX} cy={endY} r="6.5" fill="#ffffff" />
+      </svg>
+    </div>
+  );
+};
+
 export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
   track,
   isPlaying,
@@ -58,6 +165,10 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
   abLoop,
   accentColor,
   cardClass,
+  waveProgressEnabled,
+  artworkRotationEnabled,
+  isGlass,
+  solidSurfaceColor,
   onBack,
   onToggleFavorite,
   onTogglePlay,
@@ -79,16 +190,17 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
   );
 
   const safeDuration = Math.max(duration || track.duration || 1, 1);
-  const progressPct = Math.min(100, Math.max(0, (currentTime / safeDuration) * 100));
+  const progressFraction = Math.min(1, Math.max(0, currentTime / safeDuration));
+  const progressPct = progressFraction * 100;
 
   const sleepRemainingMin = sleepEndAt
     ? Math.max(1, Math.ceil((sleepEndAt - Date.now()) / 60000))
     : null;
 
   return (
-    <div className="min-h-screen flex flex-col justify-between px-5 sm:px-8 pt-safe pb-safe py-4 max-w-md mx-auto w-full relative">
+    <div className="min-h-screen flex flex-col justify-between px-5 sm:px-8 pt-safe pb-safe py-3 max-w-md mx-auto w-full relative">
       {/* Top Bar: small downward chevron left, vertical overflow menu right */}
-      <header className="flex items-center justify-between h-12 relative">
+      <header className="flex items-center justify-between h-11 relative">
         <button
           type="button"
           onClick={onBack}
@@ -114,7 +226,16 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
                 className="fixed inset-0 z-30"
                 onClick={() => setMenuOpen(false)}
               />
-              <div className="absolute right-0 top-11 z-40 w-52 rounded-2xl bg-[#181C28]/95 backdrop-blur-2xl shadow-2xl py-1.5 overflow-hidden">
+              <div
+                className={`absolute right-0 top-11 z-40 w-52 rounded-2xl shadow-2xl py-1.5 overflow-hidden ${
+                  isGlass ? 'backdrop-blur-2xl' : ''
+                }`}
+                style={{
+                  backgroundColor: isGlass
+                    ? 'rgba(20, 26, 44, 0.78)'
+                    : solidSurfaceColor,
+                }}
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -185,8 +306,8 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
         </div>
       </header>
 
-      {/* Center Large Rounded-Square Album Artwork Card (or Lyrics view) */}
-      <div className="flex-1 flex items-center justify-center py-5">
+      {/* Center Album Artwork Card (tighter bottom spacing so controls lift comfortably) */}
+      <div className="flex-1 flex items-center justify-center py-2">
         {showLyrics ? (
           <div
             className={`w-full aspect-square rounded-[22px] p-4 overflow-y-auto ${cardClass}`}
@@ -199,7 +320,15 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
             />
           </div>
         ) : (
-          <div className="w-full aspect-square rounded-[22px] overflow-hidden bg-[#121622] shadow-2xl shadow-black/60 flex items-center justify-center">
+          <div
+            className={`w-[92%] max-w-[330px] aspect-square overflow-hidden bg-[#121622] shadow-2xl shadow-black/60 flex items-center justify-center ${
+              artworkRotationEnabled ? 'rounded-full' : 'rounded-[22px]'
+            } ${
+              artworkRotationEnabled
+                ? `vesper-artwork-spin ${!isPlaying ? 'vesper-artwork-spin-paused' : ''}`
+                : ''
+            }`}
+          >
             {track.coverArtUrl ? (
               <img
                 src={track.coverArtUrl}
@@ -217,53 +346,71 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
         )}
       </div>
 
-      {/* Bottom Track Info (Sliding title behind favorite icon), Seek Slider & 5-Button Transport */}
-      <div className="pb-5 space-y-5">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <div className="flex-1 min-w-0 overflow-hidden">
-              <h1
-                className={`font-display text-[22px] font-semibold text-white ${
-                  track.title.length > 22 ? 'vesper-marquee-title' : 'truncate'
-                }`}
-              >
-                {track.title}
-              </h1>
+      {/* Bottom Track Info (Continuous slide from behind heart icon for BOTH title & artist), Seek Bar & 5-Button Transport */}
+      <div className="pb-7 space-y-3.5">
+        <div className="flex items-center gap-3">
+          <div className="flex-1 min-w-0 overflow-hidden space-y-0.5">
+            <div className="overflow-hidden">
+              <div className="vesper-marquee-track font-display text-[22px] font-semibold text-white">
+                <span className="pr-12">{track.title}</span>
+                <span className="pr-12" aria-hidden="true">
+                  {track.title}
+                </span>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={onToggleFavorite}
-              aria-label={track.favorite ? 'Remove favorite' : 'Favorite'}
-              className="w-10 h-10 -mr-1.5 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors shrink-0"
-              style={{color: track.favorite ? accentColor : 'rgba(255,255,255,0.85)'}}
-            >
-              <Heart
-                className={`w-6 h-6 ${track.favorite ? 'fill-current' : ''}`}
-              />
-            </button>
+            <div className="overflow-hidden">
+              <div
+                className="vesper-marquee-track text-sm text-zinc-300"
+                style={{animationDuration: '16s'}}
+              >
+                <span className="pr-12">{track.artist}</span>
+                <span className="pr-12" aria-hidden="true">
+                  {track.artist}
+                </span>
+              </div>
+            </div>
           </div>
-          <p className="text-sm text-zinc-300 truncate">{track.artist}</p>
+
+          <button
+            type="button"
+            onClick={onToggleFavorite}
+            aria-label={track.favorite ? 'Remove favorite' : 'Favorite'}
+            className="w-10 h-10 -mr-1.5 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors shrink-0"
+            style={{color: track.favorite ? accentColor : 'rgba(255,255,255,0.85)'}}
+          >
+            <Heart
+              className={`w-6 h-6 ${track.favorite ? 'fill-current' : ''}`}
+            />
+          </button>
         </div>
 
-        <div className="space-y-2">
-          <div className="relative flex items-center h-5">
-            <div className="w-full h-1 rounded-full bg-white/25 overflow-hidden pointer-events-none">
-              <div
-                className="h-full bg-white rounded-full"
-                style={{width: `${progressPct}%`}}
+        <div className="space-y-1.5">
+          {waveProgressEnabled ? (
+            <WaveProgressSeekBar
+              progress={progressFraction}
+              isPlaying={isPlaying}
+              onSeekFraction={(frac) => onSeek(frac * safeDuration)}
+            />
+          ) : (
+            <div className="relative flex items-center h-5">
+              <div className="w-full h-1 rounded-full bg-white/25 overflow-hidden pointer-events-none">
+                <div
+                  className="h-full bg-white rounded-full"
+                  style={{width: `${progressPct}%`}}
+                />
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={safeDuration}
+                step={0.25}
+                value={Math.min(currentTime, safeDuration)}
+                onChange={(e) => onSeek(Number(e.target.value))}
+                aria-label="Seek track position"
+                className="studio-range absolute inset-0 w-full opacity-95"
               />
             </div>
-            <input
-              type="range"
-              min={0}
-              max={safeDuration}
-              step={0.25}
-              value={Math.min(currentTime, safeDuration)}
-              onChange={(e) => onSeek(Number(e.target.value))}
-              aria-label="Seek track position"
-              className="studio-range absolute inset-0 w-full opacity-95"
-            />
-          </div>
+          )}
 
           <div className="flex items-center justify-between text-xs font-mono-nums text-zinc-300 tabular-nums">
             <span>{formatDuration(currentTime)}</span>
@@ -272,7 +419,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
         </div>
 
         {/* 5-Button Centered Transport Row */}
-        <div className="flex items-center justify-between px-1 pt-1">
+        <div className="flex items-center justify-between px-1 pt-0.5">
           <button
             type="button"
             onClick={onToggleShuffle}
@@ -336,7 +483,10 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
       {/* Overflow Modals */}
       {modal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-5">
-          <div className="w-full max-w-xs rounded-3xl bg-[#151824] p-5 shadow-2xl space-y-4">
+          <div
+            className="w-full max-w-xs rounded-[28px] p-5 shadow-2xl space-y-4"
+            style={{backgroundColor: solidSurfaceColor}}
+          >
             <div className="flex items-center justify-between">
               <h3 className="font-display text-base font-semibold text-white">
                 {modal === 'speed'

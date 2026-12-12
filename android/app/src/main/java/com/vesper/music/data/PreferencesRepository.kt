@@ -37,6 +37,8 @@ class PreferencesRepository(private val context: Context) {
             gaplessEnabled = prefs.getBoolean("gapless_enabled", true),
             playbackSpeed = prefs.getFloat("playback_speed", 1.0f),
             visualizerEnabled = prefs.getBoolean("visualizer_enabled", true),
+            waveProgressEnabled = prefs.getBoolean("wave_progress_enabled", false),
+            artworkRotationEnabled = prefs.getBoolean("artwork_rotation_enabled", false),
             resumeOnLaunch = prefs.getBoolean("resume_on_launch", true),
             pauseOnHeadsetDisconnect = prefs.getBoolean("pause_headset_disconnect", true),
             librarySort = sort,
@@ -55,6 +57,8 @@ class PreferencesRepository(private val context: Context) {
             .putBoolean("gapless_enabled", settings.gaplessEnabled)
             .putFloat("playback_speed", settings.playbackSpeed)
             .putBoolean("visualizer_enabled", settings.visualizerEnabled)
+            .putBoolean("wave_progress_enabled", settings.waveProgressEnabled)
+            .putBoolean("artwork_rotation_enabled", settings.artworkRotationEnabled)
             .putBoolean("resume_on_launch", settings.resumeOnLaunch)
             .putBoolean("pause_headset_disconnect", settings.pauseOnHeadsetDisconnect)
             .putString("library_sort", settings.librarySort.name)

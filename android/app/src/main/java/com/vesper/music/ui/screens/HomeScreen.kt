@@ -1,5 +1,6 @@
 package com.vesper.music.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,37 +73,59 @@ fun HomeScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Slim wave-only visualizer (no label text, reduced height)
         if (visualizerEnabled && isPlaying) {
             item {
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .vesperGlassCard(18.dp)
-                        .padding(14.dp)
+                        .vesperGlassCard(16.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    Text(
-                        text = "Live Audio Spectrum",
-                        color = palette.textSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
+                    Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        verticalAlignment = Alignment.Bottom
+                            .height(30.dp)
                     ) {
-                        spectrumBars.forEach { level ->
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height((44f * level).dp)
-                                    .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                                    .background(palette.accent)
-                            )
+                        val w = size.width
+                        val h = size.height
+                        val count = spectrumBars.size.coerceAtLeast(2)
+                        val stepX = w / (count - 1).toFloat()
+
+                        val wavePath = Path()
+                        val fillPath = Path()
+
+                        val firstY = h - (spectrumBars[0].coerceIn(0.05f, 1f) * h * 0.86f)
+                        wavePath.moveTo(0f, firstY)
+                        fillPath.moveTo(0f, h)
+                        fillPath.lineTo(0f, firstY)
+
+                        for (i in 1 until count) {
+                            val prevX = (i - 1) * stepX
+                            val prevY = h - (spectrumBars[i - 1].coerceIn(0.05f, 1f) * h * 0.86f)
+                            val curX = i * stepX
+                            val curY = h - (spectrumBars[i].coerceIn(0.05f, 1f) * h * 0.86f)
+                            val midX = (prevX + curX) / 2f
+                            wavePath.cubicTo(midX, prevY, midX, curY, curX, curY)
+                            fillPath.cubicTo(midX, prevY, midX, curY, curX, curY)
                         }
+                        fillPath.lineTo(w, h)
+                        fillPath.close()
+
+                        drawPath(
+                            path = fillPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    palette.accent.copy(alpha = 0.32f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                        drawPath(
+                            path = wavePath,
+                            color = palette.accent,
+                            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
+                        )
                     }
                 }
             }
@@ -188,7 +216,8 @@ fun HomeScreen(
 
                     DropdownMenu(
                         expanded = showSortMenu,
-                        onDismissRequest = { showSortMenu = false }
+                        onDismissRequest = { showSortMenu = false },
+                        modifier = Modifier.background(palette.solidSurface)
                     ) {
                         SortOrder.entries.forEach { order ->
                             DropdownMenuItem(

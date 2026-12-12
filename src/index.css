@@ -41,24 +41,37 @@
   font-variant-numeric: tabular-nums;
 }
 
-@keyframes vesperSlideTitle {
-  0%,
-  15% {
+@keyframes vesperMarqueeContinuous {
+  0% {
     transform: translateX(0%);
-  }
-  75%,
-  90% {
-    transform: translateX(-38%);
   }
   100% {
-    transform: translateX(0%);
+    transform: translateX(-50%);
   }
 }
 
-.vesper-marquee-title {
-  display: inline-block;
+.vesper-marquee-track {
+  display: inline-flex;
+  width: max-content;
   white-space: nowrap;
-  animation: vesperSlideTitle 10s ease-in-out infinite;
+  animation: vesperMarqueeContinuous 14s linear infinite;
+}
+
+@keyframes vesperVinylSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vesper-artwork-spin {
+  animation: vesperVinylSpin 14s linear infinite;
+}
+
+.vesper-artwork-spin-paused {
+  animation-play-state: paused;
 }
 
 input[type='range'].studio-range {

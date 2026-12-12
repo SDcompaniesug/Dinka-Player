@@ -11,38 +11,50 @@ export const THEME_OPTIONS: ThemeMeta[] = [
   {
     id: 'obsidian',
     label: 'Obsidian Dark',
-    previewTop: '#0D1018',
+    previewTop: '#0E111A',
     previewBottom: '#06070B',
   },
   {
     id: 'glassic',
     label: 'Pure Glassic',
-    previewTop: '#161D2E',
-    previewBottom: '#070910',
+    previewTop: '#243052',
+    previewBottom: '#070911',
   },
   {
     id: 'midnight-aurora',
     label: 'Midnight Aurora',
-    previewTop: '#1C1740',
-    previewBottom: '#070912',
+    previewTop: '#21184B',
+    previewBottom: '#06070D',
   },
   {
     id: 'sunset-ember',
     label: 'Sunset Ember',
-    previewTop: '#3A161D',
-    previewBottom: '#09070B',
+    previewTop: '#3E1720',
+    previewBottom: '#070609',
   },
   {
     id: 'emerald-abyss',
     label: 'Emerald Abyss',
-    previewTop: '#0D3330',
-    previewBottom: '#060B0C',
+    previewTop: '#0E3431',
+    previewBottom: '#05090B',
+  },
+  {
+    id: 'crimson-horizon',
+    label: 'Crimson Horizon',
+    previewTop: '#72162C',
+    previewBottom: '#07080C',
+  },
+  {
+    id: 'cobalt-horizon',
+    label: 'Cobalt Horizon',
+    previewTop: '#0E417C',
+    previewBottom: '#06080D',
   },
   {
     id: 'dynamic-artwork',
     label: 'Dynamic Colors',
     previewTop: '#241C30',
-    previewBottom: '#08090D',
+    previewBottom: '#07080C',
   },
 ];
 
@@ -55,6 +67,9 @@ export const DEFAULT_DYNAMIC_PALETTE: DynamicPalette = {
 export interface ResolvedThemeTokens {
   backgroundGradient: string;
   cardClass: string;
+  softGridStyle: string;
+  miniPlayerStyle: string;
+  solidSurfaceColor: string;
   accent: string;
   accentSecondary: string;
   isGlass: boolean;
@@ -68,58 +83,112 @@ export function resolveThemeTokens(
   const accent = dynamicColorsEnabled ? dynamic.primary : '#E5A478';
   const accentSecondary = dynamicColorsEnabled ? dynamic.secondary : '#C9785C';
 
+  // Strictly ONLY 1 Glassic theme ('glassic'). All other themes use solid/gradient surfaces.
   switch (themeStyle) {
     case 'obsidian':
       return {
-        backgroundGradient: `radial-gradient(ellipse 85% 24% at 50% 0%, ${accent}1F 0%, transparent 70%), radial-gradient(ellipse 90% 30% at 50% 100%, ${accentSecondary}1A 0%, transparent 72%), linear-gradient(180deg, #0D1018 0%, #06070B 100%)`,
-        cardClass: 'bg-[#151822]/90',
+        backgroundGradient: `radial-gradient(ellipse 85% 22% at 50% 0%, ${accent}1A 0%, transparent 70%), linear-gradient(180deg, #0E111A 0%, #090B11 46%, #06070B 100%)`,
+        cardClass: 'bg-[#161924]',
+        softGridStyle: `linear-gradient(180deg, ${accent}0F 0%, rgba(22,25,36,0.28) 100%)`,
+        miniPlayerStyle: `linear-gradient(135deg, #1A1E2C 0%, #121520 100%)`,
+        solidSurfaceColor: '#161924',
         accent,
         accentSecondary,
         isGlass: false,
       };
     case 'glassic':
       return {
-        backgroundGradient: `radial-gradient(ellipse 85% 24% at 50% 0%, ${accent}24 0%, transparent 70%), radial-gradient(ellipse 90% 30% at 50% 100%, ${accentSecondary}1F 0%, transparent 72%), ${
+        backgroundGradient: `radial-gradient(circle at 12% 10%, ${accent}42 0%, transparent 42%), radial-gradient(circle at 90% 42%, ${accentSecondary}36 0%, transparent 45%), radial-gradient(circle at 15% 88%, ${accent}2E 0%, transparent 46%), ${
           dynamicColorsEnabled
-            ? `linear-gradient(180deg, ${dynamic.surfaceTint} 0%, #070910 100%)`
-            : 'linear-gradient(180deg, #161D2E 0%, #070910 100%)'
+            ? `linear-gradient(180deg, ${dynamic.surfaceTint} 0%, #0D1221 48%, #070911 100%)`
+            : 'linear-gradient(180deg, #161E34 0%, #0D1221 48%, #070911 100%)'
         }`,
-        cardClass: 'bg-white/[0.09] backdrop-blur-2xl shadow-lg shadow-black/20',
+        cardClass:
+          'bg-gradient-to-b from-white/[0.14] to-white/[0.05] backdrop-blur-2xl shadow-lg shadow-black/25',
+        softGridStyle:
+          'linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.025) 100%)',
+        miniPlayerStyle:
+          'linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.06) 100%)',
+        solidSurfaceColor: '#182034',
         accent: dynamicColorsEnabled ? dynamic.primary : '#F0B48A',
-        accentSecondary: dynamicColorsEnabled ? dynamic.secondary : '#A5B4FC',
+        accentSecondary: dynamicColorsEnabled ? dynamic.secondary : '#818CF8',
         isGlass: true,
       };
     case 'midnight-aurora':
       return {
-        backgroundGradient: `radial-gradient(ellipse 85% 24% at 50% 0%, #A78BFA26 0%, transparent 70%), radial-gradient(ellipse 90% 30% at 50% 100%, #60A5FA22 0%, transparent 72%), linear-gradient(160deg, #1C1740 0%, #10142A 50%, #070912 100%)`,
-        cardClass: 'bg-[#292356]/45 backdrop-blur-xl',
+        backgroundGradient:
+          'radial-gradient(ellipse 85% 24% at 50% 0%, #A78BFA22 0%, transparent 70%), linear-gradient(180deg, #21184B 0%, #101124 46%, #06070D 100%)',
+        cardClass: 'bg-[#181730]',
+        softGridStyle:
+          'linear-gradient(180deg, rgba(167,139,250,0.08) 0%, rgba(24,23,48,0.28) 100%)',
+        miniPlayerStyle: 'linear-gradient(135deg, #221E44 0%, #141428 100%)',
+        solidSurfaceColor: '#181730',
         accent: dynamicColorsEnabled ? dynamic.primary : '#A78BFA',
         accentSecondary: '#60A5FA',
-        isGlass: true,
+        isGlass: false,
       };
     case 'sunset-ember':
       return {
-        backgroundGradient: `radial-gradient(ellipse 85% 24% at 50% 0%, #F59E0B26 0%, transparent 70%), radial-gradient(ellipse 90% 30% at 50% 100%, #FB718522 0%, transparent 72%), linear-gradient(160deg, #3A161D 0%, #1D1019 52%, #09070B 100%)`,
-        cardClass: 'bg-[#462025]/45 backdrop-blur-xl',
+        backgroundGradient:
+          'radial-gradient(ellipse 85% 24% at 50% 0%, #F59E0B22 0%, transparent 70%), linear-gradient(180deg, #3E1720 0%, #190E15 46%, #070609 100%)',
+        cardClass: 'bg-[#1F141A]',
+        softGridStyle:
+          'linear-gradient(180deg, rgba(245,158,11,0.08) 0%, rgba(31,20,26,0.28) 100%)',
+        miniPlayerStyle: 'linear-gradient(135deg, #2B171E 0%, #171014 100%)',
+        solidSurfaceColor: '#1F141A',
         accent: dynamicColorsEnabled ? dynamic.primary : '#F59E0B',
         accentSecondary: '#FB7185',
-        isGlass: true,
+        isGlass: false,
       };
     case 'emerald-abyss':
       return {
-        backgroundGradient: `radial-gradient(ellipse 85% 24% at 50% 0%, #34D39926 0%, transparent 70%), radial-gradient(ellipse 90% 30% at 50% 100%, #2DD4BF22 0%, transparent 72%), linear-gradient(160deg, #0D3330 0%, #09181D 52%, #060B0C 100%)`,
-        cardClass: 'bg-[#163E3A]/45 backdrop-blur-xl',
+        backgroundGradient:
+          'radial-gradient(ellipse 85% 24% at 50% 0%, #34D39922 0%, transparent 70%), linear-gradient(180deg, #0E3431 0%, #091A1D 46%, #05090B 100%)',
+        cardClass: 'bg-[#102223]',
+        softGridStyle:
+          'linear-gradient(180deg, rgba(52,211,153,0.08) 0%, rgba(16,34,35,0.28) 100%)',
+        miniPlayerStyle: 'linear-gradient(135deg, #132C2C 0%, #0C181A 100%)',
+        solidSurfaceColor: '#102223',
         accent: dynamicColorsEnabled ? dynamic.primary : '#34D399',
         accentSecondary: '#2DD4BF',
-        isGlass: true,
+        isGlass: false,
+      };
+    case 'crimson-horizon':
+      return {
+        backgroundGradient:
+          'radial-gradient(ellipse 90% 24% at 50% 0%, #FB71852E 0%, transparent 70%), linear-gradient(180deg, #72162C 0%, #1A0B12 22%, #07080C 52%, #07080C 100%)',
+        cardClass: 'bg-[#181218]',
+        softGridStyle:
+          'linear-gradient(180deg, rgba(251,113,133,0.07) 0%, rgba(24,18,24,0.25) 100%)',
+        miniPlayerStyle: 'linear-gradient(135deg, #26141C 0%, #130F15 100%)',
+        solidSurfaceColor: '#181218',
+        accent: dynamicColorsEnabled ? dynamic.primary : '#FB7185',
+        accentSecondary: '#F97316',
+        isGlass: false,
+      };
+    case 'cobalt-horizon':
+      return {
+        backgroundGradient:
+          'radial-gradient(ellipse 90% 24% at 50% 0%, #38BDF82E 0%, transparent 70%), linear-gradient(180deg, #0E417C 0%, #0A182D 22%, #06080D 52%, #06080D 100%)',
+        cardClass: 'bg-[#111824]',
+        softGridStyle:
+          'linear-gradient(180deg, rgba(56,189,248,0.07) 0%, rgba(17,24,36,0.25) 100%)',
+        miniPlayerStyle: 'linear-gradient(135deg, #152236 0%, #0E131D 100%)',
+        solidSurfaceColor: '#111824',
+        accent: dynamicColorsEnabled ? dynamic.primary : '#38BDF8',
+        accentSecondary: '#818CF8',
+        isGlass: false,
       };
     case 'dynamic-artwork':
       return {
-        backgroundGradient: `radial-gradient(ellipse 85% 24% at 50% 0%, ${dynamic.primary}28 0%, transparent 70%), radial-gradient(ellipse 90% 30% at 50% 100%, ${dynamic.secondary}24 0%, transparent 72%), linear-gradient(170deg, ${dynamic.surfaceTint} 0%, #0C0E16 60%, #08090D 100%)`,
-        cardClass: 'bg-white/[0.10] backdrop-blur-2xl shadow-lg shadow-black/25',
+        backgroundGradient: `radial-gradient(ellipse 85% 24% at 50% 0%, ${dynamic.primary}26 0%, transparent 70%), linear-gradient(180deg, ${dynamic.surfaceTint} 0%, #0C0E16 48%, #07080C 100%)`,
+        cardClass: 'bg-[#151822]',
+        softGridStyle: `linear-gradient(180deg, ${dynamic.primary}12 0%, rgba(21,24,34,0.28) 100%)`,
+        miniPlayerStyle: `linear-gradient(135deg, ${dynamic.surfaceTint} 0%, #11141E 100%)`,
+        solidSurfaceColor: '#151822',
         accent: dynamic.primary,
         accentSecondary: dynamic.secondary,
-        isGlass: true,
+        isGlass: false,
       };
   }
 }

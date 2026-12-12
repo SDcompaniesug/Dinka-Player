@@ -38,6 +38,9 @@ interface LibraryPanelProps {
   foldersGridView: boolean;
   accentColor: string;
   cardClass: string;
+  softGridStyle: string;
+  isGlass: boolean;
+  solidSurfaceColor: string;
   onSortChange: (order: SortOrder) => void;
   onToggleFoldersView: () => void;
   onSelectPlaylist: (id: string | null) => void;
@@ -79,6 +82,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   foldersGridView,
   accentColor,
   cardClass,
+  softGridStyle,
+  isGlass,
+  solidSurfaceColor,
   onSortChange,
   onToggleFoldersView,
   onSelectPlaylist,
@@ -312,6 +318,10 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             </>
           )}
 
+          <span className="text-xs text-zinc-400 font-mono-nums tabular-nums px-1">
+            {formatDuration(track.duration)}
+          </span>
+
           <button
             type="button"
             onClick={() => onToggleFavorite(track.id)}
@@ -323,10 +333,6 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               className={`w-4 h-4 ${track.favorite ? 'fill-current' : ''}`}
             />
           </button>
-
-          <span className="text-xs text-zinc-400 font-mono-nums tabular-nums px-1">
-            {formatDuration(track.duration)}
-          </span>
 
           <button
             type="button"
@@ -357,13 +363,10 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       {activeTab === 'home' && (
         <div className="space-y-4">
           {visualizerEnabled && isPlaying && (
-            <div className={`rounded-3xl p-4 space-y-2 ${cardClass}`}>
-              <div className="text-xs font-medium text-zinc-400">
-                Live Audio Spectrum
-              </div>
-              <div className="h-14 w-full">
+            <div className={`rounded-2xl px-3 py-2 ${cardClass}`}>
+              <div className="h-8 w-full">
                 <AudioVisualizerCanvas
-                  mode="spectrum"
+                  mode="waveform"
                   isPlaying={isPlaying}
                   compact
                   accentColor={accentColor}
@@ -438,7 +441,16 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                       className="fixed inset-0 z-30"
                       onClick={() => setSortMenuOpen(false)}
                     />
-                    <div className="absolute right-0 top-9 z-40 w-36 rounded-2xl bg-[#181C28]/95 backdrop-blur-2xl shadow-2xl py-1 overflow-hidden">
+                    <div
+                      className={`absolute right-0 top-9 z-40 w-36 rounded-2xl shadow-2xl py-1 overflow-hidden ${
+                        isGlass ? 'backdrop-blur-2xl' : ''
+                      }`}
+                      style={{
+                        backgroundColor: isGlass
+                          ? 'rgba(20, 26, 44, 0.78)'
+                          : solidSurfaceColor,
+                      }}
+                    >
                       {(['date-desc', 'date-asc', 'title-asc'] as SortOrder[]).map(
                         (opt) => (
                           <button
@@ -661,7 +673,10 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                   key={alb.name}
                   type="button"
                   onClick={() => setSelectedGroup(alb.name)}
-                  className={`rounded-2xl p-2.5 text-left ${cardClass}`}
+                  className={`rounded-2xl p-2.5 text-left transition-opacity hover:opacity-90 ${
+                    isGlass ? 'backdrop-blur-xl' : ''
+                  }`}
+                  style={{background: softGridStyle}}
                 >
                   <div className="aspect-square rounded-xl overflow-hidden bg-white/[0.06] flex items-center justify-center">
                     {alb.cover ? (
@@ -715,7 +730,10 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                       key={f.name}
                       type="button"
                       onClick={() => setSelectedGroup(f.name)}
-                      className="rounded-2xl p-3.5 text-left bg-white/[0.05] hover:bg-white/[0.08] transition-colors"
+                      className={`rounded-2xl p-3.5 text-left transition-opacity hover:opacity-90 ${
+                        isGlass ? 'backdrop-blur-xl' : ''
+                      }`}
+                      style={{background: softGridStyle}}
                     >
                       <Folder
                         className="w-9 h-9 mb-2.5"
@@ -795,14 +813,23 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         </>
       )}
 
-      {/* Slide-Up Bottom Sheet Dialog for 3-dot Song Menu */}
+      {/* Slide-Up Bottom Sheet Dialog for 3-dot Song Menu (solid normally; glassic blurry ONLY on Pure Glassic) */}
       {sheetTrack && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60">
           <div
             className="fixed inset-0"
             onClick={() => setSheetTrack(null)}
           />
-          <div className="relative z-10 w-full max-w-lg rounded-t-3xl bg-[#151822] px-5 pt-3 pb-7 shadow-2xl space-y-2">
+          <div
+            className={`relative z-10 w-full max-w-lg rounded-t-3xl px-5 pt-3 pb-7 shadow-2xl space-y-2 ${
+              isGlass ? 'backdrop-blur-2xl' : ''
+            }`}
+            style={{
+              backgroundColor: isGlass
+                ? 'rgba(20, 26, 44, 0.72)'
+                : solidSurfaceColor,
+            }}
+          >
             <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mb-2" />
 
             <div className="flex items-center gap-3 pb-2 border-b border-white/[0.08]">

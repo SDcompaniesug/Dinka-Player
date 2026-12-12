@@ -145,11 +145,13 @@ private fun VesperMusicAppRoot() {
     fun scanLibrary() {
         if (!hasAudioPermission()) return
         scope.launch {
-            tracks = MediaStoreScanner.scanDeviceAudio(
+            val scanned = MediaStoreScanner.scanDeviceAudio(
                 context = context,
                 overrides = songOverrides,
                 hiddenIds = hiddenTrackIds
             )
+            tracks = scanned
+            playerController.syncLibrary(scanned)
         }
     }
 
@@ -308,6 +310,8 @@ private fun VesperMusicAppRoot() {
                             lyrics = activeLyrics,
                             playbackSpeed = settings.playbackSpeed,
                             sleepRemainingMinutes = sleepRemaining,
+                            waveProgressEnabled = settings.waveProgressEnabled,
+                            artworkRotationEnabled = settings.artworkRotationEnabled,
                             onBack = { activeScreen = ActiveScreen.LIBRARY },
                             onToggleFavorite = { toggleFavorite(active.id) },
                             onTogglePlay = { playerController.togglePlayPause() },
@@ -478,6 +482,7 @@ private fun VesperMusicAppRoot() {
                                 BottomMiniPlayer(
                                     track = active,
                                     isPlaying = isPlaying,
+                                    artworkRotationEnabled = settings.artworkRotationEnabled,
                                     onOpenNowPlaying = { activeScreen = ActiveScreen.NOW_PLAYING },
                                     onTogglePlay = { playerController.togglePlayPause() },
                                     onNext = { playerController.skipNext() }

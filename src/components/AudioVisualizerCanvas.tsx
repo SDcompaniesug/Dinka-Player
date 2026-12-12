@@ -119,29 +119,39 @@ export const AudioVisualizerCanvas: React.FC<AudioVisualizerCanvasProps> = ({
           }
         } else if (mode === 'waveform') {
           const midY = height / 2;
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = '#e5b869';
+          ctx.lineWidth = compact ? 2.2 : 2;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = accentColor;
           ctx.beginPath();
 
-          const step = Math.max(1, Math.floor(timeData.length / width));
+          const step = Math.max(1, Math.floor(timeData.length / Math.max(32, width / 3)));
           let x = 0;
-          for (let i = 0; i < timeData.length; i += step) {
-            const v = isPlaying ? (timeData[i] - 128) / 128 : 0;
-            const y = midY + v * (height * 0.42);
-            if (x === 0) ctx.moveTo(x, y);
+          const totalPts = Math.ceil(timeData.length / step);
+          const dx = width / Math.max(1, totalPts - 1);
+          const tNow = performance.now() / 1000;
+
+          for (let idx = 0, i = 0; i < timeData.length; i += step, idx++) {
+            const raw = (timeData[i] - 128) / 128;
+            const gentleWave =
+              isPlaying && Math.abs(raw) < 0.015
+                ? Math.sin(idx * 0.45 - tNow * 6) * 0.22
+                : 0;
+            const v = isPlaying ? raw + gentleWave : 0;
+            const y = midY + v * (height * (compact ? 0.44 : 0.42));
+            if (idx === 0) ctx.moveTo(x, y);
             else ctx.lineTo(x, y);
-            x += width / (timeData.length / step);
+            x += dx;
           }
           ctx.stroke();
 
-          // Subtle mirrored RMS fill
           ctx.lineTo(width, midY);
           ctx.lineTo(0, midY);
           ctx.closePath();
           const fillGrad = ctx.createLinearGradient(0, 0, 0, height);
-          fillGrad.addColorStop(0, 'rgba(212, 163, 89, 0.04)');
-          fillGrad.addColorStop(0.5, 'rgba(212, 163, 89, 0.18)');
-          fillGrad.addColorStop(1, 'rgba(212, 163, 89, 0.04)');
+          fillGrad.addColorStop(0, `${accentColor}0D`);
+          fillGrad.addColorStop(0.5, `${accentColor}38`);
+          fillGrad.addColorStop(1, `${accentColor}0D`);
           ctx.fillStyle = fillGrad;
           ctx.fill();
         } else if (mode === 'radial') {
@@ -191,7 +201,7 @@ export const AudioVisualizerCanvas: React.FC<AudioVisualizerCanvasProps> = ({
       cancelAnimationFrame(rafId);
       observer.disconnect();
     };
-  }, [mode, isPlaying, compact]);
+  }, [mode, isPlaying, compact, accentColor]);
 
   if (mode === 'off') {
     return null;

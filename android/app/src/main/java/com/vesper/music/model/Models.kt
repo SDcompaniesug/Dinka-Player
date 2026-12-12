@@ -24,6 +24,8 @@ enum class ThemeStyle(val label: String) {
     MIDNIGHT_AURORA("Midnight Aurora"),
     SUNSET_EMBER("Sunset Ember"),
     EMERALD_ABYSS("Emerald Abyss"),
+    CRIMSON_HORIZON("Crimson Horizon"),
+    COBALT_HORIZON("Cobalt Horizon"),
     DYNAMIC_ARTWORK("Dynamic Colors")
 }
 
@@ -77,6 +79,8 @@ data class AppSettings(
     val gaplessEnabled: Boolean = true,
     val playbackSpeed: Float = 1.0f,
     val visualizerEnabled: Boolean = true,
+    val waveProgressEnabled: Boolean = false,
+    val artworkRotationEnabled: Boolean = false,
     val resumeOnLaunch: Boolean = true,
     val pauseOnHeadsetDisconnect: Boolean = true,
     val librarySort: SortOrder = SortOrder.DATE_DESC,

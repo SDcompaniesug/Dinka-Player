@@ -3,8 +3,9 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   AudioLines,
-  Check,
+  CheckCircle2,
   ChevronRight,
+  Disc3,
   FolderOpen,
   History,
   Image as ImageIcon,
@@ -16,6 +17,7 @@ import {
   ShieldCheck,
   Star,
   Trash2,
+  Waves,
 } from 'lucide-react';
 import {THEME_OPTIONS} from '../lib/themeEngine';
 import type {AudioEngineSettings} from '../types/audio';
@@ -26,7 +28,8 @@ interface SettingsViewProps {
   hasCustomWallpaper: boolean;
   isScanning: boolean;
   accentColor: string;
-  cardClass: string;
+  isGlass: boolean;
+  solidSurfaceColor: string;
   onUpdateSettings: (next: AudioEngineSettings) => void;
   onSelectWallpaperFile: (file: File) => void;
   onClearWallpaper: () => void;
@@ -43,7 +46,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   hasCustomWallpaper,
   isScanning,
   accentColor,
-  cardClass,
+  isGlass,
+  solidSurfaceColor,
   onUpdateSettings,
   onSelectWallpaperFile,
   onClearWallpaper,
@@ -54,6 +58,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const wallpaperInputRef = useRef<HTMLInputElement | null>(null);
   const [infoModal, setInfoModal] = useState<InfoDialogKind>(null);
+  const [themeDialogOpen, setThemeDialogOpen] = useState(false);
+
+  const activeThemeLabel =
+    THEME_OPTIONS.find((t) => t.id === settings.themeStyle)?.label ?? 'Obsidian Dark';
+
+  const dialogBg = isGlass ? 'rgba(22, 29, 48, 0.92)' : solidSurfaceColor;
 
   const handleShareApp = async () => {
     const shareText =
@@ -102,57 +112,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </h1>
       </header>
 
-      <div className="px-4 pb-12 space-y-5">
-        {/* Live Themes & Appearance — uniform compact horizontal tiles, no subtexts */}
-        <section className={`rounded-3xl p-5 space-y-4 ${cardClass}`}>
-          <h2 className="font-display text-base font-semibold text-white">
+      {/* Borderless, flat Android-native Settings layout without boxed section wrappers */}
+      <div className="px-5 pb-14 space-y-6">
+        {/* Themes & Appearance */}
+        <section className="space-y-1.5 pt-2">
+          <h2
+            className="text-xs font-semibold tracking-wide pb-1"
+            style={{color: accentColor}}
+          >
             Themes &amp; Appearance
           </h2>
 
-          <div className="flex items-stretch gap-2.5 overflow-x-auto pb-1 snap-x snap-mandatory">
-            {THEME_OPTIONS.map((opt) => {
-              const selected = settings.themeStyle === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() =>
-                    onUpdateSettings({...settings, themeStyle: opt.id})
-                  }
-                  className="w-[116px] h-[74px] shrink-0 snap-start flex flex-col justify-between p-2.5 rounded-2xl text-left transition-all"
-                  style={
-                    selected
-                      ? {backgroundColor: `${accentColor}26`}
-                      : {backgroundColor: 'rgba(0,0,0,0.26)'}
-                  }
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <span
-                      className="w-6 h-6 rounded-lg shrink-0"
-                      style={{
-                        background: `linear-gradient(135deg, ${opt.previewTop}, ${opt.previewBottom})`,
-                      }}
-                    />
-                    {selected && (
-                      <Check
-                        className="w-4 h-4 shrink-0"
-                        style={{color: accentColor}}
-                      />
-                    )}
-                  </div>
-                  <div
-                    className="text-xs font-medium truncate"
-                    style={{color: selected ? accentColor : '#ffffff'}}
-                  >
-                    {opt.label}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+          <button
+            type="button"
+            onClick={() => setThemeDialogOpen(true)}
+            className="w-full flex items-center gap-3.5 py-3 rounded-xl text-sm font-medium text-white hover:bg-white/[0.06] transition-colors"
+          >
+            <Palette className="w-4 h-4 shrink-0" style={{color: accentColor}} />
+            <span className="flex-1 text-left">Theme</span>
+            <span className="text-xs text-zinc-400">{activeThemeLabel}</span>
+            <ChevronRight className="w-4 h-4 text-zinc-400 shrink-0" />
+          </button>
 
-          <div className="pt-1 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center justify-between gap-3 py-2.5">
+            <div className="flex items-center gap-3.5 min-w-0">
               <Palette
                 className="w-4 h-4 shrink-0"
                 style={{color: accentColor}}
@@ -187,9 +170,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </section>
 
+        <div className="border-t border-white/[0.08]" />
+
         {/* Custom Gallery Wallpaper */}
-        <section className={`rounded-3xl p-5 space-y-4 ${cardClass}`}>
-          <h2 className="font-display text-base font-semibold text-white">
+        <section className="space-y-3">
+          <h2
+            className="text-xs font-semibold tracking-wide"
+            style={{color: accentColor}}
+          >
             Custom Gallery Wallpaper
           </h2>
 
@@ -265,15 +253,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           )}
         </section>
 
-        {/* Playback & Audio */}
-        <section className={`rounded-3xl p-5 space-y-4 ${cardClass}`}>
-          <h2 className="font-display text-base font-semibold text-white">
-            Playback &amp; Audio
+        <div className="border-t border-white/[0.08]" />
+
+        {/* Playback & Player */}
+        <section className="space-y-2.5">
+          <h2
+            className="text-xs font-semibold tracking-wide pb-1"
+            style={{color: accentColor}}
+          >
+            Playback &amp; Player
           </h2>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 py-1">
             <div className="flex items-center justify-between text-sm font-medium text-white">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3.5">
                 <ArrowLeftRight
                   className="w-4 h-4 shrink-0"
                   style={{color: accentColor}}
@@ -317,6 +310,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 }),
             },
             {
+              title: 'Wave Progress Bar',
+              icon: Waves,
+              checked: settings.waveProgressEnabled,
+              toggle: () =>
+                onUpdateSettings({
+                  ...settings,
+                  waveProgressEnabled: !settings.waveProgressEnabled,
+                }),
+            },
+            {
+              title: 'Rotating Artwork',
+              icon: Disc3,
+              checked: settings.artworkRotationEnabled,
+              toggle: () =>
+                onUpdateSettings({
+                  ...settings,
+                  artworkRotationEnabled: !settings.artworkRotationEnabled,
+                }),
+            },
+            {
               title: 'Gapless Transitions',
               icon: InfinityIcon,
               checked: settings.gaplessEnabled,
@@ -341,9 +354,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             return (
               <div
                 key={row.title}
-                className="flex items-center justify-between gap-3 pt-1"
+                className="flex items-center justify-between gap-3 py-2"
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-3.5 min-w-0">
                   <RowIcon
                     className="w-4 h-4 shrink-0"
                     style={{color: accentColor}}
@@ -375,9 +388,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           })}
         </section>
 
+        <div className="border-t border-white/[0.08]" />
+
         {/* Library & Storage (No slider/progress line, no subtext) */}
-        <section className={`rounded-3xl p-5 space-y-3.5 ${cardClass}`}>
-          <h2 className="font-display text-base font-semibold text-white">
+        <section className="space-y-3">
+          <h2
+            className="text-xs font-semibold tracking-wide"
+            style={{color: accentColor}}
+          >
             Library &amp; Storage
           </h2>
 
@@ -386,7 +404,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               type="button"
               disabled={isScanning}
               onClick={onRescanLibrary}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-black/25 hover:bg-white/10 text-sm font-medium text-white transition-colors"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-white/[0.07] hover:bg-white/[0.11] text-sm font-medium text-white transition-colors"
             >
               <FolderOpen className="w-4 h-4" style={{color: accentColor}} />
               <span>{isScanning ? 'Scanning...' : 'Rescan Audio Library'}</span>
@@ -395,7 +413,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={onClearOfflineCache}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-black/25 text-sm font-medium text-zinc-200 hover:text-rose-300 transition-colors"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-white/[0.07] text-sm font-medium text-zinc-200 hover:text-rose-300 transition-colors"
             >
               <Trash2 className="w-4 h-4" />
               <span>Clear Offline Cache</span>
@@ -406,9 +424,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <PWAInstallButton />
         </section>
 
+        <div className="border-t border-white/[0.08]" />
+
         {/* App & Info with left icons + small right chevron */}
-        <section className={`rounded-3xl p-5 space-y-1 ${cardClass}`}>
-          <h2 className="font-display text-base font-semibold text-white pb-1.5">
+        <section className="space-y-1">
+          <h2
+            className="text-xs font-semibold tracking-wide pb-1"
+            style={{color: accentColor}}
+          >
             App &amp; Info
           </h2>
 
@@ -424,7 +447,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => setInfoModal(item.id)}
-                className="w-full flex items-center gap-3.5 px-2 py-2.5 rounded-xl text-sm font-medium text-white hover:bg-white/10 transition-colors"
+                className="w-full flex items-center gap-3.5 py-3 rounded-xl text-sm font-medium text-white hover:bg-white/[0.06] transition-colors"
               >
                 <IconComp
                   className="w-4 h-4 shrink-0"
@@ -437,9 +460,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           })}
         </section>
 
+        <div className="border-t border-white/[0.08]" />
+
         {/* Developer Credits with Real Vector Icons */}
-        <section className={`rounded-3xl p-5 space-y-3.5 ${cardClass}`}>
-          <h2 className="font-display text-base font-semibold text-white">
+        <section className="space-y-3">
+          <h2
+            className="text-xs font-semibold tracking-wide"
+            style={{color: accentColor}}
+          >
             Developer Credits
           </h2>
 
@@ -479,14 +507,86 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </section>
       </div>
 
-      {/* Centered Material 3 Dialogs matching screenshot */}
+      {/* Centered Theme & Appearance AlertDialog with Check Circle */}
+      {themeDialogOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-6"
+          onClick={() => setThemeDialogOpen(false)}
+        >
+          <div
+            className="w-full max-w-[330px] rounded-[28px] p-6 shadow-2xl space-y-3"
+            style={{backgroundColor: dialogBg}}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="font-display text-xl font-medium text-white">
+              Theme &amp; Appearance
+            </h3>
+
+            <div className="space-y-1">
+              {THEME_OPTIONS.map((opt) => {
+                const selected = settings.themeStyle === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      onUpdateSettings({...settings, themeStyle: opt.id});
+                      setThemeDialogOpen(false);
+                    }}
+                    className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-2xl text-left transition-colors"
+                    style={
+                      selected ? {backgroundColor: `${accentColor}24`} : undefined
+                    }
+                  >
+                    <span
+                      className="w-6 h-6 rounded-lg shrink-0"
+                      style={{
+                        background: `linear-gradient(135deg, ${opt.previewTop}, ${opt.previewBottom})`,
+                      }}
+                    />
+                    <span
+                      className="flex-1 text-sm"
+                      style={{
+                        color: selected ? accentColor : '#ffffff',
+                        fontWeight: selected ? 600 : 400,
+                      }}
+                    >
+                      {opt.label}
+                    </span>
+                    {selected && (
+                      <CheckCircle2
+                        className="w-5 h-5 shrink-0"
+                        style={{color: accentColor}}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setThemeDialogOpen(false)}
+                className="px-4 py-1.5 rounded-full text-sm font-semibold hover:bg-white/5 transition-colors"
+                style={{color: accentColor}}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Centered Material 3 Info Dialogs */}
       {infoModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-6"
           onClick={() => setInfoModal(null)}
         >
           <div
-            className="w-full max-w-[330px] rounded-[28px] bg-[#1A1D28] p-6 shadow-2xl"
+            className="w-full max-w-[330px] rounded-[28px] p-6 shadow-2xl"
+            style={{backgroundColor: dialogBg}}
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="font-display text-[22px] font-normal text-white leading-snug">

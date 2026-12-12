@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -36,27 +39,31 @@ import com.vesper.music.model.ThemeStyle
 @Immutable
 data class VesperPalette(
     val backgroundTop: Color,
+    val backgroundMid: Color,
     val backgroundBottom: Color,
     val cardSurface: Color,
-    val cardBorder: Color,
+    val solidSurface: Color,
     val accent: Color,
     val accentSecondary: Color,
     val textPrimary: Color,
     val textSecondary: Color,
-    val isGlass: Boolean
+    val isGlass: Boolean,
+    val isTopHorizon: Boolean
 )
 
 val LocalVesperPalette = staticCompositionLocalOf {
     VesperPalette(
-        backgroundTop = Color(0xFF0B0D14),
-        backgroundBottom = Color(0xFF09090B),
-        cardSurface = Color(0xFF141720),
-        cardBorder = Color(0x14FFFFFF),
+        backgroundTop = Color(0xFF0D1018),
+        backgroundMid = Color(0xFF090B11),
+        backgroundBottom = Color(0xFF06070B),
+        cardSurface = Color(0xFF151822),
+        solidSurface = Color(0xFF151822),
         accent = Color(0xFFE5A478),
         accentSecondary = Color(0xFFD97757),
         textPrimary = Color(0xFFF4F4F5),
         textSecondary = Color(0xFFA1A1AA),
-        isGlass = false
+        isGlass = false,
+        isTopHorizon = false
     )
 }
 
@@ -70,85 +77,128 @@ fun VesperMusicTheme(
     val dynSecondary = Color(dynamicColors.secondaryHex)
     val dynSurface = Color(dynamicColors.surfaceTintHex)
 
+    // Strictly ONLY 1 Glassic theme (ThemeStyle.GLASSIC). All other themes are solid/gradient themes.
     val target = when (settings.themeStyle) {
         ThemeStyle.OBSIDIAN -> VesperPalette(
-            backgroundTop = Color(0xFF0D1018),
+            backgroundTop = Color(0xFF0E111A),
+            backgroundMid = Color(0xFF090B11),
             backgroundBottom = Color(0xFF06070B),
-            cardSurface = Color(0xFF151822),
-            cardBorder = Color.Transparent,
+            cardSurface = Color(0xFF161924),
+            solidSurface = Color(0xFF161924),
             accent = if (settings.dynamicColorsEnabled) dynPrimary else Color(0xFFE5A478),
             accentSecondary = if (settings.dynamicColorsEnabled) dynSecondary else Color(0xFFC9785C),
             textPrimary = Color(0xFFF4F4F5),
             textSecondary = Color(0xFFA1A1AA),
-            isGlass = false
+            isGlass = false,
+            isTopHorizon = false
         )
         ThemeStyle.GLASSIC -> VesperPalette(
-            backgroundTop = if (settings.dynamicColorsEnabled) dynSurface.copy(alpha = 0.94f) else Color(0xFF161D2E),
-            backgroundBottom = Color(0xFF070910),
-            cardSurface = Color(0x22FFFFFF),
-            cardBorder = Color.Transparent,
+            backgroundTop = if (settings.dynamicColorsEnabled) dynSurface else Color(0xFF161E34),
+            backgroundMid = Color(0xFF0D1221),
+            backgroundBottom = Color(0xFF070911),
+            cardSurface = Color(0x1EFFFFFF),
+            solidSurface = Color(0xCC182034),
             accent = if (settings.dynamicColorsEnabled) dynPrimary else Color(0xFFF0B48A),
-            accentSecondary = if (settings.dynamicColorsEnabled) dynSecondary else Color(0xFFA5B4FC),
+            accentSecondary = if (settings.dynamicColorsEnabled) dynSecondary else Color(0xFF818CF8),
             textPrimary = Color(0xFFFFFFFF),
-            textSecondary = Color(0xFFD4D4D8),
-            isGlass = true
+            textSecondary = Color(0xFFDCDCE4),
+            isGlass = true,
+            isTopHorizon = false
         )
         ThemeStyle.MIDNIGHT_AURORA -> VesperPalette(
-            backgroundTop = Color(0xFF1C1740),
-            backgroundBottom = Color(0xFF070912),
-            cardSurface = Color(0x34292356),
-            cardBorder = Color.Transparent,
+            backgroundTop = Color(0xFF21184B),
+            backgroundMid = Color(0xFF101124),
+            backgroundBottom = Color(0xFF06070D),
+            cardSurface = Color(0xFF181730),
+            solidSurface = Color(0xFF181730),
             accent = if (settings.dynamicColorsEnabled) dynPrimary else Color(0xFFA78BFA),
             accentSecondary = Color(0xFF60A5FA),
             textPrimary = Color(0xFFF8FAFC),
             textSecondary = Color(0xFFCBD5E1),
-            isGlass = true
+            isGlass = false,
+            isTopHorizon = false
         )
         ThemeStyle.SUNSET_EMBER -> VesperPalette(
-            backgroundTop = Color(0xFF3A161D),
-            backgroundBottom = Color(0xFF09070B),
-            cardSurface = Color(0x32462025),
-            cardBorder = Color.Transparent,
+            backgroundTop = Color(0xFF3E1720),
+            backgroundMid = Color(0xFF190E15),
+            backgroundBottom = Color(0xFF070609),
+            cardSurface = Color(0xFF1F141A),
+            solidSurface = Color(0xFF1F141A),
             accent = if (settings.dynamicColorsEnabled) dynPrimary else Color(0xFFF59E0B),
             accentSecondary = Color(0xFFFB7185),
             textPrimary = Color(0xFFFFFBEB),
             textSecondary = Color(0xFFD6D3D1),
-            isGlass = true
+            isGlass = false,
+            isTopHorizon = false
         )
         ThemeStyle.EMERALD_ABYSS -> VesperPalette(
-            backgroundTop = Color(0xFF0D3330),
-            backgroundBottom = Color(0xFF060B0C),
-            cardSurface = Color(0x30163E3A),
-            cardBorder = Color.Transparent,
+            backgroundTop = Color(0xFF0E3431),
+            backgroundMid = Color(0xFF091A1D),
+            backgroundBottom = Color(0xFF05090B),
+            cardSurface = Color(0xFF102223),
+            solidSurface = Color(0xFF102223),
             accent = if (settings.dynamicColorsEnabled) dynPrimary else Color(0xFF34D399),
             accentSecondary = Color(0xFF2DD4BF),
             textPrimary = Color(0xFFF0FDF4),
             textSecondary = Color(0xFFA7F3D0),
-            isGlass = true
+            isGlass = false,
+            isTopHorizon = false
+        )
+        ThemeStyle.CRIMSON_HORIZON -> VesperPalette(
+            backgroundTop = Color(0xFF72162C),
+            backgroundMid = Color(0xFF1A0B12),
+            backgroundBottom = Color(0xFF07080C),
+            cardSurface = Color(0xFF181218),
+            solidSurface = Color(0xFF181218),
+            accent = if (settings.dynamicColorsEnabled) dynPrimary else Color(0xFFFB7185),
+            accentSecondary = Color(0xFFF97316),
+            textPrimary = Color(0xFFFDF2F4),
+            textSecondary = Color(0xFFD4C4C8),
+            isGlass = false,
+            isTopHorizon = true
+        )
+        ThemeStyle.COBALT_HORIZON -> VesperPalette(
+            backgroundTop = Color(0xFF0E417C),
+            backgroundMid = Color(0xFF0A182D),
+            backgroundBottom = Color(0xFF06080D),
+            cardSurface = Color(0xFF111824),
+            solidSurface = Color(0xFF111824),
+            accent = if (settings.dynamicColorsEnabled) dynPrimary else Color(0xFF38BDF8),
+            accentSecondary = Color(0xFF818CF8),
+            textPrimary = Color(0xFFF0F9FF),
+            textSecondary = Color(0xFFBAC8D8),
+            isGlass = false,
+            isTopHorizon = true
         )
         ThemeStyle.DYNAMIC_ARTWORK -> VesperPalette(
             backgroundTop = dynSurface,
-            backgroundBottom = Color(0xFF08090D),
-            cardSurface = dynSurface.copy(alpha = 0.44f),
-            cardBorder = Color.Transparent,
+            backgroundMid = Color(0xFF0C0E16),
+            backgroundBottom = Color(0xFF07080C),
+            cardSurface = Color(0xFF151822),
+            solidSurface = Color(0xFF151822),
             accent = dynPrimary,
             accentSecondary = dynSecondary,
             textPrimary = Color(0xFFF8FAFC),
             textSecondary = Color(0xFFCBD5E1),
-            isGlass = true
+            isGlass = false,
+            isTopHorizon = false
         )
     }
 
     val bgTop by animateColorAsState(target.backgroundTop, tween(420), label = "bgTop")
+    val bgMid by animateColorAsState(target.backgroundMid, tween(420), label = "bgMid")
     val bgBottom by animateColorAsState(target.backgroundBottom, tween(420), label = "bgBot")
     val cardSurf by animateColorAsState(target.cardSurface, tween(420), label = "cardSurf")
+    val solidSurf by animateColorAsState(target.solidSurface, tween(420), label = "solidSurf")
     val accent by animateColorAsState(target.accent, tween(420), label = "accent")
     val accentSec by animateColorAsState(target.accentSecondary, tween(420), label = "accentSec")
 
     val animatedPalette = target.copy(
         backgroundTop = bgTop,
+        backgroundMid = bgMid,
         backgroundBottom = bgBottom,
         cardSurface = cardSurf,
+        solidSurface = solidSurf,
         accent = accent,
         accentSecondary = accentSec
     )
@@ -159,7 +209,7 @@ fun VesperMusicTheme(
                 primary = accent,
                 secondary = accentSec,
                 background = bgBottom,
-                surface = cardSurf,
+                surface = solidSurf,
                 onPrimary = Color(0xFF09090B),
                 onBackground = animatedPalette.textPrimary,
                 onSurface = animatedPalette.textPrimary
@@ -177,14 +227,26 @@ fun VesperBackdrop(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalVesperPalette.current
+    val backgroundBrush = if (palette.isTopHorizon) {
+        // Extreme top gradient concentrated at top 0..0.28, settling deep dark to bottom
+        Brush.verticalGradient(
+            0.0f to palette.backgroundTop,
+            0.22f to palette.backgroundMid,
+            0.52f to palette.backgroundBottom,
+            1.0f to palette.backgroundBottom
+        )
+    } else {
+        Brush.verticalGradient(
+            0.0f to palette.backgroundTop,
+            0.46f to palette.backgroundMid,
+            1.0f to palette.backgroundBottom
+        )
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(palette.backgroundTop, palette.backgroundBottom)
-                )
-            )
+            .background(backgroundBrush)
     ) {
         if (wallpaperBitmap != null) {
             val blurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && settings.wallpaperBlurRadius > 0f) {
@@ -205,36 +267,80 @@ fun VesperBackdrop(
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = settings.wallpaperDimAlpha.coerceIn(0.15f, 0.9f)))
             )
+        } else if (palette.isGlass) {
+            // Real ambient chromatic blooms behind Glassic UI so translucent glass actually refracts light & color
+            val bloomBlur = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(64.dp) else Modifier
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(bloomBlur)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(280.dp)
+                        .offset(x = (-40).dp, y = (-30).dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(palette.accent.copy(alpha = 0.34f), Color.Transparent)
+                            )
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .size(260.dp)
+                        .align(Alignment.CenterEnd)
+                        .offset(x = 60.dp, y = (-40).dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(palette.accentSecondary.copy(alpha = 0.28f), Color.Transparent)
+                            )
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .size(300.dp)
+                        .align(Alignment.BottomStart)
+                        .offset(x = (-50).dp, y = 40.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(palette.accent.copy(alpha = 0.22f), Color.Transparent)
+                            )
+                        )
+                )
+            }
         }
 
-        // Subtle small top theme accent gradient
+        // Top accent atmospheric sheen
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(170.dp)
+                .height(if (palette.isTopHorizon) 220.dp else 150.dp)
                 .align(Alignment.TopCenter)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            palette.accent.copy(alpha = 0.14f),
+                            palette.accent.copy(alpha = if (palette.isTopHorizon) 0.16f else 0.11f),
                             Color.Transparent
                         )
                     )
                 )
         )
 
-        // Smooth bottom theme depth gradient
+        // Smooth bottom depth gradient
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(230.dp)
+                .height(210.dp)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            palette.accentSecondary.copy(alpha = 0.12f),
-                            palette.backgroundBottom.copy(alpha = 0.92f)
+                            palette.accentSecondary.copy(alpha = 0.08f),
+                            palette.backgroundBottom.copy(alpha = 0.94f)
                         )
                     )
                 )
@@ -248,7 +354,49 @@ fun VesperBackdrop(
 fun Modifier.vesperGlassCard(cornerRadius: Dp = 18.dp): Modifier {
     val palette = LocalVesperPalette.current
     val shape = RoundedCornerShape(cornerRadius)
-    return this
-        .clip(shape)
-        .background(palette.cardSurface)
+    return if (palette.isGlass) {
+        this
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.14f),
+                        Color.White.copy(alpha = 0.05f)
+                    )
+                )
+            )
+    } else {
+        this
+            .clip(shape)
+            .background(palette.cardSurface)
+    }
+}
+
+@Composable
+fun Modifier.vesperSoftGridCard(cornerRadius: Dp = 16.dp): Modifier {
+    val palette = LocalVesperPalette.current
+    val shape = RoundedCornerShape(cornerRadius)
+    return if (palette.isGlass) {
+        this
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.075f),
+                        Color.White.copy(alpha = 0.025f)
+                    )
+                )
+            )
+    } else {
+        this
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        palette.accent.copy(alpha = 0.06f),
+                        palette.cardSurface.copy(alpha = 0.28f)
+                    )
+                )
+            )
+    }
 }

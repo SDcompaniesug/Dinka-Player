@@ -61,7 +61,22 @@ class VesperPlayerController(
     private var crossfadeSeconds = 4
     private var abStartMs: Long? = null
     private var abEndMs: Long? = null
+    private var libraryTracks: List<AudioTrack> = emptyList()
     private var onTrackChangedCallback: ((AudioTrack) -> Unit)? = null
+
+    fun syncLibrary(tracks: List<AudioTrack>) {
+        libraryTracks = tracks
+        val ctrl = controller ?: return
+        val playingId = ctrl.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+        val found = _queue.value.firstOrNull { it.id == playingId }
+            ?: libraryTracks.firstOrNull { it.id == playingId }
+        if (found != null) {
+            _currentTrack.value = found
+            _durationMs.value = ctrl.duration.takeIf { it > 0 } ?: found.durationMs
+            _positionMs.value = ctrl.currentPosition.coerceAtLeast(0L)
+            _isPlaying.value = ctrl.isPlaying
+        }
+    }
 
     fun connect(onTrackChanged: (AudioTrack) -> Unit) {
         onTrackChangedCallback = onTrackChanged
@@ -72,13 +87,23 @@ class VesperPlayerController(
             runCatching {
                 val ctrl = future.get()
                 controller = ctrl
-                ctrl.repeatMode = Player.REPEAT_MODE_ALL
-                // Sync state if service was already playing in background
+                if (ctrl.repeatMode == Player.REPEAT_MODE_OFF && _repeatMode.value == RepeatMode.ALL) {
+                    ctrl.repeatMode = Player.REPEAT_MODE_ALL
+                }
                 _isPlaying.value = ctrl.isPlaying
+                _shuffleEnabled.value = ctrl.shuffleModeEnabled
+                _repeatMode.value = when (ctrl.repeatMode) {
+                    Player.REPEAT_MODE_OFF -> RepeatMode.OFF
+                    Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+                    else -> RepeatMode.ALL
+                }
                 ctrl.currentMediaItem?.mediaId?.toLongOrNull()?.let { playingId ->
-                    _queue.value.firstOrNull { it.id == playingId }?.let { t ->
-                        _currentTrack.value = t
-                        _durationMs.value = t.durationMs
+                    val found = _queue.value.firstOrNull { it.id == playingId }
+                        ?: libraryTracks.firstOrNull { it.id == playingId }
+                    if (found != null) {
+                        _currentTrack.value = found
+                        _durationMs.value = ctrl.duration.takeIf { it > 0 } ?: found.durationMs
+                        _positionMs.value = ctrl.currentPosition.coerceAtLeast(0L)
                     }
                 }
                 attachListeners(ctrl)
@@ -93,16 +118,54 @@ class VesperPlayerController(
                 _isPlaying.value = playing
             }
 
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                _shuffleEnabled.value = shuffleModeEnabled
+            }
+
+            override fun onRepeatModeChanged(repeatMode: Int) {
+                _repeatMode.value = when (repeatMode) {
+                    Player.REPEAT_MODE_OFF -> RepeatMode.OFF
+                    Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+                    else -> RepeatMode.ALL
+                }
+            }
+
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val id = mediaItem?.mediaId?.toLongOrNull() ?: return
-                val found = _queue.value.firstOrNull { it.id == id } ?: return
+                val found = _queue.value.firstOrNull { it.id == id }
+                    ?: libraryTracks.firstOrNull { it.id == id }
+                    ?: return
                 _currentTrack.value = found
-                _durationMs.value = found.durationMs
+                _durationMs.value = ctrl.duration.takeIf { it > 0 } ?: found.durationMs
+                _positionMs.value = ctrl.currentPosition.coerceAtLeast(0L)
                 abStartMs = null
                 abEndMs = null
                 onTrackChangedCallback?.invoke(found)
+                preloadAdjacentArtwork(ctrl)
             }
         })
+    }
+
+    private fun preloadAdjacentArtwork(ctrl: MediaController) {
+        val currentIdx = ctrl.currentMediaItemIndex
+        val q = _queue.value
+        if (q.isEmpty()) return
+        scope.launch {
+            listOf(currentIdx - 1, currentIdx + 1).forEach { idx ->
+                if (idx in q.indices && idx != ctrl.currentMediaItemIndex) {
+                    val item = ctrl.getMediaItemAt(idx)
+                    if (item.mediaMetadata.artworkData == null) {
+                        val track = q[idx]
+                        val art = PaletteExtractor.loadAlbumArtBytes(context, track, 512)
+                        if (art != null && idx != ctrl.currentMediaItemIndex && idx < ctrl.mediaItemCount) {
+                            runCatching {
+                                ctrl.replaceMediaItem(idx, buildMediaItem(track, art))
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun startProgressLoop() {
@@ -165,7 +228,7 @@ class VesperPlayerController(
             .setTitle(track.title)
             .setArtist(track.artist)
             .setAlbumTitle(track.album)
-            .setArtworkUri(track.contentUri)
+            .setArtworkUri(track.albumArtUri)
         if (artworkBytes != null) {
             metaBuilder.setArtworkData(artworkBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
         }
@@ -180,6 +243,7 @@ class VesperPlayerController(
         if (tracks.isEmpty()) return
         val ctrl = controller ?: return
         val safeIndex = startIndex.coerceIn(0, tracks.lastIndex)
+        libraryTracks = tracks
         _queue.value = tracks
         val chosen = tracks[safeIndex]
         _currentTrack.value = chosen
@@ -192,9 +256,19 @@ class VesperPlayerController(
         }
 
         scope.launch {
-            val artBytes = PaletteExtractor.loadAlbumArtBytes(context, chosen, 512)
+            val prevIdx = (safeIndex - 1).takeIf { it >= 0 }
+            val nextIdx = (safeIndex + 1).takeIf { it <= tracks.lastIndex }
+            val artMap = mutableMapOf<Int, ByteArray?>()
+            artMap[safeIndex] = PaletteExtractor.loadAlbumArtBytes(context, chosen, 512)
+            if (prevIdx != null) {
+                artMap[prevIdx] = PaletteExtractor.loadAlbumArtBytes(context, tracks[prevIdx], 512)
+            }
+            if (nextIdx != null) {
+                artMap[nextIdx] = PaletteExtractor.loadAlbumArtBytes(context, tracks[nextIdx], 512)
+            }
+
             val items = tracks.mapIndexed { index, track ->
-                buildMediaItem(track, if (index == safeIndex) artBytes else null)
+                buildMediaItem(track, artMap[index])
             }
             ctrl.setMediaItems(items, safeIndex, 0L)
             ctrl.setPlaybackSpeed(speed)
@@ -237,6 +311,7 @@ class VesperPlayerController(
 
     fun updateTrackInQueue(updated: AudioTrack) {
         _queue.value = _queue.value.map { if (it.id == updated.id) updated else it }
+        libraryTracks = libraryTracks.map { if (it.id == updated.id) updated else it }
         if (_currentTrack.value?.id == updated.id) {
             _currentTrack.value = updated
         }

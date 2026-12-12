@@ -48,6 +48,7 @@ import com.vesper.music.ui.components.AlbumArtImage
 import com.vesper.music.ui.components.TrackRowItem
 import com.vesper.music.ui.theme.LocalVesperPalette
 import com.vesper.music.ui.theme.vesperGlassCard
+import com.vesper.music.ui.theme.vesperSoftGridCard
 
 @Composable
 fun SongsScreen(

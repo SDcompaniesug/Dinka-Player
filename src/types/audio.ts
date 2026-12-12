@@ -79,6 +79,8 @@ export type ThemeStyle =
   | 'midnight-aurora'
   | 'sunset-ember'
   | 'emerald-abyss'
+  | 'crimson-horizon'
+  | 'cobalt-horizon'
   | 'dynamic-artwork';
 
 export interface DynamicPalette {
@@ -99,6 +101,8 @@ export interface AudioEngineSettings {
   muted: boolean;
   visualizerMode: VisualizerMode;
   visualizerEnabled: boolean;
+  waveProgressEnabled: boolean;
+  artworkRotationEnabled: boolean;
   minTrackSeconds: number;
   resumeOnLaunch: boolean;
   librarySort: SortOrder;

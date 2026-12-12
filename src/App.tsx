@@ -844,7 +844,8 @@ export default function App() {
             hasCustomWallpaper={Boolean(wallpaperUrl)}
             isScanning={isScanning}
             accentColor={themeTokens.accent}
-            cardClass={themeTokens.cardClass}
+            isGlass={themeTokens.isGlass}
+            solidSurfaceColor={themeTokens.solidSurfaceColor}
             onUpdateSettings={handleUpdateSettings}
             onSelectWallpaperFile={(f) => void handleSelectWallpaperFile(f)}
             onClearWallpaper={() => void handleClearWallpaper()}
@@ -869,6 +870,10 @@ export default function App() {
             abLoop={abLoop}
             accentColor={themeTokens.accent}
             cardClass={themeTokens.cardClass}
+            waveProgressEnabled={settings.waveProgressEnabled}
+            artworkRotationEnabled={settings.artworkRotationEnabled}
+            isGlass={themeTokens.isGlass}
+            solidSurfaceColor={themeTokens.solidSurfaceColor}
             onBack={() => setScreen('library')}
             onToggleFavorite={() => void handleToggleFavorite(currentTrack.id)}
             onTogglePlay={() => void audioEngine.togglePlayPause()}
@@ -950,10 +955,29 @@ export default function App() {
                 />
               )}
 
-              {/* Compact Category Tabs: Home, Songs, Playlists, Favorites, Folders, Artists, Albums */}
+              {/* Compact Category Tabs: crisp non-fading on Glassic */}
               <nav className="flex items-center gap-1.5 overflow-x-auto pb-1">
                 {HOME_TABS.map((tab) => {
                   const selected = activeTab === tab.id;
+                  const tabStyle: React.CSSProperties = themeTokens.isGlass
+                    ? selected
+                      ? {
+                          backgroundColor: themeTokens.accent,
+                          color: '#09090B',
+                        }
+                      : {
+                          backgroundColor: 'rgba(255, 255, 255, 0.17)',
+                          color: 'rgba(255, 255, 255, 0.94)',
+                        }
+                    : selected
+                      ? {
+                          backgroundColor: `${themeTokens.accent}38`,
+                          color: themeTokens.accent,
+                        }
+                      : {
+                          backgroundColor: themeTokens.solidSurfaceColor,
+                          color: '#a1a1aa',
+                        };
                   return (
                     <button
                       key={tab.id}
@@ -963,18 +987,9 @@ export default function App() {
                         if (tab.id !== 'playlists') setSelectedPlaylistId(null);
                       }}
                       className={`px-3 py-1.5 rounded-lg text-xs whitespace-nowrap shrink-0 transition-colors ${
-                        selected
-                          ? 'font-semibold'
-                          : `${themeTokens.cardClass} text-zinc-300 font-medium`
+                        selected ? 'font-semibold' : 'font-medium'
                       }`}
-                      style={
-                        selected
-                          ? {
-                              backgroundColor: `${themeTokens.accent}33`,
-                              color: themeTokens.accent,
-                            }
-                          : undefined
-                      }
+                      style={tabStyle}
                     >
                       {tab.label}
                     </button>
@@ -998,6 +1013,9 @@ export default function App() {
                 foldersGridView={settings.foldersGridView}
                 accentColor={themeTokens.accent}
                 cardClass={themeTokens.cardClass}
+                softGridStyle={themeTokens.softGridStyle}
+                isGlass={themeTokens.isGlass}
+                solidSurfaceColor={themeTokens.solidSurfaceColor}
                 onSortChange={(order) =>
                   handleUpdateSettings({...settings, librarySort: order})
                 }
@@ -1030,19 +1048,32 @@ export default function App() {
               />
             </main>
 
-            {/* Bottom Mini Player (NO bottom navigation bar) */}
+            {/* Bottom Mini Player: glassic blurry ONLY on Pure Glassic, soft gradient otherwise */}
             {currentTrack && (
               <div className="fixed bottom-0 left-0 right-0 z-30 pb-safe px-3 pb-3 pointer-events-none">
                 <div className="max-w-3xl mx-auto pointer-events-auto">
                   <div
-                    className={`rounded-2xl px-3 py-2.5 flex items-center gap-3 ${themeTokens.cardClass}`}
+                    className={`rounded-2xl px-3 py-2.5 flex items-center gap-3 shadow-2xl ${
+                      themeTokens.isGlass ? 'backdrop-blur-2xl' : ''
+                    }`}
+                    style={{background: themeTokens.miniPlayerStyle}}
                   >
                     <button
                       type="button"
                       onClick={() => setScreen('now_playing')}
                       className="flex items-center gap-3 flex-1 min-w-0 text-left"
                     >
-                      <div className="w-11 h-11 rounded-xl overflow-hidden bg-white/[0.08] shrink-0 flex items-center justify-center">
+                      <div
+                        className={`w-11 h-11 overflow-hidden bg-white/[0.08] shrink-0 flex items-center justify-center ${
+                          settings.artworkRotationEnabled
+                            ? 'rounded-full'
+                            : 'rounded-xl'
+                        } ${
+                          settings.artworkRotationEnabled
+                            ? `vesper-artwork-spin ${!isPlaying ? 'vesper-artwork-spin-paused' : ''}`
+                            : ''
+                        }`}
+                      >
                         {currentTrack.coverArtUrl ? (
                           <img
                             src={currentTrack.coverArtUrl}

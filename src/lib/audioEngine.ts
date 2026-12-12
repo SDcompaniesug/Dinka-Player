@@ -42,6 +42,8 @@ class VesperAudioEngine {
     muted: false,
     visualizerMode: 'spectrum',
     visualizerEnabled: true,
+    waveProgressEnabled: false,
+    artworkRotationEnabled: false,
     minTrackSeconds: 0,
     resumeOnLaunch: true,
     librarySort: 'date-desc',

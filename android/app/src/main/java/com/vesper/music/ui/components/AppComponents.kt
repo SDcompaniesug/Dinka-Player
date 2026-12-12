@@ -1,15 +1,20 @@
 package com.vesper.music.ui.components
 
 import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -40,20 +46,36 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vesper.music.R
@@ -61,7 +83,9 @@ import com.vesper.music.data.PaletteExtractor
 import com.vesper.music.model.AudioTrack
 import com.vesper.music.model.HomeTab
 import com.vesper.music.ui.theme.LocalVesperPalette
-import com.vesper.music.ui.theme.vesperGlassCard
+import kotlin.math.PI
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @Composable
 fun VesperSplashOverlay(visible: Boolean) {
@@ -106,7 +130,7 @@ fun FirstLaunchPermissionDialog(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
+                Brush.verticalGradient(
                     colors = listOf(palette.backgroundTop, palette.backgroundBottom)
                 )
             )
@@ -122,7 +146,6 @@ fun FirstLaunchPermissionDialog(
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Centered Brand Hero
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(top = 12.dp)
@@ -151,7 +174,6 @@ fun FirstLaunchPermissionDialog(
                 )
             }
 
-            // Lower Onboarding Permission Card
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -162,7 +184,7 @@ fun FirstLaunchPermissionDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(28.dp))
-                        .background(palette.cardSurface)
+                        .background(palette.solidSurface)
                         .padding(horizontal = 24.dp, vertical = 26.dp)
                 ) {
                     Box(
@@ -323,16 +345,28 @@ fun CategoryTabStrip(
     ) {
         HomeTab.entries.forEach { tab ->
             val selected = tab == selectedTab
+            val bgColor = when {
+                palette.isGlass && selected -> palette.accent
+                palette.isGlass && !selected -> Color.White.copy(alpha = 0.17f)
+                selected -> palette.accent.copy(alpha = 0.24f)
+                else -> palette.cardSurface
+            }
+            val textColor = when {
+                palette.isGlass && selected -> Color(0xFF09090B)
+                palette.isGlass && !selected -> Color.White.copy(alpha = 0.94f)
+                selected -> palette.accent
+                else -> palette.textSecondary
+            }
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (selected) palette.accent.copy(alpha = 0.22f) else palette.cardSurface)
+                    .background(bgColor)
                     .clickable { onSelectTab(tab) }
                     .padding(horizontal = 11.dp, vertical = 6.dp)
             ) {
                 Text(
                     text = tab.label,
-                    color = if (selected) palette.accent else palette.textSecondary,
+                    color = textColor,
                     fontSize = 12.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1
@@ -348,6 +382,7 @@ fun AlbumArtImage(
     size: Dp,
     cornerRadius: Dp = 10.dp,
     maxDecodeSize: Int = 420,
+    rotationDegrees: Float = 0f,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -366,7 +401,10 @@ fun AlbumArtImage(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(cornerRadius))
-            .background(palette.cardSurface),
+            .background(palette.cardSurface)
+            .graphicsLayer {
+                rotationZ = rotationDegrees
+            },
         contentAlignment = Alignment.Center
     ) {
         val bmp = bitmap
@@ -389,71 +427,318 @@ fun AlbumArtImage(
 }
 
 @Composable
+fun rememberArtworkRotationAngle(
+    enabled: Boolean,
+    isPlaying: Boolean,
+    trackId: Long?
+): Float {
+    var angle by remember(trackId) { mutableFloatStateOf(0f) }
+    LaunchedEffect(enabled, isPlaying, trackId) {
+        if (!enabled) {
+            angle = 0f
+            return@LaunchedEffect
+        }
+        if (!isPlaying) return@LaunchedEffect
+        var lastNanos = 0L
+        while (true) {
+            withFrameNanos { frameNanos ->
+                if (lastNanos != 0L) {
+                    val dt = (frameNanos - lastNanos) / 1_000_000_000f
+                    angle = (angle + dt * 26f) % 360f
+                }
+                lastNanos = frameNanos
+            }
+        }
+    }
+    return if (enabled) angle else 0f
+}
+
+@Composable
+fun ContinuousSlideText(
+    text: String,
+    color: Color,
+    fontSize: TextUnit,
+    fontWeight: FontWeight,
+    speedDpPerSec: Float = 34f,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+    val style = remember(color, fontSize, fontWeight) {
+        TextStyle(
+            color = color,
+            fontSize = fontSize,
+            fontWeight = fontWeight
+        )
+    }
+    val textWidthPx = remember(text, style) {
+        textMeasurer.measure(text = text, style = style, maxLines = 1).size.width.toFloat()
+    }
+    val gapPx = with(density) { 48.dp.toPx() }
+    val speedPxPerSec = with(density) { speedDpPerSec.dp.toPx() }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .clipToBounds()
+    ) {
+        val containerWidthPx = with(density) { maxWidth.toPx() }
+        val cyclePx = maxOf(containerWidthPx, textWidthPx) + gapPx
+        var offsetPx by remember(text) { mutableFloatStateOf(0f) }
+
+        LaunchedEffect(text, cyclePx) {
+            offsetPx = 0f
+            var lastNanos = 0L
+            while (true) {
+                withFrameNanos { now ->
+                    if (lastNanos != 0L) {
+                        val dt = (now - lastNanos) / 1_000_000_000f
+                        offsetPx -= dt * speedPxPerSec
+                        if (offsetPx <= -cyclePx) {
+                            offsetPx += cyclePx
+                        }
+                    }
+                    lastNanos = now
+                }
+            }
+        }
+
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = text,
+                style = style,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.offset { IntOffset(offsetPx.roundToInt(), 0) }
+            )
+            Text(
+                text = text,
+                style = style,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.offset { IntOffset((offsetPx + cyclePx).roundToInt(), 0) }
+            )
+        }
+    }
+}
+
+@Composable
+fun WaveProgressSlider(
+    progress: Float,
+    isPlaying: Boolean,
+    activeColor: Color,
+    inactiveColor: Color,
+    onProgressChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var phase by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) return@LaunchedEffect
+        var lastNanos = 0L
+        while (true) {
+            withFrameNanos { now ->
+                if (lastNanos != 0L) {
+                    val dt = (now - lastNanos) / 1_000_000_000f
+                    phase = (phase + dt * 4.5f) % (2f * PI.toFloat())
+                }
+                lastNanos = now
+            }
+        }
+    }
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(30.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    val frac = (offset.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    onProgressChange(frac)
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures { change, _ ->
+                    change.consume()
+                    val frac = (change.position.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    onProgressChange(frac)
+                }
+            }
+    ) {
+        val centerY = size.height / 2f
+        val thumbX = (progress.coerceIn(0f, 1f) * size.width)
+        val strokePx = 3.dp.toPx()
+        val ampPx = 4.5.dp.toPx()
+        val wavelengthPx = 22.dp.toPx()
+
+        // Unplayed track ahead of thumb
+        if (thumbX < size.width) {
+            drawLine(
+                color = inactiveColor,
+                start = Offset(thumbX, centerY),
+                end = Offset(size.width, centerY),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+        }
+
+        // Active sinusoidal wave up to thumb
+        if (thumbX > 2f) {
+            val wavePath = Path()
+            val step = 3f
+            var x = 0f
+            wavePath.moveTo(0f, centerY + sin(phase) * ampPx)
+            while (x <= thumbX) {
+                val y = centerY + sin((x / wavelengthPx) * 2f * PI.toFloat() - phase) * ampPx
+                wavePath.lineTo(x, y)
+                x += step
+            }
+            val endY = centerY + sin((thumbX / wavelengthPx) * 2f * PI.toFloat() - phase) * ampPx
+            wavePath.lineTo(thumbX, endY)
+            drawPath(
+                path = wavePath,
+                color = activeColor,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+        }
+
+        val thumbY = centerY + sin((thumbX / wavelengthPx) * 2f * PI.toFloat() - phase) * ampPx
+        drawCircle(
+            color = activeColor,
+            radius = 7.dp.toPx(),
+            center = Offset(thumbX.coerceIn(7.dp.toPx(), size.width - 7.dp.toPx()), thumbY)
+        )
+    }
+}
+
+@Composable
 fun BottomMiniPlayer(
     track: AudioTrack,
     isPlaying: Boolean,
+    artworkRotationEnabled: Boolean,
     onOpenNowPlaying: () -> Unit,
     onTogglePlay: () -> Unit,
     onNext: () -> Unit
 ) {
     val palette = LocalVesperPalette.current
+    val rotation = rememberArtworkRotationAngle(
+        enabled = artworkRotationEnabled,
+        isPlaying = isPlaying,
+        trackId = track.id
+    )
+    val shape = RoundedCornerShape(18.dp)
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .vesperGlassCard(18.dp)
+                .clip(shape)
                 .clickable(onClick = onOpenNowPlaying)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
         ) {
-            AlbumArtImage(track = track, size = 46.dp, cornerRadius = 10.dp)
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = track.title,
-                    color = palette.textPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            // Background: Glassic blurry ONLY on Glassic theme; otherwise soft solid gradient
+            if (palette.isGlass) {
+                val blurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(26.dp) else Modifier
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .then(blurMod)
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    palette.accent.copy(alpha = 0.22f),
+                                    palette.accentSecondary.copy(alpha = 0.22f)
+                                )
+                            )
+                        )
                 )
-                Text(
-                    text = "${track.artist} · ${track.formatLabel}",
-                    color = palette.textSecondary,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.18f),
+                                    Color.White.copy(alpha = 0.08f)
+                                )
+                            )
+                        )
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(palette.solidSurface)
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    palette.solidSurface,
+                                    palette.accent.copy(alpha = 0.16f),
+                                    palette.solidSurface
+                                )
+                            )
+                        )
                 )
             }
-            IconButton(
-                onClick = onTogglePlay,
+
+            Row(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(palette.accent)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    painter = painterResource(
-                        id = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
-                    ),
-                    contentDescription = if (isPlaying) "Pause" else "Play",
-                    tint = Color(0xFF09090B),
-                    modifier = Modifier.size(20.dp)
+                AlbumArtImage(
+                    track = track,
+                    size = 46.dp,
+                    cornerRadius = if (artworkRotationEnabled) 23.dp else 10.dp,
+                    rotationDegrees = rotation
                 )
-            }
-            Spacer(modifier = Modifier.width(4.dp))
-            IconButton(onClick = onNext) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_skip_next),
-                    contentDescription = "Next",
-                    tint = palette.textPrimary,
-                    modifier = Modifier.size(22.dp)
-                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = track.title,
+                        color = palette.textPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${track.artist} · ${track.formatLabel}",
+                        color = palette.textSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(
+                    onClick = onTogglePlay,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(palette.accent)
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            id = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
+                        ),
+                        contentDescription = if (isPlaying) "Pause" else "Play",
+                        tint = Color(0xFF09090B),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                IconButton(onClick = onNext) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_skip_next),
+                        contentDescription = "Next",
+                        tint = palette.textPrimary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
         }
     }
@@ -498,6 +783,13 @@ fun TrackRowItem(
                 overflow = TextOverflow.Ellipsis
             )
         }
+        // Duration FIRST, then Favorite icon, then 3-dot menu
+        Text(
+            text = formatDurationMs(track.durationMs),
+            color = palette.textSecondary,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
         IconButton(
             onClick = onToggleFavorite,
             modifier = Modifier.size(36.dp)
@@ -511,12 +803,6 @@ fun TrackRowItem(
                 modifier = Modifier.size(18.dp)
             )
         }
-        Text(
-            text = formatDurationMs(track.durationMs),
-            color = palette.textSecondary,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
         IconButton(
             onClick = onMoreClick,
             modifier = Modifier.size(36.dp)
@@ -547,113 +833,134 @@ fun SongActionsBottomSheet(
 ) {
     val palette = LocalVesperPalette.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // Solid opaque sheet on all non-glassic themes; glassic blurry ONLY on Glassic theme
+    val sheetContainerColor = if (palette.isGlass) Color(0xB8141A2C) else palette.solidSurface
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF151822),
+        containerColor = sheetContainerColor,
         contentColor = Color.White,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                AlbumArtImage(track = track, size = 50.dp, cornerRadius = 12.dp)
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = track.title,
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${track.artist} · ${formatDurationMs(track.durationMs)}",
-                        color = palette.textSecondary,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (palette.isGlass) {
+                val blurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(26.dp) else Modifier
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .then(blurMod)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.14f),
+                                    palette.accent.copy(alpha = 0.08f)
+                                )
+                            )
+                        )
+                )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
-            Spacer(modifier = Modifier.height(6.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    AlbumArtImage(track = track, size = 50.dp, cornerRadius = 12.dp)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = track.title,
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${track.artist} · ${formatDurationMs(track.durationMs)}",
+                            color = palette.textSecondary,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
 
-            SheetActionItem(
-                iconRes = R.drawable.ic_play,
-                label = "Play Next",
-                tint = palette.accent,
-                onClick = {
-                    onPlayNext()
-                    onDismiss()
-                }
-            )
-            SheetActionItem(
-                iconRes = R.drawable.ic_queue,
-                label = "Add to Queue",
-                tint = Color.White,
-                onClick = {
-                    onAddToQueue()
-                    onDismiss()
-                }
-            )
-            SheetActionItem(
-                iconRes = if (isFavorite) R.drawable.ic_heart_filled else R.drawable.ic_heart,
-                label = if (isFavorite) "Remove from Favorites" else "Add to Favorites",
-                tint = if (isFavorite) palette.accent else Color.White,
-                onClick = {
-                    onToggleFavorite()
-                    onDismiss()
-                }
-            )
-            SheetActionItem(
-                iconRes = R.drawable.ic_playlist,
-                label = "Add to Playlist",
-                tint = Color.White,
-                onClick = {
-                    onDismiss()
-                    onAddToPlaylist()
-                }
-            )
-            SheetActionItem(
-                iconRes = R.drawable.ic_edit,
-                label = "Edit Song Info",
-                tint = Color.White,
-                onClick = {
-                    onDismiss()
-                    onEditSong()
-                }
-            )
-            SheetActionItem(
-                iconRes = R.drawable.ic_info,
-                label = "Song Details",
-                tint = Color.White,
-                onClick = {
-                    onDismiss()
-                    onAudioDetails()
-                }
-            )
-            SheetActionItem(
-                iconRes = R.drawable.ic_delete,
-                label = "Remove from Library",
-                tint = Color(0xFFFB7185),
-                onClick = {
-                    onRemoveSong()
-                    onDismiss()
-                }
-            )
+                Spacer(modifier = Modifier.height(14.dp))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                Spacer(modifier = Modifier.height(6.dp))
+
+                SheetActionItem(
+                    iconRes = R.drawable.ic_play,
+                    label = "Play Next",
+                    tint = palette.accent,
+                    onClick = {
+                        onPlayNext()
+                        onDismiss()
+                    }
+                )
+                SheetActionItem(
+                    iconRes = R.drawable.ic_queue,
+                    label = "Add to Queue",
+                    tint = Color.White,
+                    onClick = {
+                        onAddToQueue()
+                        onDismiss()
+                    }
+                )
+                SheetActionItem(
+                    iconRes = if (isFavorite) R.drawable.ic_heart_filled else R.drawable.ic_heart,
+                    label = if (isFavorite) "Remove from Favorites" else "Add to Favorites",
+                    tint = if (isFavorite) palette.accent else Color.White,
+                    onClick = {
+                        onToggleFavorite()
+                        onDismiss()
+                    }
+                )
+                SheetActionItem(
+                    iconRes = R.drawable.ic_playlist,
+                    label = "Add to Playlist",
+                    tint = Color.White,
+                    onClick = {
+                        onDismiss()
+                        onAddToPlaylist()
+                    }
+                )
+                SheetActionItem(
+                    iconRes = R.drawable.ic_edit,
+                    label = "Edit Song Info",
+                    tint = Color.White,
+                    onClick = {
+                        onDismiss()
+                        onEditSong()
+                    }
+                )
+                SheetActionItem(
+                    iconRes = R.drawable.ic_info,
+                    label = "Song Details",
+                    tint = Color.White,
+                    onClick = {
+                        onDismiss()
+                        onAudioDetails()
+                    }
+                )
+                SheetActionItem(
+                    iconRes = R.drawable.ic_delete,
+                    label = "Remove from Library",
+                    tint = Color(0xFFFB7185),
+                    onClick = {
+                        onRemoveSong()
+                        onDismiss()
+                    }
+                )
+            }
         }
     }
 }
@@ -702,7 +1009,8 @@ fun EditSongDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF151822),
+        shape = RoundedCornerShape(28.dp),
+        containerColor = palette.solidSurface,
         titleContentColor = Color.White,
         title = {
             Text("Edit Song", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
