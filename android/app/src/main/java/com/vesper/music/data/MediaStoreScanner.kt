@@ -38,69 +38,71 @@ object MediaStoreScanner {
             val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.MIME_TYPE} LIKE 'audio/%'"
             val sortOrder = "${MediaStore.Audio.Media.TITLE} ASC"
 
-            resolver.query(collection, projection, selection, null, sortOrder)?.use { cursor ->
-                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-                val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-                val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
-                val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
-                val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
-                val durCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
-                val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
-                val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
-                val dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
-                val yearCol = cursor.getColumnIndex(MediaStore.Audio.Media.YEAR)
+            runCatching {
+                resolver.query(collection, projection, selection, null, sortOrder)?.use { cursor ->
+                    val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                    val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                    val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+                    val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+                    val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+                    val durCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                    val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
+                    val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
+                    val dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
+                    val yearCol = cursor.getColumnIndex(MediaStore.Audio.Media.YEAR)
 
-                while (cursor.moveToNext()) {
-                    val id = cursor.getLong(idCol)
-                    val durationMs = cursor.getLong(durCol)
-                    if (durationMs < minDurationMs) continue
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getLong(idCol)
+                        val durationMs = cursor.getLong(durCol)
+                        if (durationMs < minDurationMs) continue
 
-                    val rawTitle = cursor.getString(titleCol)?.trim().orEmpty()
-                    val rawArtist = cursor.getString(artistCol)?.trim().orEmpty()
-                    val rawAlbum = cursor.getString(albumCol)?.trim().orEmpty()
-                    val albumId = cursor.getLong(albumIdCol)
-                    val mime = cursor.getString(mimeCol)?.lowercase().orEmpty()
-                    val size = cursor.getLong(sizeCol)
-                    val filePath = if (dataCol >= 0) cursor.getString(dataCol) else null
-                    val year = if (yearCol >= 0) cursor.getInt(yearCol) else 0
+                        val rawTitle = cursor.getString(titleCol)?.trim().orEmpty()
+                        val rawArtist = cursor.getString(artistCol)?.trim().orEmpty()
+                        val rawAlbum = cursor.getString(albumCol)?.trim().orEmpty()
+                        val albumId = cursor.getLong(albumIdCol)
+                        val mime = cursor.getString(mimeCol)?.lowercase().orEmpty()
+                        val size = cursor.getLong(sizeCol)
+                        val filePath = if (dataCol >= 0) cursor.getString(dataCol) else null
+                        val year = if (yearCol >= 0) cursor.getInt(yearCol) else 0
 
-                    val ext = filePath?.substringAfterLast('.', "")?.lowercase().orEmpty()
-                    val formatLabel = resolveFormat(ext, mime)
-                    val isLossless = ext in losslessExtensions ||
-                        mime.contains("flac") ||
-                        mime.contains("alac") ||
-                        mime.contains("wav")
+                        val ext = filePath?.substringAfterLast('.', "")?.lowercase().orEmpty()
+                        val formatLabel = resolveFormat(ext, mime)
+                        val isLossless = ext in losslessExtensions ||
+                            mime.contains("flac") ||
+                            mime.contains("alac") ||
+                            mime.contains("wav")
 
-                    val folderName = filePath
-                        ?.let { File(it).parentFile?.name }
-                        ?.takeIf { it.isNotBlank() }
-                        ?: "Device Audio"
+                        val folderName = filePath
+                            ?.let { File(it).parentFile?.name }
+                            ?.takeIf { it.isNotBlank() }
+                            ?: "Device Audio"
 
-                    val contentUri = ContentUris.withAppendedId(collection, id)
-                    val albumArtUri = ContentUris.withAppendedId(
-                        Uri.parse("content://media/external/audio/albumart"),
-                        albumId
-                    )
-
-                    result.add(
-                        AudioTrack(
-                            id = id,
-                            title = rawTitle.ifBlank { filePath?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Unknown Track" },
-                            artist = if (rawArtist.isBlank() || rawArtist == "<unknown>") "Unknown Artist" else rawArtist,
-                            album = if (rawAlbum.isBlank() || rawAlbum == "<unknown>") "Device Library" else rawAlbum,
-                            albumId = albumId,
-                            folder = folderName,
-                            filePath = filePath,
-                            durationMs = durationMs,
-                            mimeType = mime.ifBlank { "audio/mpeg" },
-                            formatLabel = formatLabel,
-                            isLossless = isLossless,
-                            sizeBytes = size,
-                            contentUri = contentUri,
-                            albumArtUri = albumArtUri,
-                            year = year
+                        val contentUri = ContentUris.withAppendedId(collection, id)
+                        val albumArtUri = ContentUris.withAppendedId(
+                            Uri.parse("content://media/external/audio/albumart"),
+                            albumId
                         )
-                    )
+
+                        result.add(
+                            AudioTrack(
+                                id = id,
+                                title = rawTitle.ifBlank { filePath?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Unknown Track" },
+                                artist = if (rawArtist.isBlank() || rawArtist == "<unknown>") "Unknown Artist" else rawArtist,
+                                album = if (rawAlbum.isBlank() || rawAlbum == "<unknown>") "Device Library" else rawAlbum,
+                                albumId = albumId,
+                                folder = folderName,
+                                filePath = filePath,
+                                durationMs = durationMs,
+                                mimeType = mime.ifBlank { "audio/mpeg" },
+                                formatLabel = formatLabel,
+                                isLossless = isLossless,
+                                sizeBytes = size,
+                                contentUri = contentUri,
+                                albumArtUri = albumArtUri,
+                                year = year
+                            )
+                        )
+                    }
                 }
             }
             result

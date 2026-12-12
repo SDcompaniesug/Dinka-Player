@@ -3,7 +3,7 @@ package com.vesper.music.player
 import android.content.ComponentName
 import android.content.Context
 import android.media.audiofx.Visualizer
-import android.net.Uri
+import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -76,7 +76,7 @@ class VesperPlayerController(
                 attachListeners(ctrl)
                 startProgressLoop()
             }
-        }, context.mainExecutor)
+        }, ContextCompat.getMainExecutor(context))
     }
 
     private fun attachListeners(ctrl: MediaController) {

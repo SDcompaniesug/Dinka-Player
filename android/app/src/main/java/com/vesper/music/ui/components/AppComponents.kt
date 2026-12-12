@@ -74,7 +74,7 @@ fun VesperSplashOverlay(visible: Boolean) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(
-                    painter = painterResource(id = R.mipmap.ic_launcher),
+                    painter = painterResource(id = R.drawable.splash_icon),
                     contentDescription = "Vesper Music",
                     modifier = Modifier
                         .size(108.dp)
