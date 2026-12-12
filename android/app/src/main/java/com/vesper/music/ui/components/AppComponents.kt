@@ -102,42 +102,135 @@ fun FirstLaunchPermissionDialog(
     onDismissClick: () -> Unit
 ) {
     val palette = LocalVesperPalette.current
-    AlertDialog(
-        onDismissRequest = onDismissClick,
-        containerColor = Color(0xFF151822),
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFD4D4D8),
-        title = {
-            Text(
-                text = "Allow Audio & Notification Access",
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 18.sp
-            )
-        },
-        text = {
-            Text(
-                text = "Vesper Music needs storage access to read all audio files on your device and notification permission to show playback controls while playing in the background.",
-                fontSize = 14.sp,
-                lineHeight = 20.sp
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = onGrantClick,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.accent,
-                    contentColor = Color(0xFF09090B)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    colors = listOf(palette.backgroundTop, palette.backgroundBottom)
                 )
+            )
+            .clickable(enabled = true, onClick = {})
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 20.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Centered Brand Hero
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(top = 12.dp)
             ) {
-                Text("Grant Permissions", fontWeight = FontWeight.SemiBold)
+                Image(
+                    painter = painterResource(id = R.drawable.splash_icon),
+                    contentDescription = "Vesper Music",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(96.dp)
+                        .clip(CircleShape)
+                )
+                Spacer(modifier = Modifier.height(22.dp))
+                Text(
+                    text = "Vesper Music",
+                    color = palette.accent,
+                    fontSize = 27.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Your music, beautifully organized",
+                    color = palette.textSecondary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Normal
+                )
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismissClick) {
-                Text("Not Now", color = palette.textSecondary)
+
+            // Lower Onboarding Permission Card
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(palette.cardSurface)
+                        .padding(horizontal = 24.dp, vertical = 26.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(CircleShape)
+                            .background(palette.accent.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_lock),
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    Text(
+                        text = "Access your music",
+                        color = palette.textPrimary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = "Vesper Music needs access to your device storage and notifications to find and play the music you already have. Nothing is uploaded — everything stays on your device.",
+                        color = palette.textSecondary,
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    Button(
+                        onClick = onGrantClick,
+                        shape = RoundedCornerShape(26.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.accent,
+                            contentColor = Color(0xFF09090B)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                    ) {
+                        Text(
+                            text = "Grant access",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                TextButton(onClick = onDismissClick) {
+                    Text(
+                        text = "Not now",
+                        color = palette.textSecondary.copy(alpha = 0.7f),
+                        fontSize = 13.sp
+                    )
+                }
             }
         }
-    )
+    }
 }
 
 @Composable

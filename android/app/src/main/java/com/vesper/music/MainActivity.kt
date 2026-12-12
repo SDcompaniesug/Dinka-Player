@@ -237,7 +237,12 @@ private fun VesperMusicAppRoot() {
         }
     }
 
-    BackHandler(enabled = activeScreen != ActiveScreen.LIBRARY) {
+    BackHandler(enabled = showPermissionDialog) {
+        repo.markFirstLaunchPermissionAsked()
+        showPermissionDialog = false
+    }
+
+    BackHandler(enabled = activeScreen != ActiveScreen.LIBRARY && !showPermissionDialog) {
         activeScreen = ActiveScreen.LIBRARY
     }
 
