@@ -1,5 +1,4 @@
 import type {AudioEngineSettings, Track} from '../types/audio';
-import {EQ_BANDS} from './eqPresets';
 
 export interface EngineCallbacks {
   onTimeUpdate?: (currentTime: number, duration: number) => void;
@@ -19,16 +18,6 @@ interface Deck {
 class VesperAudioEngine {
   private ctx: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
-  private preampNode: GainNode | null = null;
-  private eqFilters: BiquadFilterNode[] = [];
-  private bassBoostFilter: BiquadFilterNode | null = null;
-  private splitter: ChannelSplitterNode | null = null;
-  private merger: ChannelMergerNode | null = null;
-  private dryGain: GainNode | null = null;
-  private wetGain: GainNode | null = null;
-  private spatialDelayL: DelayNode | null = null;
-  private spatialDelayR: DelayNode | null = null;
-  private limiter: DynamicsCompressorNode | null = null;
   private masterGain: GainNode | null = null;
 
   private decks: [Deck, Deck];
@@ -42,19 +31,19 @@ class VesperAudioEngine {
   private callbacks: EngineCallbacks = {};
 
   private settings: AudioEngineSettings = {
-    eqEnabled: true,
-    preamp: 0,
-    gains: new Array(10).fill(0),
-    activePresetId: 'audiophile',
-    bassBoost: 1.5,
-    spatialWidth: 18,
-    limiterEnabled: true,
+    themeStyle: 'glassic',
+    dynamicColorsEnabled: true,
+    wallpaperBlur: 24,
+    wallpaperDim: 0.55,
     crossfadeSeconds: 4,
     gaplessEnabled: true,
     playbackSpeed: 1,
     volume: 0.85,
     muted: false,
     visualizerMode: 'spectrum',
+    visualizerEnabled: true,
+    minTrackSeconds: 10,
+    resumeOnLaunch: true,
   };
 
   private freqData: Uint8Array<ArrayBuffer> = new Uint8Array(new ArrayBuffer(1024));
@@ -77,7 +66,6 @@ class VesperAudioEngine {
         ? audio.duration
         : this.decks[index].track?.duration || 0;
 
-      // Enforce A-B loop if active
       if (
         this.abLoop.a !== null &&
         this.abLoop.b !== null &&
@@ -158,43 +146,6 @@ class VesperAudioEngine {
           .webkitAudioContext;
       this.ctx = new AudioCtx({latencyHint: 'playback'});
 
-      this.preampNode = this.ctx.createGain();
-      this.eqFilters = EQ_BANDS.map((band, idx) => {
-        const filter = this.ctx!.createBiquadFilter();
-        filter.type =
-          idx === 0
-            ? 'lowshelf'
-            : idx === EQ_BANDS.length - 1
-              ? 'highshelf'
-              : 'peaking';
-        filter.frequency.value = band.frequency;
-        filter.Q.value = 1.35;
-        filter.gain.value = 0;
-        return filter;
-      });
-
-      this.bassBoostFilter = this.ctx.createBiquadFilter();
-      this.bassBoostFilter.type = 'lowshelf';
-      this.bassBoostFilter.frequency.value = 92;
-      this.bassBoostFilter.gain.value = 0;
-
-      // Stereo spatializer (subtle Haas cross-stereo width)
-      this.dryGain = this.ctx.createGain();
-      this.wetGain = this.ctx.createGain();
-      this.splitter = this.ctx.createChannelSplitter(2);
-      this.merger = this.ctx.createChannelMerger(2);
-      this.spatialDelayL = this.ctx.createDelay(0.05);
-      this.spatialDelayR = this.ctx.createDelay(0.05);
-      this.spatialDelayL.delayTime.value = 0.008;
-      this.spatialDelayR.delayTime.value = 0.013;
-
-      this.limiter = this.ctx.createDynamicsCompressor();
-      this.limiter.threshold.value = -1.5;
-      this.limiter.knee.value = 6;
-      this.limiter.ratio.value = 12;
-      this.limiter.attack.value = 0.003;
-      this.limiter.release.value = 0.12;
-
       this.masterGain = this.ctx.createGain();
       this.analyser = this.ctx.createAnalyser();
       this.analyser.fftSize = 2048;
@@ -205,39 +156,16 @@ class VesperAudioEngine {
       );
       this.timeData = new Uint8Array(new ArrayBuffer(this.analyser.fftSize));
 
-      // Chain: preamp -> 10 EQ filters -> bassBoost -> dry/wet spatial -> limiter -> masterGain -> analyser -> destination
-      let tail: AudioNode = this.preampNode;
-      for (const filter of this.eqFilters) {
-        tail.connect(filter);
-        tail = filter;
-      }
-      tail.connect(this.bassBoostFilter);
-
-      // Dry path
-      this.bassBoostFilter.connect(this.dryGain);
-      this.dryGain.connect(this.limiter);
-
-      // Wet spatializer path
-      this.bassBoostFilter.connect(this.splitter);
-      this.splitter.connect(this.spatialDelayL, 1);
-      this.splitter.connect(this.spatialDelayR, 0);
-      this.spatialDelayL.connect(this.merger, 0, 0);
-      this.spatialDelayR.connect(this.merger, 0, 1);
-      this.merger.connect(this.wetGain);
-      this.wetGain.connect(this.limiter);
-
-      this.limiter.connect(this.masterGain);
       this.masterGain.connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
     }
 
-    // Wire both decks into preampNode
     for (const deck of this.decks) {
       if (!deck.source) {
         deck.source = this.ctx.createMediaElementSource(deck.audio);
         deck.gain = this.ctx.createGain();
         deck.source.connect(deck.gain);
-        deck.gain.connect(this.preampNode!);
+        deck.gain.connect(this.masterGain!);
       }
     }
 
@@ -257,48 +185,9 @@ class VesperAudioEngine {
   }
 
   private applyAllSettings(): void {
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-
-    if (this.preampNode) {
-      const preampDb = this.settings.eqEnabled ? this.settings.preamp : 0;
-      const linear = Math.pow(10, preampDb / 20);
-      this.preampNode.gain.setTargetAtTime(linear, now, 0.015);
-    }
-
-    this.eqFilters.forEach((filter, idx) => {
-      const gainDb = this.settings.eqEnabled
-        ? this.settings.gains[idx] ?? 0
-        : 0;
-      filter.gain.setTargetAtTime(gainDb, now, 0.015);
-    });
-
-    if (this.bassBoostFilter) {
-      this.bassBoostFilter.gain.setTargetAtTime(
-        this.settings.bassBoost,
-        now,
-        0.02,
-      );
-    }
-
-    if (this.dryGain && this.wetGain) {
-      const wet = Math.max(0, Math.min(0.45, (this.settings.spatialWidth / 100) * 0.45));
-      this.dryGain.gain.setTargetAtTime(1 - wet * 0.35, now, 0.02);
-      this.wetGain.gain.setTargetAtTime(wet, now, 0.02);
-    }
-
-    if (this.limiter) {
-      this.limiter.ratio.setTargetAtTime(
-        this.settings.limiterEnabled ? 12 : 1,
-        now,
-        0.02,
-      );
-    }
-
     for (const deck of this.decks) {
       deck.audio.playbackRate = this.settings.playbackSpeed;
     }
-
     this.applyVolume();
   }
 
@@ -348,7 +237,6 @@ class VesperAudioEngine {
     this.cancelCrossfade();
     this.abLoop = {a: null, b: null};
 
-    // Stop standby deck
     const standbyIndex: 0 | 1 = this.activeDeckIndex === 0 ? 1 : 0;
     const standby = this.decks[standbyIndex];
     standby.audio.pause();
@@ -404,7 +292,6 @@ class VesperAudioEngine {
 
     const tick = (nowMs: number) => {
       const progress = Math.min(1, (nowMs - startMs) / totalMs);
-      // Equal-power cosine crossfade curve
       const outGain = Math.cos(progress * Math.PI * 0.5);
       const inGain = Math.sin(progress * Math.PI * 0.5);
 

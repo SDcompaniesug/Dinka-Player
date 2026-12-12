@@ -1,36 +1,19 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Disc3,
-  FileText,
-  FolderOpen,
-  HardDrive,
-  Heart,
-  Library,
-  ListMusic,
-  Moon,
   Pause,
   Play,
-  Repeat,
-  Repeat1,
-  Shuffle,
-  SkipBack,
+  Search,
+  Settings as SettingsIcon,
   SkipForward,
-  Sliders,
-  Smartphone,
-  Sparkles,
-  Volume2,
-  VolumeX,
-  Waves,
+  X,
 } from 'lucide-react';
-import {AndroidApkPanel} from './components/AndroidApkPanel';
-import {AudioVisualizerCanvas} from './components/AudioVisualizerCanvas';
-import {EqualizerPanel} from './components/EqualizerPanel';
+import {FirstLaunchPermissionDialog} from './components/FirstLaunchPermissionDialog';
 import {LibraryPanel} from './components/LibraryPanel';
-import {LyricsPanel} from './components/LyricsPanel';
-import {OfflineIndicator, PWAInstallButton} from './components/PWAInstallButton';
+import {NowPlayingView} from './components/NowPlayingView';
+import {SettingsView} from './components/SettingsView';
 import {SplashScreenOverlay} from './components/SplashScreenOverlay';
 import {TrackTagModal} from './components/TrackTagModal';
-import {VisualizerStagePanel} from './components/VisualizerStagePanel';
 import {
   checkNativeAudioPermission,
   collectAudioAndLrcFromDirectory,
@@ -42,63 +25,78 @@ import {
   supportsWebkitDirectory,
 } from './lib/androidBridge';
 import {audioEngine} from './lib/audioEngine';
-import {
-  extractAudioMetadata,
-  formatBytes,
-  formatDuration,
-  parseLrc,
-} from './lib/audioMetadata';
+import {extractAudioMetadata, parseLrc} from './lib/audioMetadata';
 import {
   clearAudioCacheOnly,
+  clearWallpaperBlob,
+  DEFAULT_SETTINGS,
   deletePlaylistFromDb,
   deleteTrackFromDb,
   getStorageQuotaInfo,
   loadAllTracksFromDb,
-  loadCustomPresets,
   loadDirectoryHandle,
   loadPlaybackResume,
   loadPlaylistsFromDb,
+  loadRecentTrackIds,
   loadSettings,
+  loadWallpaperUrl,
+  pushRecentTrackId,
   removeSampleTracksFromDb,
-  saveCustomPresets,
   saveDirectoryHandle,
   savePlaybackResume,
   savePlaylistToDb,
   saveSettings,
   saveTrackLyrics,
   saveTrackToDb,
+  saveWallpaperBlob,
   updateTrackMetadataInDb,
 } from './lib/storageDb';
+import {
+  DEFAULT_DYNAMIC_PALETTE,
+  extractDynamicPalette,
+  resolveThemeTokens,
+} from './lib/themeEngine';
 import type {
   AudioEngineSettings,
-  EqPreset,
-  LibraryTab,
+  DynamicPalette,
+  HomeTab,
   LyricsData,
   Playlist,
   RepeatMode,
   StorageQuotaInfo,
   Track,
-  VisualizerMode,
 } from './types/audio';
 
-type MainView = 'library' | 'visualizer' | 'equalizer' | 'lyrics' | 'android';
+type ActiveScreen = 'library' | 'now_playing' | 'settings';
+
+const HOME_TABS: {id: HomeTab; label: string}[] = [
+  {id: 'home', label: 'Home'},
+  {id: 'songs', label: 'Songs'},
+  {id: 'playlists', label: 'Playlists'},
+  {id: 'folders', label: 'Folders'},
+  {id: 'artists', label: 'Artists'},
+  {id: 'albums', label: 'Albums'},
+];
+
+const FIRST_LAUNCH_PERM_KEY = 'vesper_first_launch_perm_asked';
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
-  const [view, setView] = useState<MainView>('library');
-  const [libraryTab, setLibraryTab] = useState<LibraryTab>('tracks');
+  const [screen, setScreen] = useState<ActiveScreen>('library');
+  const [activeTab, setActiveTab] = useState<HomeTab>('home');
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(
     null,
   );
+  const [searchActive, setSearchActive] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   const [tracks, setTracks] = useState<Track[]>([]);
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const [recentTrackIds, setRecentTrackIds] = useState<string[]>([]);
   const [queue, setQueue] = useState<Track[]>([]);
   const [currentTrackId, setCurrentTrackId] = useState<string | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isCrossfading, setIsCrossfading] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [shuffle, setShuffle] = useState(false);
@@ -108,29 +106,17 @@ export default function App() {
     b: null,
   });
 
-  const [settings, setSettings] = useState<AudioEngineSettings>({
-    eqEnabled: true,
-    preamp: 0,
-    gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    activePresetId: 'audiophile',
-    bassBoost: 1.5,
-    spatialWidth: 18,
-    limiterEnabled: true,
-    crossfadeSeconds: 4,
-    gaplessEnabled: true,
-    playbackSpeed: 1,
-    volume: 0.85,
-    muted: false,
-    visualizerMode: 'spectrum',
-  });
-  const [customPresets, setCustomPresets] = useState<EqPreset[]>([]);
+  const [settings, setSettings] = useState<AudioEngineSettings>(DEFAULT_SETTINGS);
+  const [wallpaperUrl, setWallpaperUrl] = useState<string | null>(null);
+  const [dynamicPalette, setDynamicPalette] = useState<DynamicPalette>(
+    DEFAULT_DYNAMIC_PALETTE,
+  );
 
-  const [storagePermissionGranted, setStoragePermissionGranted] =
+  const [showFirstLaunchPermDialog, setShowFirstLaunchPermDialog] =
     useState(false);
   const [savedDirHandle, setSavedDirHandle] =
     useState<FileSystemDirectoryHandle | null>(null);
   const [isScanning, setIsScanning] = useState(false);
-  const [scanStatusText, setScanStatusText] = useState<string | null>(null);
   const [storageQuota, setStorageQuota] = useState<StorageQuotaInfo>({
     usageBytes: 0,
     quotaBytes: 0,
@@ -140,7 +126,6 @@ export default function App() {
   const [editingTrack, setEditingTrack] = useState<Track | null>(null);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
   const [sleepEndOfTrack, setSleepEndOfTrack] = useState(false);
-  const [showSleepMenu, setShowSleepMenu] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const queueRef = useRef<Track[]>(queue);
@@ -149,6 +134,7 @@ export default function App() {
   const shuffleRef = useRef<boolean>(shuffle);
   const sleepEndOfTrackRef = useRef<boolean>(sleepEndOfTrack);
   const tracksRef = useRef<Track[]>(tracks);
+  const minTrackSecRef = useRef<number>(settings.minTrackSeconds);
 
   queueRef.current = queue;
   currentTrackIdRef.current = currentTrackId;
@@ -156,6 +142,7 @@ export default function App() {
   shuffleRef.current = shuffle;
   sleepEndOfTrackRef.current = sleepEndOfTrack;
   tracksRef.current = tracks;
+  minTrackSecRef.current = settings.minTrackSeconds;
 
   const folderAccessInputRef = useRef<HTMLInputElement | null>(null);
   const audioAccessInputRef = useRef<HTMLInputElement | null>(null);
@@ -166,7 +153,7 @@ export default function App() {
 
   useEffect(() => {
     if (!toastMessage) return;
-    const t = window.setTimeout(() => setToastMessage(null), 3200);
+    const t = window.setTimeout(() => setToastMessage(null), 3000);
     return () => window.clearTimeout(t);
   }, [toastMessage]);
 
@@ -181,35 +168,57 @@ export default function App() {
     setStorageQuota(quota);
   }, []);
 
-  // Compute next track for queue & crossfade preloading
-  const getAdjacentTrack = useCallback(
-    (dir: 1 | -1): Track | null => {
-      const activeList =
-        queueRef.current.length > 0 ? queueRef.current : tracksRef.current;
-      if (activeList.length === 0) return null;
+  // Extract live dynamic colors whenever active album art or custom wallpaper changes
+  useEffect(() => {
+    let cancelled = false;
+    if (!settings.dynamicColorsEnabled) {
+      setDynamicPalette(DEFAULT_DYNAMIC_PALETTE);
+      return;
+    }
+    const sourceUrl = currentTrack?.coverArtUrl || wallpaperUrl;
+    void extractDynamicPalette(sourceUrl).then((pal) => {
+      if (!cancelled) setDynamicPalette(pal);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentTrack?.coverArtUrl, wallpaperUrl, settings.dynamicColorsEnabled]);
 
-      const idx = activeList.findIndex(
-        (t) => t.id === currentTrackIdRef.current,
-      );
-      if (dir === 1 && shuffleRef.current && activeList.length > 1) {
-        const candidates = activeList.filter(
-          (t) => t.id !== currentTrackIdRef.current,
-        );
-        return candidates[Math.floor(Math.random() * candidates.length)];
-      }
-
-      if (idx === -1) return activeList[0];
-      const nextIdx = idx + dir;
-      if (nextIdx >= 0 && nextIdx < activeList.length) {
-        return activeList[nextIdx];
-      }
-      if (repeatRef.current === 'all') {
-        return dir === 1 ? activeList[0] : activeList[activeList.length - 1];
-      }
-      return null;
-    },
-    [],
+  const themeTokens = useMemo(
+    () =>
+      resolveThemeTokens(
+        settings.themeStyle,
+        settings.dynamicColorsEnabled,
+        dynamicPalette,
+      ),
+    [settings.themeStyle, settings.dynamicColorsEnabled, dynamicPalette],
   );
+
+  const getAdjacentTrack = useCallback((dir: 1 | -1): Track | null => {
+    const activeList =
+      queueRef.current.length > 0 ? queueRef.current : tracksRef.current;
+    if (activeList.length === 0) return null;
+
+    const idx = activeList.findIndex(
+      (t) => t.id === currentTrackIdRef.current,
+    );
+    if (dir === 1 && shuffleRef.current && activeList.length > 1) {
+      const candidates = activeList.filter(
+        (t) => t.id !== currentTrackIdRef.current,
+      );
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    if (idx === -1) return activeList[0];
+    const nextIdx = idx + dir;
+    if (nextIdx >= 0 && nextIdx < activeList.length) {
+      return activeList[nextIdx];
+    }
+    if (repeatRef.current === 'all') {
+      return dir === 1 ? activeList[0] : activeList[activeList.length - 1];
+    }
+    return null;
+  }, []);
 
   const playTrackItem = useCallback(
     async (
@@ -230,6 +239,9 @@ export default function App() {
       setCurrentTime(startTime);
 
       await audioEngine.playTrack(track, startTime, useCrossfade);
+
+      const nextRecent = await pushRecentTrackId(track.id);
+      setRecentTrackIds(nextRecent);
 
       const updated = await updateTrackMetadataInDb(track.id, {
         playCount: (track.playCount || 0) + 1,
@@ -274,44 +286,38 @@ export default function App() {
     }
   }, [getAdjacentTrack, playTrackItem]);
 
-  // Keep preloaded next track synced to audioEngine for auto crossfade
   useEffect(() => {
     if (repeat === 'one') {
       audioEngine.setPreloadedNextTrack(null);
       return;
     }
-    const next = getAdjacentTrack(1);
-    audioEngine.setPreloadedNextTrack(next);
+    audioEngine.setPreloadedNextTrack(getAdjacentTrack(1));
   }, [currentTrackId, queue, tracks, shuffle, repeat, getAdjacentTrack]);
 
-  // Wire audio engine callbacks & Media Session
   useEffect(() => {
     audioEngine.setCallbacks({
       onTimeUpdate: (cur, dur) => {
         setCurrentTime(cur);
         if (dur > 0) setDuration(dur);
-        setIsCrossfading(audioEngine.getIsCrossfading());
       },
       onPlayStateChange: (playing) => {
         setIsPlaying(playing);
       },
       onCrossfadeStart: (nextTrackId) => {
         setCurrentTrackId(nextTrackId);
-        setIsCrossfading(true);
+        void pushRecentTrackId(nextTrackId).then(setRecentTrackIds);
       },
       onTrackEnded: () => {
         if (sleepEndOfTrackRef.current) {
           setSleepEndOfTrack(false);
           audioEngine.pause();
           setIsPlaying(false);
-          showToast('Sleep timer stopped playback at end of track.');
+          showToast('Sleep timer paused playback.');
           return;
         }
         handleNext(false);
       },
-      onError: (msg) => {
-        showToast(msg);
-      },
+      onError: (msg) => showToast(msg),
     });
 
     if ('mediaSession' in navigator) {
@@ -335,7 +341,7 @@ export default function App() {
     }
   }, [handleNext, handlePrev, showToast]);
 
-  // Bootstrap library, settings, and native splash
+  // Bootstrap library, settings, custom wallpaper, and 1st-launch permission dialog
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -344,32 +350,34 @@ export default function App() {
 
       const [
         savedSettings,
-        savedCustomPresets,
         savedPlaylists,
         existingTracks,
         dirHandle,
         resume,
         nativePerm,
+        savedWallpaper,
+        savedRecent,
       ] = await Promise.all([
         loadSettings(),
-        loadCustomPresets(),
         loadPlaylistsFromDb(),
         loadAllTracksFromDb(),
         loadDirectoryHandle(),
         loadPlaybackResume(),
         checkNativeAudioPermission(),
+        loadWallpaperUrl(),
+        loadRecentTrackIds(),
       ]);
 
       if (!mounted) return;
       setSettings(savedSettings);
       audioEngine.updateSettings(savedSettings);
-      setCustomPresets(savedCustomPresets);
       setPlaylists(savedPlaylists);
       if (dirHandle) setSavedDirHandle(dirHandle);
+      if (savedWallpaper) setWallpaperUrl(savedWallpaper);
+      setRecentTrackIds(savedRecent);
 
       let initialTracks = existingTracks;
       if (nativePerm) {
-        setStoragePermissionGranted(true);
         try {
           const nativeTracks = await scanNativeAudioOnly();
           for (const t of nativeTracks) {
@@ -385,10 +393,8 @@ export default function App() {
               : t,
           );
         } catch {
-          // Keep cached tracks if MediaStore scan fails
+          // Keep cached tracks
         }
-      } else if (existingTracks.length > 0) {
-        setStoragePermissionGranted(true);
       }
 
       if (!mounted) return;
@@ -396,12 +402,23 @@ export default function App() {
       setQueue(initialTracks);
       void refreshQuota(initialTracks);
 
-      const resumeTrack =
-        initialTracks.find((t) => t.id === resume.trackId) || initialTracks[0];
-      if (resumeTrack) {
-        setCurrentTrackId(resumeTrack.id);
-        setDuration(resumeTrack.duration);
-        setCurrentTime(resume.position || 0);
+      if (savedSettings.resumeOnLaunch && initialTracks.length > 0) {
+        const resumeTrack =
+          initialTracks.find((t) => t.id === resume.trackId) ||
+          initialTracks[0];
+        if (resumeTrack) {
+          setCurrentTrackId(resumeTrack.id);
+          setDuration(resumeTrack.duration);
+          setCurrentTime(resume.position || 0);
+        }
+      }
+
+      const alreadyAsked =
+        window.localStorage.getItem(FIRST_LAUNCH_PERM_KEY) === 'true';
+      if (!alreadyAsked && initialTracks.length === 0 && !nativePerm) {
+        window.setTimeout(() => {
+          if (mounted) setShowFirstLaunchPermDialog(true);
+        }, 1300);
       }
     })();
 
@@ -410,7 +427,6 @@ export default function App() {
     };
   }, [refreshQuota]);
 
-  // Persist playback resume periodically
   useEffect(() => {
     if (!currentTrackId) return;
     const timer = window.setInterval(() => {
@@ -419,7 +435,6 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [currentTrackId]);
 
-  // Sleep Timer countdown & gentle 10-second fade-out
   useEffect(() => {
     if (!sleepEndAt) {
       audioEngine.setSleepFadeMultiplier(1);
@@ -442,29 +457,6 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [sleepEndAt, showToast]);
 
-  // Keyboard shortcuts
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.code === 'Space') {
-        e.preventDefault();
-        void audioEngine.togglePlayPause();
-      } else if (e.code === 'ArrowRight') {
-        audioEngine.seek(audioEngine.getCurrentTime() + 5);
-      } else if (e.code === 'ArrowLeft') {
-        audioEngine.seek(audioEngine.getCurrentTime() - 5);
-      } else if (e.key.toLowerCase() === 'm') {
-        const next = {...settings, muted: !settings.muted};
-        setSettings(next);
-        audioEngine.updateSettings(next);
-        void saveSettings(next);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [settings]);
-
   const handleUpdateSettings = useCallback((next: AudioEngineSettings) => {
     setSettings(next);
     audioEngine.updateSettings(next);
@@ -477,11 +469,9 @@ export default function App() {
       lrcMap: Map<string, File>,
     ) => {
       setIsScanning(true);
-      setScanStatusText(`Reading metadata from ${entries.length} audio files...`);
       const imported: Track[] = [];
-
-      // Also collect any .lrc files that came directly in entries
       const audioEntries: {file: File; folder?: string}[] = [];
+
       for (const item of entries) {
         if (/\.lrc$/i.test(item.file.name)) {
           const key = item.file.name.replace(/\.lrc$/i, '').toLowerCase();
@@ -493,10 +483,14 @@ export default function App() {
 
       for (let i = 0; i < audioEntries.length; i++) {
         const {file, folder} = audioEntries[i];
-        setScanStatusText(
-          `Caching ${i + 1}/${audioEntries.length}: ${file.name}`,
-        );
         const meta = await extractAudioMetadata(file);
+        if (
+          meta.duration !== undefined &&
+          meta.duration > 0 &&
+          meta.duration < minTrackSecRef.current
+        ) {
+          continue;
+        }
         const baseKey = file.name.replace(/\.[^/.]+$/, '').toLowerCase();
         const matchingLrc = lrcMap.get(baseKey);
         let lyrics = meta.lyrics;
@@ -520,7 +514,7 @@ export default function App() {
           size: file.size,
           year: meta.year,
           genre: meta.genre,
-          folder: folder || 'Imported Files',
+          folder: folder || 'Device Audio',
           lyrics,
           favorite: false,
           playCount: 0,
@@ -537,59 +531,51 @@ export default function App() {
       const allTracks = await loadAllTracksFromDb();
       setTracks(allTracks);
       setQueue(allTracks);
-      setStoragePermissionGranted(true);
       setIsScanning(false);
-      setScanStatusText(
-        imported.length > 0
-          ? `Cached ${imported.length} device audio tracks for offline playback.`
-          : 'No supported audio files found in selection.',
-      );
       void refreshQuota(allTracks);
 
       if (imported.length > 0 && !currentTrackIdRef.current) {
-        void playTrackItem(imported[0], allTracks);
+        setCurrentTrackId(imported[0].id);
+        setDuration(imported[0].duration);
+      }
+      if (imported.length > 0) {
+        showToast(`Loaded ${imported.length} device audio tracks.`);
       }
     },
-    [playTrackItem, refreshQuota],
+    [refreshQuota, showToast],
   );
 
   const scanDirectoryHandle = useCallback(
     async (handle: FileSystemDirectoryHandle) => {
       setIsScanning(true);
-      setScanStatusText(`Scanning "${handle.name}"...`);
       try {
         const {audioFiles, lrcFiles} =
           await collectAudioAndLrcFromDirectory(handle);
         await ingestFiles(audioFiles, lrcFiles);
-      } catch (err) {
+      } catch {
         setIsScanning(false);
-        setScanStatusText(
-          err instanceof Error ? err.message : 'Folder scan cancelled.',
-        );
       }
     },
     [ingestFiles],
   );
 
-  const handleGrantStoragePermission = async () => {
+  const handleRequestAudioAccess = async () => {
+    window.localStorage.setItem(FIRST_LAUNCH_PERM_KEY, 'true');
+    setShowFirstLaunchPermDialog(false);
+
     if (isNativeAndroid()) {
       setIsScanning(true);
-      setScanStatusText('Requesting Android audio storage permission...');
       try {
         const res = await requestAndScanNativeAudio();
         if (!res.granted) {
           setIsScanning(false);
-          setScanStatusText(
-            'Audio storage permission denied. Allow access in Android Settings to read device music.',
-          );
+          showToast('Audio storage permission was declined.');
           return;
         }
-        setStoragePermissionGranted(true);
         for (const t of res.tracks) {
           await saveTrackToDb(t);
         }
         const merged = await loadAllTracksFromDb();
-        // Restore native streamUrl which isn't stored as blob
         const nativeUrlMap = new Map(res.tracks.map((t) => [t.id, t.streamUrl]));
         const hydrated = merged.map((t) =>
           nativeUrlMap.has(t.id)
@@ -599,13 +585,9 @@ export default function App() {
         setTracks(hydrated);
         setQueue(hydrated);
         setIsScanning(false);
-        setScanStatusText(`Loaded ${res.tracks.length} tracks from device MediaStore.`);
         void refreshQuota(hydrated);
-      } catch (err) {
+      } catch {
         setIsScanning(false);
-        setScanStatusText(
-          err instanceof Error ? err.message : 'Failed to read MediaStore.',
-        );
       }
       return;
     }
@@ -633,29 +615,30 @@ export default function App() {
     }
   };
 
-  const handleRescanSavedFolder = async () => {
-    if (!savedDirHandle) return;
-    try {
-      const permHandle = savedDirHandle as FileSystemDirectoryHandle & {
-        requestPermission?: (opts: {mode: string}) => Promise<PermissionState>;
-      };
-      if (permHandle.requestPermission) {
-        const state = await permHandle.requestPermission({mode: 'read'});
-        if (state !== 'granted') {
-          setScanStatusText('Folder read permission was not granted.');
-          return;
+  const handleRescanLibrary = async () => {
+    if (savedDirHandle) {
+      try {
+        const permHandle = savedDirHandle as FileSystemDirectoryHandle & {
+          requestPermission?: (opts: {mode: string}) => Promise<PermissionState>;
+        };
+        if (permHandle.requestPermission) {
+          const state = await permHandle.requestPermission({mode: 'read'});
+          if (state === 'granted') {
+            await scanDirectoryHandle(savedDirHandle);
+            return;
+          }
         }
+      } catch {
+        // Fall through to folder/file picker
       }
-      await scanDirectoryHandle(savedDirHandle);
-    } catch {
-      setScanStatusText('Please re-select your music folder to refresh permissions.');
     }
+    await handleRequestAudioAccess();
   };
 
   const handlePickFiles = (files: FileList) => {
     const entries = Array.from(files).map((file) => ({
       file,
-      folder: 'Imported Files',
+      folder: 'Device Audio',
     }));
     void ingestFiles(entries, new Map());
   };
@@ -664,21 +647,24 @@ export default function App() {
     const entries = Array.from(files).map((file) => {
       const rel = (file as File & {webkitRelativePath?: string})
         .webkitRelativePath;
-      const folder = rel ? rel.split('/').slice(0, -1).join('/') : 'Device Folder';
+      const folder = rel
+        ? rel.split('/').slice(0, -1).join('/')
+        : 'Device Folder';
       return {file, folder};
     });
     void ingestFiles(entries, new Map());
   };
 
-  const handleToggleFavorite = async (trackId: string) => {
-    const target = tracks.find((t) => t.id === trackId);
-    if (!target) return;
-    const updated = await updateTrackMetadataInDb(trackId, {
-      favorite: !target.favorite,
-    });
-    if (updated) {
-      setTracks((prev) => prev.map((t) => (t.id === trackId ? updated : t)));
-    }
+  const handleSelectWallpaperFile = async (file: File) => {
+    const url = await saveWallpaperBlob(file);
+    setWallpaperUrl(url);
+    showToast('Wallpaper updated.');
+  };
+
+  const handleClearWallpaper = async () => {
+    await clearWallpaperBlob();
+    setWallpaperUrl(null);
+    showToast('Wallpaper reset.');
   };
 
   const handleDeleteTrack = async (trackId: string) => {
@@ -700,7 +686,7 @@ export default function App() {
     setTracks(remaining);
     setQueue(remaining);
     void refreshQuota(remaining);
-    showToast('Cleared imported offline audio cache.');
+    showToast('Cleared offline audio cache.');
   };
 
   const handleSaveLyrics = async (trackId: string, lyrics: LyricsData) => {
@@ -786,27 +772,6 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  const handleSaveCustomPreset = async (name: string) => {
-    const preset: EqPreset = {
-      id: `custom-${Date.now()}`,
-      name,
-      preamp: settings.preamp,
-      gains: [...settings.gains],
-      isCustom: true,
-    };
-    const next = [...customPresets, preset];
-    setCustomPresets(next);
-    await saveCustomPresets(next);
-    handleUpdateSettings({...settings, activePresetId: preset.id});
-    showToast(`Saved EQ profile "${name}".`);
-  };
-
-  const handleDeleteCustomPreset = async (id: string) => {
-    const next = customPresets.filter((p) => p.id !== id);
-    setCustomPresets(next);
-    await saveCustomPresets(next);
-  };
-
   const handleSetAbPoint = (point: 'a' | 'b' | 'clear') => {
     if (point === 'clear') {
       setAbLoop({a: null, b: null});
@@ -820,25 +785,35 @@ export default function App() {
     audioEngine.setAbLoop(next.a, next.b);
   };
 
-  const favoriteTracks = useMemo(
-    () => tracks.filter((t) => t.favorite),
-    [tracks],
-  );
-  const losslessTracks = useMemo(
-    () => tracks.filter((t) => t.isLossless),
-    [tracks],
-  );
-
-  const progressPct =
-    duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
-
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col">
+    <div
+      className="min-h-screen text-zinc-100 relative overflow-x-hidden transition-colors duration-500"
+      style={{background: themeTokens.backgroundGradient}}
+    >
+      {/* Live Custom Gallery Wallpaper Backdrop */}
+      {wallpaperUrl && (
+        <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+          <img
+            src={wallpaperUrl}
+            alt=""
+            className="w-full h-full object-cover scale-105 transition-all duration-300"
+            style={{filter: `blur(${settings.wallpaperBlur}px)`}}
+          />
+          <div
+            className="absolute inset-0 bg-black transition-opacity duration-300"
+            style={{opacity: settings.wallpaperDim}}
+          />
+        </div>
+      )}
+
       <input
         ref={folderAccessInputRef}
         type="file"
         multiple
-        {...({webkitdirectory: '', directory: ''} as React.InputHTMLAttributes<HTMLInputElement>)}
+        {...({
+          webkitdirectory: '',
+          directory: '',
+        } as React.InputHTMLAttributes<HTMLInputElement>)}
         onChange={(e) => {
           if (e.target.files?.length) handlePickFolderFallback(e.target.files);
           e.target.value = '';
@@ -856,724 +831,292 @@ export default function App() {
         }}
         className="hidden"
       />
+
       <SplashScreenOverlay
         visible={showSplash}
         onComplete={() => setShowSplash(false)}
       />
 
-      {/* Desktop 3-Zone Top Bar */}
-      <header className="hidden lg:flex items-center justify-between gap-8 px-6 h-16 border-b border-white/[0.07] bg-[#09090b]/95 backdrop-blur-md sticky top-0 z-30">
-        {/* Zone 1: Brand Title */}
-        <button
-          type="button"
-          onClick={() => setView('library')}
-          className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 focus-visible:outline-none"
-        >
-          <img
-            src="/pwa-192x192.png"
-            alt="Vesper Audio icon"
-            className="w-7 h-7 rounded-lg object-cover border border-amber-400/25"
+      <div className="relative z-10 min-h-screen flex flex-col">
+        {screen === 'settings' && (
+          <SettingsView
+            settings={settings}
+            hasCustomWallpaper={Boolean(wallpaperUrl)}
+            storageQuota={storageQuota}
+            isScanning={isScanning}
+            accentColor={themeTokens.accent}
+            cardClass={themeTokens.cardClass}
+            onUpdateSettings={handleUpdateSettings}
+            onSelectWallpaperFile={(f) => void handleSelectWallpaperFile(f)}
+            onClearWallpaper={() => void handleClearWallpaper()}
+            onRescanLibrary={() => void handleRescanLibrary()}
+            onClearOfflineCache={() => void handleClearOfflineCache()}
+            onBack={() => setScreen('library')}
           />
-          <span className="font-display text-lg font-semibold tracking-tight text-zinc-100 whitespace-nowrap shrink-0">
-            Vesper Audio
-          </span>
-        </button>
+        )}
 
-        {/* Zone 2: Navigation Links */}
-        <nav className="flex items-center gap-7 text-sm font-medium">
-          {(
-            [
-              {id: 'library', label: 'Library'},
-              {id: 'visualizer', label: 'Visualizer'},
-              {id: 'equalizer', label: 'Equalizer'},
-              {id: 'lyrics', label: 'Lyrics'},
-              {id: 'android', label: 'Android APK'},
-            ] as {id: MainView; label: string}[]
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setView(item.id)}
-              className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-                view === item.id
-                  ? 'border-amber-400 text-amber-200'
-                  : 'border-transparent text-zinc-400 hover:text-zinc-100'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-
-        {/* Zone 3: 1 Primary CTA */}
-        <div className="flex items-center shrink-0">
-          <button
-            type="button"
-            onClick={() => void handleGrantStoragePermission()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500 text-zinc-950 text-xs font-semibold hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0"
-          >
-            <FolderOpen className="w-3.5 h-3.5" />
-            <span>Grant Storage</span>
-          </button>
-        </div>
-      </header>
-
-      {/* Mobile Compact Top App Bar (52px) */}
-      <header className="flex lg:hidden items-center justify-between px-4 h-[52px] pt-safe border-b border-white/[0.07] bg-[#09090b]/95 backdrop-blur-md sticky top-0 z-30">
-        <div className="flex items-center gap-2 min-w-0">
-          <img
-            src="/pwa-192x192.png"
-            alt="Vesper Audio"
-            className="w-6 h-6 rounded-md object-cover border border-amber-400/25 shrink-0"
+        {screen === 'now_playing' && currentTrack && (
+          <NowPlayingView
+            track={currentTrack}
+            isPlaying={isPlaying}
+            currentTime={currentTime}
+            duration={duration}
+            shuffle={shuffle}
+            repeat={repeat}
+            playbackSpeed={settings.playbackSpeed}
+            sleepEndAt={sleepEndAt}
+            sleepEndOfTrack={sleepEndOfTrack}
+            abLoop={abLoop}
+            accentColor={themeTokens.accent}
+            cardClass={themeTokens.cardClass}
+            onBack={() => setScreen('library')}
+            onTogglePlay={() => void audioEngine.togglePlayPause()}
+            onPrev={handlePrev}
+            onNext={() => handleNext(true)}
+            onSeek={(sec) => audioEngine.seek(sec)}
+            onToggleShuffle={() => setShuffle((s) => !s)}
+            onCycleRepeat={() =>
+              setRepeat((r) =>
+                r === 'off' ? 'all' : r === 'all' ? 'one' : 'off',
+              )
+            }
+            onChangeSpeed={(spd) =>
+              handleUpdateSettings({...settings, playbackSpeed: spd})
+            }
+            onSetSleepMinutes={(val) => {
+              if (val === null) {
+                setSleepEndAt(null);
+                setSleepEndOfTrack(false);
+              } else if (val === 'eot') {
+                setSleepEndAt(null);
+                setSleepEndOfTrack(true);
+              } else {
+                setSleepEndOfTrack(false);
+                setSleepEndAt(Date.now() + val * 60000);
+              }
+            }}
+            onSetAbPoint={handleSetAbPoint}
+            onSaveLyrics={(id, lyr) => void handleSaveLyrics(id, lyr)}
+            onEditTrack={setEditingTrack}
           />
-          <span className="font-display text-base font-semibold text-zinc-100 truncate">
-            Vesper Audio
-          </span>
-        </div>
+        )}
 
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setView('android')}
-            aria-label="Android APK & Install"
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-zinc-300 hover:bg-white/5"
-          >
-            <Smartphone className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleGrantStoragePermission()}
-            className="px-3 py-1.5 rounded-lg bg-amber-500 text-zinc-950 text-xs font-semibold whitespace-nowrap shrink-0"
-          >
-            Grant Storage
-          </button>
-        </div>
-      </header>
-
-      {/* Main Studio Workspace */}
-      <div className="flex-1 flex max-w-[1600px] w-full mx-auto">
-        {/* Desktop Sidebar */}
-        <aside className="hidden lg:flex w-64 shrink-0 flex-col justify-between border-r border-white/[0.07] p-5 space-y-6">
-          <div className="space-y-6">
-            <div>
-              <div className="text-xs font-medium text-zinc-500 mb-2.5 px-2">
-                Collections
-              </div>
-              <div className="space-y-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setView('library');
-                    setLibraryTab('tracks');
-                    setSelectedPlaylistId(null);
-                  }}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm text-zinc-200 hover:bg-white/[0.04] transition-colors"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Library className="w-4 h-4 text-amber-300" />
-                    <span>All Tracks</span>
-                  </span>
-                  <span className="text-xs font-mono-nums text-zinc-500">
-                    {tracks.length}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (losslessTracks.length > 0) {
-                      void playTrackItem(losslessTracks[0], losslessTracks);
-                      setView('visualizer');
-                    }
-                  }}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm text-zinc-300 hover:bg-white/[0.04] transition-colors"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Sparkles className="w-4 h-4 text-amber-300" />
-                    <span>Lossless Masters</span>
-                  </span>
-                  <span className="text-xs font-mono-nums text-zinc-500">
-                    {losslessTracks.length}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (favoriteTracks.length > 0) {
-                      void playTrackItem(favoriteTracks[0], favoriteTracks);
-                      setView('visualizer');
-                    } else {
-                      showToast('Tap the heart icon on any track to favorite it.');
-                    }
-                  }}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm text-zinc-300 hover:bg-white/[0.04] transition-colors"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Heart className="w-4 h-4 text-amber-300" />
-                    <span>Favorites</span>
-                  </span>
-                  <span className="text-xs font-mono-nums text-zinc-500">
-                    {favoriteTracks.length}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setView('library');
-                    setLibraryTab('offline');
-                  }}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm text-zinc-300 hover:bg-white/[0.04] transition-colors"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <HardDrive className="w-4 h-4 text-emerald-400" />
-                    <span>Offline Cache</span>
-                  </span>
-                  <span className="text-xs font-mono-nums text-zinc-500">
-                    {storageQuota.cachedTracksCount}
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-2.5 px-2">
-                <span className="text-xs font-medium text-zinc-500">
-                  Playlists
+        {screen === 'library' && (
+          <div className="flex-1 flex flex-col max-w-3xl mx-auto w-full">
+            <header className="px-4 pt-3 pb-2 pt-safe space-y-2.5 sticky top-0 z-20 backdrop-blur-md">
+              <div className="flex items-center justify-between h-11">
+                <span className="font-display text-xl font-bold tracking-tight text-white truncate">
+                  Vesper Music
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setView('library');
-                    setLibraryTab('playlists');
-                  }}
-                  className="text-xs text-amber-300 hover:underline"
-                >
-                  Manage
-                </button>
-              </div>
-              <div className="space-y-1 max-h-48 overflow-y-auto">
-                {playlists.length === 0 ? (
-                  <p className="px-2 text-xs text-zinc-500">
-                    No playlists yet
-                  </p>
-                ) : (
-                  playlists.map((pl) => (
-                    <button
-                      key={pl.id}
-                      type="button"
-                      onClick={() => {
-                        setView('library');
-                        setLibraryTab('playlists');
-                        setSelectedPlaylistId(pl.id);
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors ${
-                        selectedPlaylistId === pl.id && libraryTab === 'playlists'
-                          ? 'bg-amber-500/15 text-amber-200'
-                          : 'text-zinc-300 hover:bg-white/[0.04]'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2 truncate">
-                        <ListMusic className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-                        <span className="truncate">{pl.name}</span>
-                      </span>
-                      <span className="font-mono-nums text-zinc-500 shrink-0">
-                        {pl.trackIds.length}
-                      </span>
-                    </button>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
 
-          <div className="space-y-3 pt-4 border-t border-white/[0.07]">
-            <OfflineIndicator />
-            <div className="text-xs text-zinc-400 space-y-1">
-              <div className="flex items-center justify-between">
-                <span>Local Cache</span>
-                <span className="font-mono-nums text-zinc-300">
-                  {formatBytes(storageQuota.usageBytes)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>Crossfade</span>
-                <span className="font-mono-nums text-amber-300">
-                  {settings.crossfadeSeconds > 0
-                    ? `${settings.crossfadeSeconds}s`
-                    : 'Gapless'}
-                </span>
-              </div>
-            </div>
-            <PWAInstallButton />
-          </div>
-        </aside>
-
-        {/* Center Main Content */}
-        <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-28 space-y-5">
-          {/* Mobile inline compact Now Playing banner (non-sticky so mobile fixed height stays < 15%) */}
-          {currentTrack && view !== 'visualizer' && (
-            <div className="lg:hidden rounded-2xl bg-zinc-900/90 border border-white/[0.08] p-3 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setView('visualizer')}
-                className="flex items-center gap-3 flex-1 min-w-0 text-left"
-              >
-                <div className="w-11 h-11 rounded-lg overflow-hidden bg-zinc-800 shrink-0">
-                  {currentTrack.coverArtUrl ? (
-                    <img
-                      src={currentTrack.coverArtUrl}
-                      alt={currentTrack.album}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <Disc3 className="w-5 h-5 m-3 text-zinc-500" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-medium text-zinc-100 truncate">
-                    {currentTrack.title}
-                  </div>
-                  <div className="text-xs text-zinc-400 truncate">
-                    {currentTrack.artist} · {currentTrack.format}
-                  </div>
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => void audioEngine.togglePlayPause()}
-                aria-label={isPlaying ? 'Pause' : 'Play'}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-amber-500 text-zinc-950 shrink-0"
-              >
-                {isPlaying ? (
-                  <Pause className="w-4 h-4 fill-current" />
-                ) : (
-                  <Play className="w-4 h-4 fill-current ml-0.5" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNext(true)}
-                aria-label="Next track"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-zinc-800 text-zinc-200 shrink-0"
-              >
-                <SkipForward className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
-          {view === 'library' && (
-            <LibraryPanel
-              tracks={tracks}
-              playlists={playlists}
-              currentTrackId={currentTrackId}
-              isPlaying={isPlaying}
-              activeTab={libraryTab}
-              selectedPlaylistId={selectedPlaylistId}
-              searchQuery={searchQuery}
-              storagePermissionGranted={storagePermissionGranted}
-              hasSavedFolderHandle={Boolean(savedDirHandle)}
-              isScanning={isScanning}
-              scanStatusText={scanStatusText}
-              storageQuota={storageQuota}
-              onTabChange={setLibraryTab}
-              onSelectPlaylist={setSelectedPlaylistId}
-              onSearchChange={setSearchQuery}
-              onGrantFolderPermission={() => void handleGrantStoragePermission()}
-              onRescanSavedFolder={() => void handleRescanSavedFolder()}
-              onPickFiles={handlePickFiles}
-              onPlayTrack={(t, list) => void playTrackItem(t, list, 0, true)}
-              onAddToQueue={(t) => {
-                setQueue((prev) => [...prev, t]);
-                showToast(`Added "${t.title}" to queue.`);
-              }}
-              onToggleFavorite={(id) => void handleToggleFavorite(id)}
-              onDeleteTrack={(id) => void handleDeleteTrack(id)}
-              onEditTrack={setEditingTrack}
-              onCreatePlaylist={(name) => void handleCreatePlaylist(name)}
-              onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
-              onRemoveFromPlaylist={(plId, trId) =>
-                void handleToggleTrackInPlaylist(plId, trId)
-              }
-              onMovePlaylistTrack={(plId, from, to) =>
-                void handleMovePlaylistTrack(plId, from, to)
-              }
-              onExportPlaylistM3u={handleExportPlaylistM3u}
-              onClearOfflineCache={() => void handleClearOfflineCache()}
-            />
-          )}
-
-          {view === 'visualizer' && (
-            <VisualizerStagePanel
-              track={currentTrack}
-              queue={queue}
-              isPlaying={isPlaying}
-              isCrossfading={isCrossfading}
-              currentTime={currentTime}
-              duration={duration}
-              settings={settings}
-              shuffle={shuffle}
-              repeat={repeat}
-              abLoop={abLoop}
-              onTogglePlay={() => void audioEngine.togglePlayPause()}
-              onPrev={handlePrev}
-              onNext={() => handleNext(true)}
-              onSeek={(sec) => audioEngine.seek(sec)}
-              onToggleShuffle={() => setShuffle((s) => !s)}
-              onCycleRepeat={() =>
-                setRepeat((r) =>
-                  r === 'off' ? 'all' : r === 'all' ? 'one' : 'off',
-                )
-              }
-              onToggleFavorite={(id) => void handleToggleFavorite(id)}
-              onChangeVisualizerMode={(mode: VisualizerMode) =>
-                handleUpdateSettings({...settings, visualizerMode: mode})
-              }
-              onChangeSpeed={(speed) =>
-                handleUpdateSettings({...settings, playbackSpeed: speed})
-              }
-              onSetAbPoint={handleSetAbPoint}
-              onPlayFromQueue={(t) => void playTrackItem(t, queue, 0, true)}
-              onRemoveFromQueue={(idx) =>
-                setQueue((prev) => prev.filter((_, i) => i !== idx))
-              }
-              onClearQueue={() => setQueue([])}
-            />
-          )}
-
-          {view === 'equalizer' && (
-            <EqualizerPanel
-              settings={settings}
-              customPresets={customPresets}
-              onChange={handleUpdateSettings}
-              onSaveCustomPreset={(name) => void handleSaveCustomPreset(name)}
-              onDeleteCustomPreset={(id) => void handleDeleteCustomPreset(id)}
-            />
-          )}
-
-          {view === 'lyrics' && (
-            <LyricsPanel
-              track={currentTrack}
-              currentTime={currentTime}
-              onSeek={(sec) => audioEngine.seek(sec)}
-              onSaveLyrics={(id, lyr) => void handleSaveLyrics(id, lyr)}
-            />
-          )}
-
-          {view === 'android' && (
-            <AndroidApkPanel onReplaySplash={() => setShowSplash(true)} />
-          )}
-        </main>
-      </div>
-
-      {/* Desktop Fixed Studio Transport Bar */}
-      <footer className="hidden lg:block fixed bottom-0 left-0 right-0 z-30 border-t border-white/[0.08] bg-[#0b0b0e]/95 backdrop-blur-xl">
-        <div className="max-w-[1600px] mx-auto px-6 h-20 grid grid-cols-12 items-center gap-4">
-          {/* Track Info */}
-          <div className="col-span-3 flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setView('visualizer')}
-              className="w-12 h-12 rounded-xl overflow-hidden bg-zinc-800 border border-white/10 shrink-0"
-            >
-              {currentTrack?.coverArtUrl ? (
-                <img
-                  src={currentTrack.coverArtUrl}
-                  alt={currentTrack.album}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <Disc3 className="w-5 h-5 m-3.5 text-zinc-500" />
-              )}
-            </button>
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-zinc-100 truncate">
-                {currentTrack?.title || 'No track loaded'}
-              </div>
-              <div className="text-xs text-zinc-400 truncate">
-                {currentTrack
-                  ? `${currentTrack.artist} · ${currentTrack.format}`
-                  : 'Select audio from library'}
-              </div>
-            </div>
-            {currentTrack && (
-              <button
-                type="button"
-                onClick={() => void handleToggleFavorite(currentTrack.id)}
-                aria-label="Favorite current track"
-                className="p-2 rounded-lg text-zinc-400 hover:text-amber-300"
-              >
-                <Heart
-                  className={`w-4 h-4 ${
-                    currentTrack.favorite
-                      ? 'fill-amber-400 text-amber-400'
-                      : ''
-                  }`}
-                />
-              </button>
-            )}
-          </div>
-
-          {/* Center Transport & Scrub */}
-          <div className="col-span-6 flex flex-col items-center gap-1.5">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setShuffle((s) => !s)}
-                aria-label="Toggle shuffle"
-                className={`p-2 rounded-lg transition-colors ${
-                  shuffle ? 'text-amber-300' : 'text-zinc-500 hover:text-zinc-200'
-                }`}
-              >
-                <Shuffle className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={handlePrev}
-                aria-label="Previous track"
-                className="p-2 rounded-lg text-zinc-200 hover:bg-white/5"
-              >
-                <SkipBack className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => void audioEngine.togglePlayPause()}
-                aria-label={isPlaying ? 'Pause' : 'Play'}
-                className="w-10 h-10 flex items-center justify-center rounded-full bg-amber-500 text-zinc-950 hover:bg-amber-400 transition-transform active:scale-95"
-              >
-                {isPlaying ? (
-                  <Pause className="w-4 h-4 fill-current" />
-                ) : (
-                  <Play className="w-4 h-4 fill-current ml-0.5" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNext(true)}
-                aria-label="Next track"
-                className="p-2 rounded-lg text-zinc-200 hover:bg-white/5"
-              >
-                <SkipForward className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setRepeat((r) =>
-                    r === 'off' ? 'all' : r === 'all' ? 'one' : 'off',
-                  )
-                }
-                aria-label={`Repeat mode ${repeat}`}
-                className={`p-2 rounded-lg transition-colors ${
-                  repeat !== 'off'
-                    ? 'text-amber-300'
-                    : 'text-zinc-500 hover:text-zinc-200'
-                }`}
-              >
-                {repeat === 'one' ? (
-                  <Repeat1 className="w-4 h-4" />
-                ) : (
-                  <Repeat className="w-4 h-4" />
-                )}
-              </button>
-            </div>
-
-            <div className="w-full max-w-xl flex items-center gap-2.5">
-              <span className="text-[11px] font-mono-nums text-zinc-400 w-10 text-right">
-                {formatDuration(currentTime)}
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={duration || 1}
-                step={0.1}
-                value={currentTime}
-                onChange={(e) => audioEngine.seek(parseFloat(e.target.value))}
-                aria-label="Seek timeline"
-                style={{
-                  background: `linear-gradient(to right, #e5b869 ${progressPct}%, rgba(255,255,255,0.12) ${progressPct}%)`,
-                }}
-                className="studio-range flex-1 h-1 rounded-full"
-              />
-              <span className="text-[11px] font-mono-nums text-zinc-400 w-10">
-                {formatDuration(duration)}
-              </span>
-            </div>
-          </div>
-
-          {/* Right Mini Visualizer, Sleep Timer & Volume */}
-          <div className="col-span-3 flex items-center justify-end gap-3 relative">
-            <button
-              type="button"
-              onClick={() => setView('visualizer')}
-              title="Open full visualizer"
-              className="w-20 h-9 rounded-lg bg-zinc-950/90 border border-white/[0.06] px-1.5 py-1 hidden xl:block"
-            >
-              <AudioVisualizerCanvas
-                mode="spectrum"
-                isPlaying={isPlaying}
-                compact
-              />
-            </button>
-
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setShowSleepMenu((v) => !v)}
-                aria-label="Sleep timer"
-                title="Sleep timer"
-                className={`p-2 rounded-lg transition-colors ${
-                  sleepEndAt || sleepEndOfTrack
-                    ? 'text-amber-300 bg-amber-500/15'
-                    : 'text-zinc-400 hover:text-zinc-100'
-                }`}
-              >
-                <Moon className="w-4 h-4" />
-              </button>
-              {showSleepMenu && (
-                <div className="absolute bottom-12 right-0 w-48 rounded-xl bg-zinc-900 border border-white/10 p-2 shadow-2xl space-y-1 z-40">
-                  <div className="px-2 py-1 text-[11px] font-medium text-zinc-400">
-                    Sleep Timer
-                  </div>
-                  {[15, 30, 45, 60].map((mins) => (
-                    <button
-                      key={mins}
-                      type="button"
-                      onClick={() => {
-                        setSleepEndAt(Date.now() + mins * 60 * 1000);
-                        setSleepEndOfTrack(false);
-                        setShowSleepMenu(false);
-                        showToast(`Sleep timer set for ${mins} minutes.`);
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-zinc-200 hover:bg-white/5"
-                    >
-                      In {mins} minutes
-                    </button>
-                  ))}
+                <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
-                      setSleepEndAt(null);
-                      setSleepEndOfTrack(true);
-                      setShowSleepMenu(false);
-                      showToast('Playback will pause after current track.');
+                      setSearchActive((v) => {
+                        if (v) setSearchQuery('');
+                        return !v;
+                      });
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-zinc-200 hover:bg-white/5"
+                    aria-label="Search library"
+                    className="w-10 h-10 flex items-center justify-center rounded-full text-zinc-100 hover:bg-white/10 transition-colors"
                   >
-                    End of current track
+                    {searchActive ? (
+                      <X className="w-5 h-5" />
+                    ) : (
+                      <Search className="w-5 h-5" />
+                    )}
                   </button>
-                  {(sleepEndAt || sleepEndOfTrack) && (
+                  <button
+                    type="button"
+                    onClick={() => setScreen('settings')}
+                    aria-label="Settings"
+                    className="w-10 h-10 flex items-center justify-center rounded-full text-zinc-100 hover:bg-white/10 transition-colors"
+                  >
+                    <SettingsIcon className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              {searchActive && (
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search songs, artists, albums..."
+                  autoFocus
+                  className={`w-full rounded-2xl px-4 py-2.5 text-sm text-white placeholder:text-zinc-400 focus:outline-none ${themeTokens.cardClass}`}
+                />
+              )}
+
+              {/* Category Tabs: Home, Songs, Playlists, Folders, Artists, Albums */}
+              <nav className="flex items-center gap-2 overflow-x-auto pb-1">
+                {HOME_TABS.map((tab) => {
+                  const selected = activeTab === tab.id;
+                  return (
                     <button
+                      key={tab.id}
                       type="button"
                       onClick={() => {
-                        setSleepEndAt(null);
-                        setSleepEndOfTrack(false);
-                        setShowSleepMenu(false);
+                        setActiveTab(tab.id);
+                        if (tab.id !== 'playlists') setSelectedPlaylistId(null);
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-rose-300 hover:bg-white/5"
+                      className={`px-3.5 py-2 rounded-xl text-xs whitespace-nowrap shrink-0 transition-colors ${
+                        selected
+                          ? 'font-semibold'
+                          : `${themeTokens.cardClass} text-zinc-300 font-medium`
+                      }`}
+                      style={
+                        selected
+                          ? {
+                              backgroundColor: `${themeTokens.accent}33`,
+                              color: themeTokens.accent,
+                            }
+                          : undefined
+                      }
                     >
-                      Cancel timer
+                      {tab.label}
                     </button>
-                  )}
-                </div>
-              )}
-            </div>
+                  );
+                })}
+              </nav>
+            </header>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  handleUpdateSettings({...settings, muted: !settings.muted})
+            <main className="flex-1 px-4 pt-2">
+              <LibraryPanel
+                tracks={tracks}
+                playlists={playlists}
+                recentTrackIds={recentTrackIds}
+                currentTrackId={currentTrackId}
+                isPlaying={isPlaying}
+                visualizerEnabled={settings.visualizerEnabled}
+                activeTab={activeTab}
+                selectedPlaylistId={selectedPlaylistId}
+                searchQuery={searchQuery}
+                accentColor={themeTokens.accent}
+                accentSecondary={themeTokens.accentSecondary}
+                cardClass={themeTokens.cardClass}
+                onSelectPlaylist={setSelectedPlaylistId}
+                onPickFiles={handlePickFiles}
+                onPlayTrack={(t, list) => void playTrackItem(t, list, 0, true)}
+                onAddToQueue={(t) => {
+                  setQueue((prev) => [...prev, t]);
+                  showToast(`Added "${t.title}" to queue.`);
+                }}
+                onDeleteTrack={(id) => void handleDeleteTrack(id)}
+                onEditTrack={setEditingTrack}
+                onCreatePlaylist={(name) => void handleCreatePlaylist(name)}
+                onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
+                onRemoveFromPlaylist={(plId, trId) =>
+                  void handleToggleTrackInPlaylist(plId, trId)
                 }
-                aria-label={settings.muted ? 'Unmute' : 'Mute'}
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100"
-              >
-                {settings.muted || settings.volume === 0 ? (
-                  <VolumeX className="w-4 h-4" />
-                ) : (
-                  <Volume2 className="w-4 h-4" />
-                )}
-              </button>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={settings.muted ? 0 : settings.volume}
-                onChange={(e) =>
-                  handleUpdateSettings({
-                    ...settings,
-                    muted: false,
-                    volume: parseFloat(e.target.value),
-                  })
+                onMovePlaylistTrack={(plId, from, to) =>
+                  void handleMovePlaylistTrack(plId, from, to)
                 }
-                aria-label="Master volume"
-                className="studio-range w-24"
+                onExportPlaylistM3u={handleExportPlaylistM3u}
               />
-            </div>
+            </main>
+
+            {/* Bottom Mini Player (NO bottom navigation bar) */}
+            {currentTrack && (
+              <div className="fixed bottom-0 left-0 right-0 z-30 pb-safe px-3 pb-3 pointer-events-none">
+                <div className="max-w-3xl mx-auto pointer-events-auto">
+                  <div
+                    className={`rounded-2xl px-3 py-2.5 flex items-center gap-3 ${themeTokens.cardClass}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setScreen('now_playing')}
+                      className="flex items-center gap-3 flex-1 min-w-0 text-left"
+                    >
+                      <div className="w-11 h-11 rounded-xl overflow-hidden bg-white/[0.08] shrink-0 flex items-center justify-center">
+                        {currentTrack.coverArtUrl ? (
+                          <img
+                            src={currentTrack.coverArtUrl}
+                            alt={currentTrack.album}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <Disc3
+                            className="w-5 h-5"
+                            style={{color: themeTokens.accent}}
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-white truncate">
+                          {currentTrack.title}
+                        </div>
+                        <div className="text-xs text-zinc-300 truncate">
+                          {currentTrack.artist} · {currentTrack.format}
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void audioEngine.togglePlayPause()}
+                      aria-label={isPlaying ? 'Pause' : 'Play'}
+                      className="w-10 h-10 rounded-full flex items-center justify-center text-[#0B0D14] shrink-0 transition-transform active:scale-95"
+                      style={{backgroundColor: themeTokens.accent}}
+                    >
+                      {isPlaying ? (
+                        <Pause className="w-4 h-4 fill-current" />
+                      ) : (
+                        <Play className="w-4 h-4 fill-current ml-0.5" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleNext(true)}
+                      aria-label="Next track"
+                      className="w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-white/10 shrink-0"
+                    >
+                      <SkipForward className="w-5 h-5 fill-current" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
-        </div>
-      </footer>
+        )}
+      </div>
 
-      {/* Mobile Fixed Bottom Tab Bar (56px) */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-14 pb-safe bg-[#09090b]/95 backdrop-blur-md border-t border-white/[0.08] grid grid-cols-4 items-center">
-        {(
-          [
-            {id: 'library', label: 'Library', icon: Library},
-            {id: 'visualizer', label: 'Player', icon: Waves},
-            {id: 'equalizer', label: 'Equalizer', icon: Sliders},
-            {id: 'lyrics', label: 'Lyrics', icon: FileText},
-          ] as {id: MainView; label: string; icon: React.ComponentType<{className?: string}>}[]
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const active = view === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setView(tab.id)}
-              className={`h-full flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                active ? 'text-amber-300' : 'text-zinc-400'
-              }`}
-            >
-              <Icon className="w-5 h-5" />
-              <span className="text-[10px] font-medium tracking-tight">
-                {tab.label}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
+      {/* First-Launch Only Storage & Audio Permission Dialog */}
+      <FirstLaunchPermissionDialog
+        visible={showFirstLaunchPermDialog}
+        accentColor={themeTokens.accent}
+        onGrant={() => void handleRequestAudioAccess()}
+        onDismiss={() => {
+          window.localStorage.setItem(FIRST_LAUNCH_PERM_KEY, 'true');
+          setShowFirstLaunchPermDialog(false);
+        }}
+      />
 
-      {/* Edit Metadata & Playlist Modal */}
-      {editingTrack && (
-        <TrackTagModal
-          track={editingTrack}
-          playlists={playlists}
-          onClose={() => setEditingTrack(null)}
-          onSaveMetadata={(id, patch) => {
-            void updateTrackMetadataInDb(id, patch).then((updated) => {
-              if (updated) {
-                setTracks((prev) =>
-                  prev.map((t) => (t.id === id ? updated : t)),
-                );
-                showToast('Track metadata updated.');
-              }
-            });
-          }}
-          onToggleTrackInPlaylist={(plId, trId) =>
-            void handleToggleTrackInPlaylist(plId, trId)
-          }
-        />
-      )}
+      <TrackTagModal
+        key={editingTrack?.id || 'closed'}
+        track={editingTrack}
+        playlists={playlists}
+        onClose={() => setEditingTrack(null)}
+        onSaveMetadata={(id, patch) => {
+          void updateTrackMetadataInDb(id, patch).then((updated) => {
+            if (updated) {
+              setTracks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+              showToast('Updated track metadata.');
+            }
+          });
+        }}
+        onToggleTrackInPlaylist={(plId, trId) =>
+          void handleToggleTrackInPlaylist(plId, trId)
+        }
+      />
 
-      {/* Subtle Toast Notification */}
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-20 lg:bottom-24 right-4 z-40 rounded-xl bg-zinc-900 border border-amber-400/30 px-4 py-2.5 text-xs text-zinc-100 shadow-2xl"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-[#141824]/95 border border-white/15 text-xs text-white shadow-2xl"
         >
           {toastMessage}
         </div>

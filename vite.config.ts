@@ -21,12 +21,12 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Vesper Audio',
+          name: 'Vesper Music',
           short_name: 'Vesper',
           description:
-            'Lossless local music player with 10-band equalizer, real-time audio visualization, seamless crossfade, synced lyrics, and offline caching.',
-          theme_color: '#09090b',
-          background_color: '#09090b',
+            'Lossless local music player with real-time audio visualization, seamless crossfade, synced lyrics, live glassic themes, and offline caching.',
+          theme_color: '#0B0D14',
+          background_color: '#0B0D14',
           display: 'standalone',
           orientation: 'portrait-primary',
           start_url: '/',

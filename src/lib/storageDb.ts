@@ -1,6 +1,5 @@
 import type {
   AudioEngineSettings,
-  EqPreset,
   LyricsData,
   Playlist,
   StorageQuotaInfo,
@@ -17,20 +16,20 @@ interface StoredTrackRecord {
   staticCoverUrl?: string;
 }
 
-const DEFAULT_SETTINGS: AudioEngineSettings = {
-  eqEnabled: true,
-  preamp: 0,
-  gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  activePresetId: 'audiophile',
-  bassBoost: 1.5,
-  spatialWidth: 18,
-  limiterEnabled: true,
+export const DEFAULT_SETTINGS: AudioEngineSettings = {
+  themeStyle: 'glassic',
+  dynamicColorsEnabled: true,
+  wallpaperBlur: 24,
+  wallpaperDim: 0.55,
   crossfadeSeconds: 4,
   gaplessEnabled: true,
   playbackSpeed: 1,
   volume: 0.85,
   muted: false,
   visualizerMode: 'spectrum',
+  visualizerEnabled: true,
+  minTrackSeconds: 10,
+  resumeOnLaunch: true,
 };
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -77,8 +76,19 @@ async function kvSet<T>(key: string, value: T): Promise<void> {
   });
 }
 
+async function kvDelete(key: string): Promise<void> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('kv', 'readwrite');
+    const req = tx.objectStore('kv').delete(key);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
 const activeObjectUrls = new Map<string, string>();
 const activeCoverUrls = new Map<string, string>();
+let activeWallpaperUrl: string | null = null;
 
 function hydrateTrack(record: StoredTrackRecord): Track {
   const {track, audioBlob, coverBlob, staticCoverUrl} = record;
@@ -159,7 +169,20 @@ export async function loadAllTracksFromDb(): Promise<Track[]> {
 
 export async function updateTrackMetadataInDb(
   trackId: string,
-  patch: Partial<Pick<Track, 'title' | 'artist' | 'album' | 'genre' | 'year' | 'favorite' | 'playCount' | 'lyrics' | 'cachedOffline'>>,
+  patch: Partial<
+    Pick<
+      Track,
+      | 'title'
+      | 'artist'
+      | 'album'
+      | 'genre'
+      | 'year'
+      | 'favorite'
+      | 'playCount'
+      | 'lyrics'
+      | 'cachedOffline'
+    >
+  >,
 ): Promise<Track | null> {
   const existing = await getTrackRecord(trackId);
   if (!existing) return null;
@@ -245,7 +268,10 @@ export async function removeSampleTracksFromDb(): Promise<void> {
   });
 }
 
-export async function saveTrackLyrics(trackId: string, lyrics: LyricsData): Promise<Track | null> {
+export async function saveTrackLyrics(
+  trackId: string,
+  lyrics: LyricsData,
+): Promise<Track | null> {
   return updateTrackMetadataInDb(trackId, {lyrics});
 }
 
@@ -292,27 +318,63 @@ export async function saveSettings(settings: AudioEngineSettings): Promise<void>
   await kvSet('engine_settings', settings);
 }
 
-export async function loadCustomPresets(): Promise<EqPreset[]> {
+export async function saveWallpaperBlob(blob: Blob): Promise<string> {
+  await kvSet('custom_wallpaper_blob', blob);
+  if (activeWallpaperUrl) {
+    URL.revokeObjectURL(activeWallpaperUrl);
+  }
+  activeWallpaperUrl = URL.createObjectURL(blob);
+  return activeWallpaperUrl;
+}
+
+export async function loadWallpaperUrl(): Promise<string | null> {
   try {
-    return (await kvGet<EqPreset[]>('custom_eq_presets')) || [];
+    if (activeWallpaperUrl) return activeWallpaperUrl;
+    const blob = await kvGet<Blob>('custom_wallpaper_blob');
+    if (!blob) return null;
+    activeWallpaperUrl = URL.createObjectURL(blob);
+    return activeWallpaperUrl;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearWallpaperBlob(): Promise<void> {
+  if (activeWallpaperUrl) {
+    URL.revokeObjectURL(activeWallpaperUrl);
+    activeWallpaperUrl = null;
+  }
+  await kvDelete('custom_wallpaper_blob');
+}
+
+export async function loadRecentTrackIds(): Promise<string[]> {
+  try {
+    return (await kvGet<string[]>('recent_track_ids')) || [];
   } catch {
     return [];
   }
 }
 
-export async function saveCustomPresets(presets: EqPreset[]): Promise<void> {
-  await kvSet('custom_eq_presets', presets);
+export async function pushRecentTrackId(trackId: string): Promise<string[]> {
+  const current = (await loadRecentTrackIds()).filter((id) => id !== trackId);
+  const next = [trackId, ...current].slice(0, 15);
+  await kvSet('recent_track_ids', next);
+  return next;
 }
 
-export async function saveDirectoryHandle(handle: FileSystemDirectoryHandle): Promise<void> {
+export async function saveDirectoryHandle(
+  handle: FileSystemDirectoryHandle,
+): Promise<void> {
   try {
     await kvSet('music_dir_handle', handle);
   } catch {
-    // Some browsers disallow serializing handles
+    // Ignore unsupported serialization
   }
 }
 
-export async function loadDirectoryHandle(): Promise<FileSystemDirectoryHandle | undefined> {
+export async function loadDirectoryHandle(): Promise<
+  FileSystemDirectoryHandle | undefined
+> {
   try {
     return await kvGet<FileSystemDirectoryHandle>('music_dir_handle');
   } catch {
@@ -320,7 +382,10 @@ export async function loadDirectoryHandle(): Promise<FileSystemDirectoryHandle |
   }
 }
 
-export async function savePlaybackResume(trackId: string | null, position: number): Promise<void> {
+export async function savePlaybackResume(
+  trackId: string | null,
+  position: number,
+): Promise<void> {
   try {
     await kvSet('playback_resume', {trackId, position});
   } catch {
@@ -328,18 +393,24 @@ export async function savePlaybackResume(trackId: string | null, position: numbe
   }
 }
 
-export async function loadPlaybackResume(): Promise<{trackId: string | null; position: number}> {
+export async function loadPlaybackResume(): Promise<{
+  trackId: string | null;
+  position: number;
+}> {
   try {
-    return (await kvGet<{trackId: string | null; position: number}>('playback_resume')) || {
-      trackId: null,
-      position: 0,
-    };
+    return (
+      (await kvGet<{trackId: string | null; position: number}>(
+        'playback_resume',
+      )) || {trackId: null, position: 0}
+    );
   } catch {
     return {trackId: null, position: 0};
   }
 }
 
-export async function getStorageQuotaInfo(cachedTracksCount: number): Promise<StorageQuotaInfo> {
+export async function getStorageQuotaInfo(
+  cachedTracksCount: number,
+): Promise<StorageQuotaInfo> {
   if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
     try {
       const estimate = await navigator.storage.estimate();

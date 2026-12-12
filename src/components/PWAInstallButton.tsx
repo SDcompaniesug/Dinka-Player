@@ -51,7 +51,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             <div className="w-full max-w-sm rounded-2xl bg-zinc-900 border border-white/10 p-6 shadow-2xl">
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-lg font-semibold text-zinc-100">
-                  Install Vesper Audio
+                  Install Vesper Music
                 </h3>
                 <button
                   type="button"

@@ -1,19 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#09090b"/>
-  <circle cx="256" cy="256" r="184" stroke="url(#gold)" stroke-width="14" stroke-dasharray="920 240" stroke-linecap="round" transform="rotate(-48 256 256)"/>
-  <circle cx="256" cy="256" r="144" stroke="url(#titanium)" stroke-width="14" stroke-dasharray="720 200" stroke-linecap="round" transform="rotate(-48 256 256)"/>
-  <circle cx="256" cy="256" r="104" stroke="url(#gold)" stroke-width="14" stroke-dasharray="520 150" stroke-linecap="round" transform="rotate(-48 256 256)"/>
-  <circle cx="256" cy="256" r="64" stroke="url(#titanium)" stroke-width="14" stroke-dasharray="310 100" stroke-linecap="round" transform="rotate(-48 256 256)"/>
-  <path d="M180 144L256 286L332 144" stroke="url(#gold)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
   <defs>
-    <linearGradient id="gold" x1="96" y1="96" x2="416" y2="416" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#f3d59b"/>
-      <stop offset="50%" stop-color="#d4a359"/>
-      <stop offset="100%" stop-color="#9e7438"/>
+    <linearGradient id="vesperGrad" x1="120" y1="96" x2="392" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F6C8A4"/>
+      <stop offset="50%" stop-color="#E5A478"/>
+      <stop offset="100%" stop-color="#C96B52"/>
     </linearGradient>
-    <linearGradient id="titanium" x1="416" y1="96" x2="96" y2="416" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#d4d4d8"/>
-      <stop offset="100%" stop-color="#71717a"/>
-    </linearGradient>
+    <radialGradient id="vesperGlow" cx="50%" cy="48%" r="44%">
+      <stop offset="0%" stop-color="#E5A478" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#0B0D14" stop-opacity="0"/>
+    </radialGradient>
   </defs>
+  <rect width="512" height="512" rx="112" fill="#0B0D14"/>
+  <rect width="512" height="512" rx="112" fill="url(#vesperGlow)"/>
+  <circle cx="256" cy="256" r="168" stroke="url(#vesperGrad)" stroke-opacity="0.22" stroke-width="6"/>
+  <path d="M150 156L256 368L362 156" stroke="url(#vesperGrad)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M214 214V268M256 176V298M298 214V268" stroke="#F8FAFC" stroke-width="20" stroke-linecap="round"/>
 </svg>

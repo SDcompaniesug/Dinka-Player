@@ -7,6 +7,7 @@ interface AudioVisualizerCanvasProps {
   isPlaying: boolean;
   coverArtUrl?: string;
   compact?: boolean;
+  accentColor?: string;
 }
 
 export const AudioVisualizerCanvas: React.FC<AudioVisualizerCanvasProps> = ({
@@ -14,6 +15,7 @@ export const AudioVisualizerCanvas: React.FC<AudioVisualizerCanvasProps> = ({
   isPlaying,
   coverArtUrl,
   compact = false,
+  accentColor = '#E5A478',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const peaksRef = useRef<Float32Array>(new Float32Array(64));
@@ -58,7 +60,6 @@ export const AudioVisualizerCanvas: React.FC<AudioVisualizerCanvasProps> = ({
           const nyquist = sampleRate / 2;
 
           for (let i = 0; i < barCount; i++) {
-            // Logarithmic frequency mapping from 28Hz to 18kHz
             const minLog = Math.log10(28);
             const maxLog = Math.log10(18000);
             const freqLow = Math.pow(
@@ -86,10 +87,9 @@ export const AudioVisualizerCanvas: React.FC<AudioVisualizerCanvasProps> = ({
               if (freqData[b] > peak) peak = freqData[b];
             }
 
-            const normalized = isPlaying ? peak / 255 : 0.04;
+            const normalized = isPlaying ? peak / 255 : 0.08;
             const barHeight = Math.max(3, normalized * (height - (compact ? 4 : 18)));
 
-            // Smooth peak hold decay
             if (barHeight > peaksRef.current[i]) {
               peaksRef.current[i] = barHeight;
             } else {
@@ -103,9 +103,9 @@ export const AudioVisualizerCanvas: React.FC<AudioVisualizerCanvasProps> = ({
             const y = height - barHeight;
 
             const grad = ctx.createLinearGradient(0, y, 0, height);
-            grad.addColorStop(0, '#f3d59b');
-            grad.addColorStop(0.45, '#d4a359');
-            grad.addColorStop(1, 'rgba(212, 163, 89, 0.22)');
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.28, accentColor);
+            grad.addColorStop(1, 'rgba(255, 255, 255, 0.16)');
 
             ctx.fillStyle = grad;
             ctx.beginPath();

@@ -30,11 +30,11 @@ export interface Track {
   duration: number; // seconds
   format: AudioFormat;
   isLossless: boolean;
-  sampleRate?: number; // e.g. 44100, 48000, 96000
-  bitDepth?: number; // e.g. 16, 24
-  bitrate?: number; // kbps
+  sampleRate?: number;
+  bitDepth?: number;
+  bitrate?: number;
   channels?: number;
-  size: number; // bytes
+  size: number;
   year?: number;
   genre?: string;
   folder?: string;
@@ -45,7 +45,6 @@ export interface Track {
   dateAdded: number;
   source: 'device' | 'android' | 'sample';
   cachedOffline: boolean;
-  // Runtime playable reference (native URI or ObjectURL)
   streamUrl?: string;
   fileName?: string;
 }
@@ -59,46 +58,46 @@ export interface Playlist {
   updatedAt: number;
 }
 
-export interface EqBand {
-  frequency: number;
-  label: string;
-  gain: number; // -12 to +12 dB
-}
-
-export interface EqPreset {
-  id: string;
-  name: string;
-  preamp: number;
-  gains: number[]; // 10 bands
-  isCustom?: boolean;
-}
-
 export type VisualizerMode = 'spectrum' | 'waveform' | 'radial' | 'off';
 
 export type RepeatMode = 'off' | 'all' | 'one';
 
-export type LibraryTab =
-  | 'tracks'
-  | 'albums'
-  | 'artists'
+export type HomeTab =
+  | 'home'
+  | 'songs'
   | 'playlists'
   | 'folders'
-  | 'offline';
+  | 'artists'
+  | 'albums';
+
+export type ThemeStyle =
+  | 'obsidian'
+  | 'glassic'
+  | 'midnight-aurora'
+  | 'sunset-ember'
+  | 'emerald-abyss'
+  | 'dynamic-artwork';
+
+export interface DynamicPalette {
+  primary: string;
+  secondary: string;
+  surfaceTint: string;
+}
 
 export interface AudioEngineSettings {
-  eqEnabled: boolean;
-  preamp: number;
-  gains: number[];
-  activePresetId: string;
-  bassBoost: number; // 0 to 12 dB
-  spatialWidth: number; // 0 to 100 %
-  limiterEnabled: boolean;
+  themeStyle: ThemeStyle;
+  dynamicColorsEnabled: boolean;
+  wallpaperBlur: number; // px (0 - 40)
+  wallpaperDim: number; // alpha (0.2 - 0.85)
   crossfadeSeconds: number; // 0 to 12 seconds
   gaplessEnabled: boolean;
   playbackSpeed: number; // 0.5 to 2.0
   volume: number; // 0 to 1
   muted: boolean;
   visualizerMode: VisualizerMode;
+  visualizerEnabled: boolean;
+  minTrackSeconds: number;
+  resumeOnLaunch: boolean;
 }
 
 export interface StorageQuotaInfo {

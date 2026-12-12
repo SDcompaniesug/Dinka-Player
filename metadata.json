@@ -1,6 +1,6 @@
 {
-  "name": "Vesper Audio",
-  "description": "Studio-grade lossless local music player with 10-band parametric equalizer, real-time frequency visualizer, seamless dual-deck crossfade, synced lyrics, and offline caching.",
+  "name": "Vesper Music",
+  "description": "Lossless local music player with real-time audio visualization, seamless crossfade, synced lyrics, live glassic and gradient themes, custom wallpapers, and offline caching.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

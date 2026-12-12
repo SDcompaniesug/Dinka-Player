@@ -15,45 +15,27 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install dependencies
-        run: npm install --legacy-peer-deps --no-audit --no-fund
-
-      - name: Build web assets
-        run: npm run build
-
-      - name: Sync Capacitor Android project
-        run: npx cap sync android
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
 
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
 
-      - name: Build Debug APK
-        working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
-
-      - name: Build Release Unsigned APK
+      - name: Build R8 Release APK
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon
 
-      - name: Upload Debug APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: VesperAudio-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Print Release APK size
+        run: ls -lh android/app/build/outputs/apk/release/*.apk
 
-      - name: Upload Release APK artifact
+      - name: Upload Vesper Music Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: VesperAudio-release-unsigned-apk
+          name: VesperMusic-release-apk
           path: android/app/build/outputs/apk/release/*.apk

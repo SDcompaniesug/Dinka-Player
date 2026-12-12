@@ -1,7 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Vesper Audio</string>
-    <string name="title_activity_main">Vesper Audio</string>
-    <string name="package_name">com.vesper.audio</string>
-    <string name="custom_url_scheme">com.vesper.audio</string>
+    <string name="app_name">Vesper Music</string>
+    <string name="title_activity_main">Vesper Music</string>
 </resources>
