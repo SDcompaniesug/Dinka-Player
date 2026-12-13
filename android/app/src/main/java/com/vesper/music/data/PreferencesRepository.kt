@@ -23,8 +23,8 @@ class PreferencesRepository(private val context: Context) {
     }
 
     fun loadSettings(): AppSettings {
-        val styleName = prefs.getString("theme_style", ThemeStyle.GLASSIC.name) ?: ThemeStyle.GLASSIC.name
-        val style = runCatching { ThemeStyle.valueOf(styleName) }.getOrDefault(ThemeStyle.GLASSIC)
+        val styleName = prefs.getString("theme_style", ThemeStyle.OBSIDIAN.name) ?: ThemeStyle.OBSIDIAN.name
+        val style = runCatching { ThemeStyle.valueOf(styleName) }.getOrDefault(ThemeStyle.OBSIDIAN)
         val sortName = prefs.getString("library_sort", SortOrder.DATE_DESC.name) ?: SortOrder.DATE_DESC.name
         val sort = runCatching { SortOrder.valueOf(sortName) }.getOrDefault(SortOrder.DATE_DESC)
         return AppSettings(

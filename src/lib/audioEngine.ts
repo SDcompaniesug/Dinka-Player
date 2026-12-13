@@ -31,7 +31,7 @@ class VesperAudioEngine {
   private callbacks: EngineCallbacks = {};
 
   private settings: AudioEngineSettings = {
-    themeStyle: 'glassic',
+    themeStyle: 'obsidian',
     dynamicColorsEnabled: true,
     wallpaperBlur: 24,
     wallpaperDim: 0.55,

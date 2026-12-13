@@ -27,7 +27,6 @@ import {
 import {audioEngine} from './lib/audioEngine';
 import {extractAudioMetadata, parseLrc} from './lib/audioMetadata';
 import {
-  clearAudioCacheOnly,
   clearWallpaperBlob,
   DEFAULT_SETTINGS,
   deletePlaylistFromDb,
@@ -658,14 +657,6 @@ export default function App() {
     }
   };
 
-  const handleClearOfflineCache = async () => {
-    await clearAudioCacheOnly();
-    const remaining = await loadAllTracksFromDb();
-    setTracks(remaining);
-    setQueue(remaining);
-    showToast('Cleared offline audio cache.');
-  };
-
   const handleSaveLyrics = async (trackId: string, lyrics: LyricsData) => {
     const updated = await saveTrackLyrics(trackId, lyrics);
     if (updated) {
@@ -850,7 +841,6 @@ export default function App() {
             onSelectWallpaperFile={(f) => void handleSelectWallpaperFile(f)}
             onClearWallpaper={() => void handleClearWallpaper()}
             onRescanLibrary={() => void handleRescanLibrary()}
-            onClearOfflineCache={() => void handleClearOfflineCache()}
             onShowToast={showToast}
             onBack={() => setScreen('library')}
           />

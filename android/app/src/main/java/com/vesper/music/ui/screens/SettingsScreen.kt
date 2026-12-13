@@ -3,8 +3,11 @@ package com.vesper.music.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,22 +17,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -38,21 +39,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vesper.music.R
 import com.vesper.music.model.AppSettings
 import com.vesper.music.model.ThemeStyle
 import com.vesper.music.ui.theme.LocalVesperPalette
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
@@ -111,6 +119,7 @@ fun SettingsScreen(
                 SettingsValueActionRow(
                     iconRes = R.drawable.ic_palette,
                     title = "Theme",
+                    subtitle = "Choose app look and surface",
                     trailingValue = settings.themeStyle.label,
                     onClick = { showThemeDialog = true }
                 )
@@ -119,6 +128,7 @@ fun SettingsScreen(
                 SettingsToggleRow(
                     iconRes = R.drawable.ic_palette,
                     title = "Dynamic Wallpaper & Art Colors",
+                    subtitle = "Match accents to album artwork",
                     checked = settings.dynamicColorsEnabled,
                     onCheckedChange = {
                         onUpdateSettings(settings.copy(dynamicColorsEnabled = it))
@@ -133,56 +143,30 @@ fun SettingsScreen(
                 SettingsSectionHeader(title = "Custom Gallery Wallpaper")
             }
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = onPickWallpaper,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.accent,
-                            contentColor = Color(0xFF09090B)
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_wallpaper),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Choose from Gallery", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                SettingsToggleRow(
+                    iconRes = R.drawable.ic_wallpaper,
+                    title = "Choose Wallpaper",
+                    subtitle = if (settings.customWallpaperPath != null) "Custom background enabled" else "Pick image from your gallery",
+                    checked = settings.customWallpaperPath != null,
+                    onCheckedChange = { enabled ->
+                        if (enabled) onPickWallpaper() else onClearWallpaper()
                     }
-                    if (settings.customWallpaperPath != null) {
-                        OutlinedButton(
-                            onClick = onClearWallpaper,
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text("Reset", color = palette.textPrimary, fontSize = 13.sp)
-                        }
-                    }
-                }
+                )
 
                 if (settings.customWallpaperPath != null) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Wallpaper Blur (${settings.wallpaperBlurRadius.toInt()} dp)",
                         color = palette.textSecondary,
                         fontSize = 12.sp
                     )
-                    Slider(
+                    SettingsExpressiveSlider(
                         value = settings.wallpaperBlurRadius,
                         onValueChange = {
                             onUpdateSettings(settings.copy(wallpaperBlurRadius = it))
                         },
                         valueRange = 0f..40f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = palette.accent,
-                            activeTrackColor = palette.accent
-                        )
+                        accentColor = palette.accent
                     )
 
                     Text(
@@ -190,16 +174,13 @@ fun SettingsScreen(
                         color = palette.textSecondary,
                         fontSize = 12.sp
                     )
-                    Slider(
+                    SettingsExpressiveSlider(
                         value = settings.wallpaperDimAlpha,
                         onValueChange = {
                             onUpdateSettings(settings.copy(wallpaperDimAlpha = it))
                         },
                         valueRange = 0.2f..0.85f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = palette.accent,
-                            activeTrackColor = palette.accent
-                        )
+                        accentColor = palette.accent
                     )
                 }
             }
@@ -231,17 +212,15 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Medium
                         )
                     }
-                    Slider(
+                    Spacer(modifier = Modifier.height(4.dp))
+                    SettingsExpressiveSlider(
                         value = settings.crossfadeSeconds.toFloat(),
                         onValueChange = {
-                            onUpdateSettings(settings.copy(crossfadeSeconds = it.toInt()))
+                            onUpdateSettings(settings.copy(crossfadeSeconds = it.roundToInt()))
                         },
                         valueRange = 0f..12f,
                         steps = 11,
-                        colors = SliderDefaults.colors(
-                            thumbColor = palette.accent,
-                            activeTrackColor = palette.accent
-                        )
+                        accentColor = palette.accent
                     )
                 }
             }
@@ -249,6 +228,7 @@ fun SettingsScreen(
                 SettingsToggleRow(
                     iconRes = R.drawable.ic_visualizer,
                     title = "Live Audio Visualizer",
+                    subtitle = "Show animated spectrum on Home",
                     checked = settings.visualizerEnabled,
                     onCheckedChange = {
                         onUpdateSettings(settings.copy(visualizerEnabled = it))
@@ -259,6 +239,7 @@ fun SettingsScreen(
                 SettingsToggleRow(
                     iconRes = R.drawable.ic_wave,
                     title = "Wave Progress Bar",
+                    subtitle = "Animated wave seekbar in player",
                     checked = settings.waveProgressEnabled,
                     onCheckedChange = {
                         onUpdateSettings(settings.copy(waveProgressEnabled = it))
@@ -269,6 +250,7 @@ fun SettingsScreen(
                 SettingsToggleRow(
                     iconRes = R.drawable.ic_disc_rotate,
                     title = "Rotating Artwork",
+                    subtitle = "Spin artwork disc while playing",
                     checked = settings.artworkRotationEnabled,
                     onCheckedChange = {
                         onUpdateSettings(settings.copy(artworkRotationEnabled = it))
@@ -279,6 +261,7 @@ fun SettingsScreen(
                 SettingsToggleRow(
                     iconRes = R.drawable.ic_gapless,
                     title = "Gapless Transitions",
+                    subtitle = "Play album tracks without pauses",
                     checked = settings.gaplessEnabled,
                     onCheckedChange = {
                         onUpdateSettings(settings.copy(gaplessEnabled = it))
@@ -289,6 +272,7 @@ fun SettingsScreen(
                 SettingsToggleRow(
                     iconRes = R.drawable.ic_history,
                     title = "Resume Last Track on Launch",
+                    subtitle = "Continue from where you stopped",
                     checked = settings.resumeOnLaunch,
                     onCheckedChange = {
                         onUpdateSettings(settings.copy(resumeOnLaunch = it))
@@ -298,7 +282,7 @@ fun SettingsScreen(
 
             item { SectionSpacerDivider() }
 
-            // Library & Storage (No progress line, no subtext)
+            // Library & Storage (No progress line)
             item {
                 SettingsSectionHeader(title = "Library & Storage")
             }
@@ -306,6 +290,7 @@ fun SettingsScreen(
                 SettingsActionRow(
                     iconRes = R.drawable.ic_refresh,
                     label = "Rescan Device Audio Library",
+                    subtitle = "Refresh songs, folders, and tags",
                     onClick = onRescanLibrary
                 )
             }
@@ -320,6 +305,7 @@ fun SettingsScreen(
                 SettingsActionRow(
                     iconRes = R.drawable.ic_info,
                     label = "About",
+                    subtitle = "Version 2.0.0 · Developer AndroidCus",
                     onClick = { activeInfoDialog = "about" }
                 )
             }
@@ -327,6 +313,7 @@ fun SettingsScreen(
                 SettingsActionRow(
                     iconRes = R.drawable.ic_shield,
                     label = "Privacy & Policy",
+                    subtitle = "Offline playback & local data",
                     onClick = { activeInfoDialog = "privacy" }
                 )
             }
@@ -334,88 +321,42 @@ fun SettingsScreen(
                 SettingsActionRow(
                     iconRes = R.drawable.ic_star,
                     label = "Rate App",
-                    onClick = { activeInfoDialog = "rate" }
+                    subtitle = "Support Vesper Music on store",
+                    onClick = {
+                        val marketIntent = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("market://details?id=${context.packageName}")
+                        )
+                        val webIntent = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://play.google.com/store/apps/details?id=${context.packageName}")
+                        )
+                        val opened = runCatching { context.startActivity(marketIntent); true }
+                            .getOrElse {
+                                runCatching { context.startActivity(webIntent); true }.getOrDefault(false)
+                            }
+                        if (!opened) {
+                            Toast.makeText(context, "Thanks for supporting Vesper Music!", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 )
             }
             item {
                 SettingsActionRow(
                     iconRes = R.drawable.ic_share,
                     label = "Share App",
-                    onClick = { activeInfoDialog = "share" }
+                    subtitle = "Send app link to friends",
+                    onClick = {
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "Listen to lossless offline music with Vesper Music! Contact developer: https://t.me/androidcus"
+                            )
+                        }
+                        context.startActivity(Intent.createChooser(sendIntent, "Share Vesper Music"))
+                    }
                 )
-            }
-
-            item { SectionSpacerDivider() }
-
-            // Developer Credits
-            item {
-                SettingsSectionHeader(title = "Developer Credits")
-            }
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFF229ED9).copy(alpha = 0.22f))
-                            .clickable {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/androidcus"))
-                                )
-                            }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_telegram),
-                            contentDescription = "Telegram",
-                            tint = Color(0xFF38BDF8),
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Telegram",
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFF25D366).copy(alpha = 0.20f))
-                            .clickable {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/+256708562567"))
-                                )
-                            }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_whatsapp),
-                            contentDescription = "WhatsApp",
-                            tint = Color(0xFF4ADE80),
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "WhatsApp",
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
             }
         }
     }
@@ -497,18 +438,128 @@ fun SettingsScreen(
                 titleContentColor = Color.White,
                 textContentColor = Color(0xFFD4D4D8),
                 title = {
-                    Text(
-                        text = "About Vesper Music",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Normal
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "About Vesper Music",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "Version 2.0.0 · Developer: AndroidCus",
+                            fontSize = 12.sp,
+                            color = palette.accent,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 },
                 text = {
-                    Text(
-                        text = "Vesper Music v2.0 is an offline lossless music player supporting FLAC, ALAC, WAV, AIFF, OPUS, M4A, AAC, and MP3 with seamless crossfade, synced lyrics, dynamic themes, and background playback. Developed by AndroidCus.",
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 430.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "Vesper Music is engineered for studio-grade local audio playback directly on your device—combining bit-accurate decoding with a distraction-free listening environment.",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = Color(0xFFE4E4E7)
+                        )
+                        DialogInfoSection(
+                            heading = "Audio Engine & Formats",
+                            body = "Powered by Android Media3 with gapless playback, crossfade, speed control, and full support for FLAC, ALAC, WAV, AIFF, OPUS, OGG, M4A, AAC, and MP3.",
+                            headingColor = palette.accent
+                        )
+                        DialogInfoSection(
+                            heading = "Personalization & Lyrics",
+                            body = "Includes synced .lrc lyrics, live waveform visuals, adaptive artwork colors, custom wallpapers, and Pure Glassic styling.",
+                            headingColor = palette.accent
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color.White.copy(alpha = 0.06f))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Developer",
+                                color = palette.accent,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "AndroidCus · @androidcus",
+                                color = Color.White,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color(0xFF229ED9).copy(alpha = 0.22f))
+                                        .clickable {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/androidcus"))
+                                            )
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_telegram),
+                                        contentDescription = "Telegram",
+                                        tint = Color(0xFF38BDF8),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Telegram",
+                                        color = Color.White,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color(0xFF25D366).copy(alpha = 0.20f))
+                                        .clickable {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/+256708562567"))
+                                            )
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_whatsapp),
+                                        contentDescription = "WhatsApp",
+                                        tint = Color(0xFF4ADE80),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "WhatsApp",
+                                        color = Color.White,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+                    }
                 },
                 confirmButton = {
                     TextButton(onClick = { activeInfoDialog = null }) {
@@ -530,18 +581,51 @@ fun SettingsScreen(
                 titleContentColor = Color.White,
                 textContentColor = Color(0xFFD4D4D8),
                 title = {
-                    Text(
-                        text = "Privacy & Policy",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Normal
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Privacy & Policy",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "100% Offline · Zero Data Collection",
+                            fontSize = 12.sp,
+                            color = palette.accent,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 },
                 text = {
-                    Text(
-                        text = "Vesper Music runs 100% offline on your device. Your audio files and playlists never leave your phone. Storage permission reads local songs and artwork, and notification permission powers background playback controls with zero analytics or ads.",
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "Your music library belongs exclusively to you. Vesper Music operates completely offline and never transmits audio files, metadata, or usage activity to external servers.",
+                            fontSize = 13.5.sp,
+                            lineHeight = 20.sp,
+                            color = Color(0xFFE4E4E7)
+                        )
+                        DialogInfoSection(
+                            heading = "Storage & Media Access",
+                            body = "Used strictly on-device to scan local songs, read embedded album art, load synced .lrc lyrics, and apply your chosen gallery wallpaper.",
+                            headingColor = palette.accent
+                        )
+                        DialogInfoSection(
+                            heading = "Notifications Permission",
+                            body = "Used exclusively to display system media controls on your lock screen and notification shade during background playback.",
+                            headingColor = palette.accent
+                        )
+                        DialogInfoSection(
+                            heading = "No Tracking or Ads",
+                            body = "Vesper Music contains zero advertisements, zero third-party analytics SDKs, and stores all playlists, favorites, and preferences locally on your phone.",
+                            headingColor = palette.accent
+                        )
+                    }
                 },
                 confirmButton = {
                     TextButton(onClick = { activeInfoDialog = null }) {
@@ -554,121 +638,28 @@ fun SettingsScreen(
                 }
             )
         }
+    }
+}
 
-        "rate" -> {
-            AlertDialog(
-                onDismissRequest = { activeInfoDialog = null },
-                shape = RoundedCornerShape(28.dp),
-                containerColor = dialogBgColor,
-                titleContentColor = Color.White,
-                textContentColor = Color(0xFFD4D4D8),
-                title = {
-                    Text(
-                        text = "Rate Vesper Music",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Normal
-                    )
-                },
-                text = {
-                    Text(
-                        text = "Enjoying Vesper Music? Rate the app to support future offline lossless audio improvements and new dynamic themes.",
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp
-                    )
-                },
-                dismissButton = {
-                    TextButton(onClick = { activeInfoDialog = null }) {
-                        Text(
-                            text = "Cancel",
-                            color = palette.accent,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            activeInfoDialog = null
-                            val marketIntent = Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("market://details?id=${context.packageName}")
-                            )
-                            val webIntent = Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("https://play.google.com/store/apps/details?id=${context.packageName}")
-                            )
-                            val opened = runCatching { context.startActivity(marketIntent); true }
-                                .getOrElse {
-                                    runCatching { context.startActivity(webIntent); true }.getOrDefault(false)
-                                }
-                            if (!opened) {
-                                Toast.makeText(context, "Thanks for supporting Vesper Music!", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    ) {
-                        Text(
-                            text = "Rate",
-                            color = palette.accent,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            )
-        }
-
-        "share" -> {
-            AlertDialog(
-                onDismissRequest = { activeInfoDialog = null },
-                shape = RoundedCornerShape(28.dp),
-                containerColor = dialogBgColor,
-                titleContentColor = Color.White,
-                textContentColor = Color(0xFFD4D4D8),
-                title = {
-                    Text(
-                        text = "Share Vesper Music",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Normal
-                    )
-                },
-                text = {
-                    Text(
-                        text = "Share Vesper Music with friends so they can enjoy local lossless audio playback, custom wallpapers, and synced lyrics.",
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp
-                    )
-                },
-                dismissButton = {
-                    TextButton(onClick = { activeInfoDialog = null }) {
-                        Text(
-                            text = "Cancel",
-                            color = palette.accent,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            activeInfoDialog = null
-                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(
-                                    Intent.EXTRA_TEXT,
-                                    "Listen to lossless offline audio with Vesper Music! Contact developer: https://t.me/androidcus"
-                                )
-                            }
-                            context.startActivity(Intent.createChooser(sendIntent, "Share Vesper Music"))
-                        }
-                    ) {
-                        Text(
-                            text = "Share",
-                            color = palette.accent,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            )
-        }
+@Composable
+private fun DialogInfoSection(
+    heading: String,
+    body: String,
+    headingColor: Color
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(
+            text = heading,
+            color = headingColor,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = body,
+            color = Color(0xFFD4D4D8),
+            fontSize = 13.sp,
+            lineHeight = 19.sp
+        )
     }
 }
 
@@ -709,6 +700,7 @@ private fun SectionSpacerDivider() {
 private fun SettingsToggleRow(
     iconRes: Int,
     title: String,
+    subtitle: String? = null,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
@@ -729,15 +721,30 @@ private fun SettingsToggleRow(
             modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(14.dp))
-        Text(
-            text = title,
-            color = palette.textPrimary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
+        Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(end = 12.dp)
-        )
+                .padding(end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                color = palette.textPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    color = palette.textSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
@@ -753,6 +760,7 @@ private fun SettingsToggleRow(
 private fun SettingsValueActionRow(
     iconRes: Int,
     title: String,
+    subtitle: String? = null,
     trailingValue: String,
     onClick: () -> Unit
 ) {
@@ -762,7 +770,7 @@ private fun SettingsValueActionRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -772,13 +780,30 @@ private fun SettingsValueActionRow(
             modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(14.dp))
-        Text(
-            text = title,
-            color = palette.textPrimary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f)
-        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                color = palette.textPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    color = palette.textSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
         Text(
             text = trailingValue,
             color = palette.textSecondary,
@@ -798,6 +823,7 @@ private fun SettingsValueActionRow(
 private fun SettingsActionRow(
     iconRes: Int,
     label: String,
+    subtitle: String? = null,
     onClick: () -> Unit
 ) {
     val palette = LocalVesperPalette.current
@@ -806,7 +832,7 @@ private fun SettingsActionRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -816,13 +842,30 @@ private fun SettingsActionRow(
             modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(14.dp))
-        Text(
-            text = label,
-            color = palette.textPrimary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f)
-        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                color = palette.textPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    color = palette.textSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
         Icon(
             painter = painterResource(id = R.drawable.ic_chevron_right),
             contentDescription = null,
@@ -831,3 +874,116 @@ private fun SettingsActionRow(
         )
     }
 }
+
+@Composable
+private fun SettingsExpressiveSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    accentColor: Color,
+    steps: Int = 0,
+    modifier: Modifier = Modifier
+) {
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
+    val normalized = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+
+    fun mapFractionToValue(fraction: Float): Float {
+        val clamped = fraction.coerceIn(0f, 1f)
+        val raw = valueRange.start + clamped * span
+        return if (steps > 0) {
+            val stepCount = steps + 1
+            val snappedIdx = (clamped * stepCount).roundToInt().coerceIn(0, stepCount)
+            valueRange.start + (snappedIdx.toFloat() / stepCount.toFloat()) * span
+        } else {
+            raw
+        }
+    }
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(38.dp)
+            .pointerInput(valueRange, steps) {
+                detectTapGestures { offset ->
+                    val pad = 4.dp.toPx()
+                    val usable = (size.width - pad * 2f).coerceAtLeast(1f)
+                    val frac = ((offset.x - pad) / usable).coerceIn(0f, 1f)
+                    currentOnValueChange(mapFractionToValue(frac))
+                }
+            }
+            .pointerInput(valueRange, steps) {
+                detectHorizontalDragGestures { change, _ ->
+                    change.consume()
+                    val pad = 4.dp.toPx()
+                    val usable = (size.width - pad * 2f).coerceAtLeast(1f)
+                    val frac = ((change.position.x - pad) / usable).coerceIn(0f, 1f)
+                    currentOnValueChange(mapFractionToValue(frac))
+                }
+            }
+    ) {
+        val thumbW = 4.dp.toPx()
+        val thumbH = 34.dp.toPx()
+        val trackH = 14.dp.toPx()
+        val gap = 4.5.dp.toPx()
+        val pad = thumbW / 2f + 2.dp.toPx()
+        val usableW = (size.width - pad * 2f).coerceAtLeast(1f)
+        val centerY = size.height / 2f
+        val thumbX = pad + normalized * usableW
+
+        val trackTop = centerY - trackH / 2f
+        val radius = CornerRadius(trackH / 2f, trackH / 2f)
+
+        // Left active capsule track
+        val activeEnd = (thumbX - thumbW / 2f - gap).coerceAtLeast(0f)
+        if (activeEnd > 2f) {
+            drawRoundRect(
+                color = accentColor,
+                topLeft = Offset(0f, trackTop),
+                size = Size(activeEnd, trackH),
+                cornerRadius = radius
+            )
+        }
+
+        // Right inactive soft tinted capsule track
+        val inactiveStart = (thumbX + thumbW / 2f + gap).coerceAtMost(size.width)
+        val inactiveWidth = (size.width - inactiveStart).coerceAtLeast(0f)
+        if (inactiveWidth > 2f) {
+            drawRoundRect(
+                color = accentColor.copy(alpha = 0.22f),
+                topLeft = Offset(inactiveStart, trackTop),
+                size = Size(inactiveWidth, trackH),
+                cornerRadius = radius
+            )
+        }
+
+        // Evenly spaced step dots inside both active and inactive tracks
+        val dotCount = if (steps > 0) steps + 2 else 18
+        val dotRadius = 1.9.dp.toPx()
+        for (i in 0 until dotCount) {
+            val dotX = pad + (i.toFloat() / (dotCount - 1).coerceAtLeast(1)) * usableW
+            if (dotX < activeEnd - dotRadius) {
+                drawCircle(
+                    color = Color(0xFF0B0D14).copy(alpha = 0.42f),
+                    radius = dotRadius,
+                    center = Offset(dotX, centerY)
+                )
+            } else if (dotX > inactiveStart + dotRadius) {
+                drawCircle(
+                    color = accentColor.copy(alpha = 0.85f),
+                    radius = dotRadius,
+                    center = Offset(dotX, centerY)
+                )
+            }
+        }
+
+        // Vertical rounded pill thumb
+        drawRoundRect(
+            color = accentColor,
+            topLeft = Offset(thumbX - thumbW / 2f, centerY - thumbH / 2f),
+            size = Size(thumbW, thumbH),
+            cornerRadius = CornerRadius(thumbW / 2f, thumbW / 2f)
+        )
+    }
+}
+

@@ -12,11 +12,9 @@ import {
   Infinity as InfinityIcon,
   Info,
   Palette,
-  RotateCcw,
   Share2,
   ShieldCheck,
   Star,
-  Trash2,
   Waves,
 } from 'lucide-react';
 import {THEME_OPTIONS} from '../lib/themeEngine';
@@ -34,12 +32,125 @@ interface SettingsViewProps {
   onSelectWallpaperFile: (file: File) => void;
   onClearWallpaper: () => void;
   onRescanLibrary: () => void;
-  onClearOfflineCache: () => void;
   onShowToast: (msg: string) => void;
   onBack: () => void;
 }
 
-type InfoDialogKind = 'about' | 'privacy' | 'rate' | 'share' | null;
+type InfoDialogKind = 'about' | 'privacy' | null;
+
+const SettingsExpressiveSlider: React.FC<{
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  dots?: number;
+  accentColor: string;
+  ariaLabel: string;
+  onChange: (val: number) => void;
+}> = ({
+  value,
+  min,
+  max,
+  step = 1,
+  dots = 18,
+  accentColor,
+  ariaLabel,
+  onChange,
+}) => {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const draggingRef = useRef(false);
+  const span = Math.max(0.0001, max - min);
+  const pct = Math.min(100, Math.max(0, ((value - min) / span) * 100));
+
+  const updateFromClientX = (clientX: number) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const pad = 4;
+    const usable = Math.max(1, rect.width - pad * 2);
+    const frac = Math.min(1, Math.max(0, (clientX - rect.left - pad) / usable));
+    const raw = min + frac * span;
+    const snapped = Math.min(max, Math.max(min, Math.round(raw / step) * step));
+    onChange(snapped);
+  };
+
+  return (
+    <div
+      ref={trackRef}
+      role="slider"
+      aria-label={ariaLabel}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      tabIndex={0}
+      onPointerDown={(e) => {
+        draggingRef.current = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        updateFromClientX(e.clientX);
+      }}
+      onPointerMove={(e) => {
+        if (!draggingRef.current) return;
+        updateFromClientX(e.clientX);
+      }}
+      onPointerUp={() => {
+        draggingRef.current = false;
+      }}
+      className="relative w-full h-9 flex items-center cursor-pointer touch-none select-none"
+    >
+      {/* Left Active Capsule */}
+      <div
+        className="h-3.5 rounded-full transition-none"
+        style={{
+          width: `calc(${pct}% - 6px)`,
+          minWidth: pct > 3 ? '8px' : '0px',
+          backgroundColor: accentColor,
+        }}
+      />
+
+      {/* Right Inactive Soft Tinted Capsule */}
+      <div
+        className="h-3.5 rounded-full ml-auto transition-none"
+        style={{
+          width: `calc(${100 - pct}% - 6px)`,
+          minWidth: pct < 97 ? '8px' : '0px',
+          backgroundColor: `${accentColor}38`,
+        }}
+      />
+
+      {/* Evenly Spaced Dots Across Active & Inactive Tracks */}
+      <div className="pointer-events-none absolute inset-x-1.5 flex items-center justify-between">
+        {Array.from({length: dots}).map((_, idx) => {
+          const dotPct = (idx / Math.max(1, dots - 1)) * 100;
+          const distFromThumb = Math.abs(dotPct - pct);
+          if (distFromThumb < 3.5) {
+            return <span key={idx} className="w-1 h-1 opacity-0" />;
+          }
+          const isBefore = dotPct < pct;
+          return (
+            <span
+              key={idx}
+              className="w-1 h-1 rounded-full"
+              style={{
+                backgroundColor: isBefore
+                  ? 'rgba(11, 13, 20, 0.45)'
+                  : `${accentColor}D9`,
+              }}
+            />
+          );
+        })}
+      </div>
+
+      {/* Vertical Pill Thumb */}
+      <div
+        className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-1 h-8 rounded-full"
+        style={{
+          left: `calc(${pct}% * 0.98 + 1%)`,
+          backgroundColor: accentColor,
+        }}
+      />
+    </div>
+  );
+};
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
@@ -52,7 +163,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSelectWallpaperFile,
   onClearWallpaper,
   onRescanLibrary,
-  onClearOfflineCache,
   onShowToast,
   onBack,
 }) => {
@@ -126,10 +236,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={() => setThemeDialogOpen(true)}
-            className="w-full flex items-center gap-3.5 py-3 rounded-xl text-sm font-medium text-white hover:bg-white/[0.06] transition-colors"
+            className="w-full flex items-center gap-3.5 py-2.5 rounded-xl hover:bg-white/[0.06] transition-colors"
           >
             <Palette className="w-4 h-4 shrink-0" style={{color: accentColor}} />
-            <span className="flex-1 text-left">Theme</span>
+            <div className="flex-1 text-left min-w-0">
+              <div className="text-sm font-medium text-white truncate">Theme</div>
+              <div className="text-xs text-zinc-400 truncate">
+                Choose app look and surface
+              </div>
+            </div>
             <span className="text-xs text-zinc-400">{activeThemeLabel}</span>
             <ChevronRight className="w-4 h-4 text-zinc-400 shrink-0" />
           </button>
@@ -140,9 +255,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="w-4 h-4 shrink-0"
                 style={{color: accentColor}}
               />
-              <span className="text-sm font-medium text-white truncate">
-                Dynamic Wallpaper &amp; Art Colors
-              </span>
+              <div className="min-w-0">
+                <div className="text-sm font-medium text-white truncate">
+                  Dynamic Wallpaper &amp; Art Colors
+                </div>
+                <div className="text-xs text-zinc-400 truncate">
+                  Match accents to album artwork
+                </div>
+              </div>
             </div>
             <button
               type="button"
@@ -181,72 +301,90 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             Custom Gallery Wallpaper
           </h2>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center justify-between gap-3 py-2">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <ImageIcon
+                className="w-4 h-4 shrink-0"
+                style={{color: accentColor}}
+              />
+              <div className="min-w-0">
+                <div className="text-sm font-medium text-white truncate">
+                  Choose Wallpaper
+                </div>
+                <div className="text-xs text-zinc-400 truncate">
+                  {hasCustomWallpaper
+                    ? 'Custom background enabled'
+                    : 'Pick image from your gallery'}
+                </div>
+              </div>
+            </div>
             <button
               type="button"
-              onClick={() => wallpaperInputRef.current?.click()}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-semibold text-zinc-950 transition-opacity hover:opacity-90"
-              style={{backgroundColor: accentColor}}
+              role="switch"
+              aria-checked={hasCustomWallpaper}
+              onClick={() => {
+                if (hasCustomWallpaper) {
+                  onClearWallpaper();
+                } else {
+                  wallpaperInputRef.current?.click();
+                }
+              }}
+              className="w-12 h-7 rounded-full p-1 transition-colors shrink-0"
+              style={{
+                backgroundColor: hasCustomWallpaper
+                  ? accentColor
+                  : 'rgba(255,255,255,0.18)',
+              }}
             >
-              <ImageIcon className="w-4 h-4" />
-              <span>Choose from Gallery</span>
+              <span
+                className={`block w-5 h-5 rounded-full bg-[#0B0D14] transition-transform ${
+                  hasCustomWallpaper ? 'translate-x-5' : ''
+                }`}
+              />
             </button>
-
-            {hasCustomWallpaper && (
-              <button
-                type="button"
-                onClick={onClearWallpaper}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white/10 text-sm font-medium text-zinc-200 hover:bg-white/15 transition-colors"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span>Reset</span>
-              </button>
-            )}
           </div>
 
           {hasCustomWallpaper && (
             <div className="space-y-3 pt-1">
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <div className="flex justify-between text-xs text-zinc-300">
                   <span>Wallpaper Blur</span>
                   <span className="font-mono-nums">
                     {settings.wallpaperBlur}px
                   </span>
                 </div>
-                <input
-                  type="range"
+                <SettingsExpressiveSlider
+                  value={settings.wallpaperBlur}
                   min={0}
                   max={40}
-                  value={settings.wallpaperBlur}
-                  onChange={(e) =>
-                    onUpdateSettings({
-                      ...settings,
-                      wallpaperBlur: Number(e.target.value),
-                    })
+                  step={1}
+                  dots={18}
+                  accentColor={accentColor}
+                  ariaLabel="Wallpaper Blur"
+                  onChange={(val) =>
+                    onUpdateSettings({...settings, wallpaperBlur: val})
                   }
-                  className="studio-range w-full"
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <div className="flex justify-between text-xs text-zinc-300">
                   <span>Background Dim</span>
                   <span className="font-mono-nums">
                     {Math.round(settings.wallpaperDim * 100)}%
                   </span>
                 </div>
-                <input
-                  type="range"
+                <SettingsExpressiveSlider
+                  value={Math.round(settings.wallpaperDim * 100)}
                   min={20}
                   max={85}
-                  value={Math.round(settings.wallpaperDim * 100)}
-                  onChange={(e) =>
-                    onUpdateSettings({
-                      ...settings,
-                      wallpaperDim: Number(e.target.value) / 100,
-                    })
+                  step={1}
+                  dots={18}
+                  accentColor={accentColor}
+                  ariaLabel="Background Dim"
+                  onChange={(val) =>
+                    onUpdateSettings({...settings, wallpaperDim: val / 100})
                   }
-                  className="studio-range w-full"
                 />
               </div>
             </div>
@@ -282,25 +420,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   : `${settings.crossfadeSeconds}s`}
               </span>
             </div>
-            <input
-              type="range"
+            <SettingsExpressiveSlider
+              value={settings.crossfadeSeconds}
               min={0}
               max={12}
               step={1}
-              value={settings.crossfadeSeconds}
-              onChange={(e) =>
-                onUpdateSettings({
-                  ...settings,
-                  crossfadeSeconds: Number(e.target.value),
-                })
+              dots={13}
+              accentColor={accentColor}
+              ariaLabel="Seamless Crossfade"
+              onChange={(val) =>
+                onUpdateSettings({...settings, crossfadeSeconds: val})
               }
-              className="studio-range w-full"
             />
           </div>
 
           {[
             {
               title: 'Live Audio Visualizer',
+              subtitle: 'Show animated spectrum on Home',
               icon: AudioLines,
               checked: settings.visualizerEnabled,
               toggle: () =>
@@ -311,6 +448,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             },
             {
               title: 'Wave Progress Bar',
+              subtitle: 'Animated wave seekbar in player',
               icon: Waves,
               checked: settings.waveProgressEnabled,
               toggle: () =>
@@ -321,6 +459,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             },
             {
               title: 'Rotating Artwork',
+              subtitle: 'Spin artwork disc while playing',
               icon: Disc3,
               checked: settings.artworkRotationEnabled,
               toggle: () =>
@@ -331,6 +470,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             },
             {
               title: 'Gapless Transitions',
+              subtitle: 'Play album tracks without pauses',
               icon: InfinityIcon,
               checked: settings.gaplessEnabled,
               toggle: () =>
@@ -341,6 +481,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             },
             {
               title: 'Resume Last Track on Launch',
+              subtitle: 'Continue from where you stopped',
               icon: History,
               checked: settings.resumeOnLaunch,
               toggle: () =>
@@ -361,9 +502,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className="w-4 h-4 shrink-0"
                     style={{color: accentColor}}
                   />
-                  <span className="text-sm font-medium text-white truncate">
-                    {row.title}
-                  </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-white truncate">
+                      {row.title}
+                    </div>
+                    <div className="text-xs text-zinc-400 truncate">
+                      {row.subtitle}
+                    </div>
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -399,26 +545,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             Library &amp; Storage
           </h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              disabled={isScanning}
-              onClick={onRescanLibrary}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-white/[0.07] hover:bg-white/[0.11] text-sm font-medium text-white transition-colors"
-            >
-              <FolderOpen className="w-4 h-4" style={{color: accentColor}} />
-              <span>{isScanning ? 'Scanning...' : 'Rescan Audio Library'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onClearOfflineCache}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-white/[0.07] text-sm font-medium text-zinc-200 hover:text-rose-300 transition-colors"
-            >
-              <Trash2 className="w-4 h-4" />
-              <span>Clear Offline Cache</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={isScanning}
+            onClick={onRescanLibrary}
+            className="w-full flex items-center gap-3.5 py-2.5 rounded-xl hover:bg-white/[0.06] transition-colors text-left"
+          >
+            <FolderOpen className="w-4 h-4 shrink-0" style={{color: accentColor}} />
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-medium text-white truncate">
+                {isScanning ? 'Scanning...' : 'Rescan Audio Library'}
+              </div>
+              <div className="text-xs text-zinc-400 truncate">
+                Refresh songs, folders, and tags
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-zinc-400 shrink-0" />
+          </button>
 
           <OfflineIndicator />
           <PWAInstallButton />
@@ -426,7 +569,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         <div className="border-t border-white/[0.08]" />
 
-        {/* App & Info with left icons + small right chevron */}
+        {/* App & Info with left icons, simple subtexts + small right chevron */}
         <section className="space-y-1">
           <h2
             className="text-xs font-semibold tracking-wide pb-1"
@@ -436,74 +579,59 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </h2>
 
           {[
-            {id: 'about' as const, label: 'About', icon: Info},
-            {id: 'privacy' as const, label: 'Privacy & Policy', icon: ShieldCheck},
-            {id: 'rate' as const, label: 'Rate App', icon: Star},
-            {id: 'share' as const, label: 'Share App', icon: Share2},
+            {
+              id: 'about',
+              label: 'About',
+              subtitle: 'Version 2.0.0 · Developer AndroidCus',
+              icon: Info,
+              onClick: () => setInfoModal('about'),
+            },
+            {
+              id: 'privacy',
+              label: 'Privacy & Policy',
+              subtitle: 'Offline playback & local data',
+              icon: ShieldCheck,
+              onClick: () => setInfoModal('privacy'),
+            },
+            {
+              id: 'rate',
+              label: 'Rate App',
+              subtitle: 'Support Vesper Music on store',
+              icon: Star,
+              onClick: () => onShowToast('Thanks for supporting Vesper Music!'),
+            },
+            {
+              id: 'share',
+              label: 'Share App',
+              subtitle: 'Send app link to friends',
+              icon: Share2,
+              onClick: () => void handleShareApp(),
+            },
           ].map((item) => {
             const IconComp = item.icon;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setInfoModal(item.id)}
-                className="w-full flex items-center gap-3.5 py-3 rounded-xl text-sm font-medium text-white hover:bg-white/[0.06] transition-colors"
+                onClick={item.onClick}
+                className="w-full flex items-center gap-3.5 py-2.5 rounded-xl hover:bg-white/[0.06] transition-colors"
               >
                 <IconComp
                   className="w-4 h-4 shrink-0"
                   style={{color: accentColor}}
                 />
-                <span className="flex-1 text-left">{item.label}</span>
+                <div className="flex-1 text-left min-w-0">
+                  <div className="text-sm font-medium text-white truncate">
+                    {item.label}
+                  </div>
+                  <div className="text-xs text-zinc-400 truncate">
+                    {item.subtitle}
+                  </div>
+                </div>
                 <ChevronRight className="w-4 h-4 text-zinc-400 shrink-0" />
               </button>
             );
           })}
-        </section>
-
-        <div className="border-t border-white/[0.08]" />
-
-        {/* Developer Credits with Real Vector Icons */}
-        <section className="space-y-3">
-          <h2
-            className="text-xs font-semibold tracking-wide"
-            style={{color: accentColor}}
-          >
-            Developer Credits
-          </h2>
-
-          <div className="grid grid-cols-2 gap-3">
-            <a
-              href="https://t.me/androidcus"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2.5 px-4 py-3 rounded-2xl bg-[#229ED9]/20 hover:bg-[#229ED9]/30 transition-colors text-sm font-medium text-white"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                className="w-5 h-5 fill-[#38BDF8] shrink-0"
-                aria-hidden="true"
-              >
-                <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
-              </svg>
-              <span>Telegram</span>
-            </a>
-
-            <a
-              href="https://wa.me/+256708562567"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2.5 px-4 py-3 rounded-2xl bg-[#25D366]/20 hover:bg-[#25D366]/30 transition-colors text-sm font-medium text-white"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                className="w-5 h-5 fill-[#4ADE80] shrink-0"
-                aria-hidden="true"
-              >
-                <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.782 14.125c-.25.703-1.438 1.344-2 1.422-.531.078-1.203.109-1.938-.125-.453-.141-1.031-.328-1.781-.656-3.125-1.344-5.172-4.5-5.328-4.703-.156-.203-1.266-1.688-1.266-3.219 0-1.531.797-2.281 1.078-2.594.281-.313.625-.391.828-.391.203 0 .406 0 .594.016.188.016.438-.078.688.531.25.609.859 2.094.938 2.25.078.156.125.344.031.547-.094.203-.156.328-.313.5-.156.172-.328.391-.469.531-.156.156-.313.328-.141.641.172.313.781 1.281 1.672 2.078 1.156 1.031 2.125 1.344 2.438 1.5.313.156.5.125.688-.078.188-.203.781-.906.984-1.219.203-.313.406-.266.688-.156.281.109 1.797.844 2.109 1 .313.156.516.234.594.359.078.125.078.734-.172 1.438z" />
-              </svg>
-              <span>WhatsApp</span>
-            </a>
-          </div>
         </section>
       </div>
 
@@ -585,59 +713,148 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           onClick={() => setInfoModal(null)}
         >
           <div
-            className="w-full max-w-[330px] rounded-[28px] p-6 shadow-2xl"
+            className="w-full max-w-[350px] rounded-[28px] p-6 shadow-2xl"
             style={{backgroundColor: dialogBg}}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="font-display text-[22px] font-normal text-white leading-snug">
-              {infoModal === 'about' && 'About Vesper Music'}
-              {infoModal === 'privacy' && 'Privacy & Policy'}
-              {infoModal === 'rate' && 'Rate Vesper Music'}
-              {infoModal === 'share' && 'Share Vesper Music'}
-            </h3>
+            <div>
+              <h3 className="font-display text-xl font-semibold text-white leading-snug">
+                {infoModal === 'about'
+                  ? 'About Vesper Music'
+                  : 'Privacy & Policy'}
+              </h3>
+              <p
+                className="mt-0.5 text-xs font-medium"
+                style={{color: accentColor}}
+              >
+                {infoModal === 'about'
+                  ? 'Version 2.0.0 · Developer: AndroidCus'
+                  : '100% Offline · Zero Data Collection'}
+              </p>
+            </div>
 
-            <p className="mt-3.5 text-sm text-zinc-300 leading-relaxed">
-              {infoModal === 'about' &&
-                'Vesper Music v2.0 is an offline lossless music player supporting FLAC, ALAC, WAV, AIFF, OPUS, M4A, AAC, and MP3 with seamless crossfade, synced lyrics, dynamic themes, and background playback. Developed by AndroidCus.'}
-              {infoModal === 'privacy' &&
-                'Vesper Music runs 100% offline on your device. Your audio files and playlists never leave your phone. Storage permission reads local songs and artwork, and notification permission powers background playback controls with zero analytics or ads.'}
-              {infoModal === 'rate' &&
-                'Enjoying Vesper Music? Rate the app to support future offline lossless audio improvements and new dynamic themes.'}
-              {infoModal === 'share' &&
-                'Share Vesper Music with friends so they can enjoy local lossless audio playback, custom wallpapers, and synced lyrics.'}
-            </p>
-
-            <div className="mt-6 flex items-center justify-end gap-2">
-              {(infoModal === 'rate' || infoModal === 'share') && (
-                <button
-                  type="button"
-                  onClick={() => setInfoModal(null)}
-                  className="px-4 py-2 rounded-full text-sm font-semibold hover:bg-white/5 transition-colors"
-                  style={{color: accentColor}}
-                >
-                  Cancel
-                </button>
+            <div className="mt-4 max-h-[68vh] overflow-y-auto space-y-3.5 text-[13px] text-zinc-300 leading-relaxed pr-1">
+              {infoModal === 'about' ? (
+                <>
+                  <p className="text-zinc-200">
+                    Vesper Music is engineered for studio-grade local audio
+                    playback directly on your device—combining bit-accurate
+                    decoding with a distraction-free listening environment.
+                  </p>
+                  <div className="space-y-1">
+                    <div
+                      className="text-xs font-semibold"
+                      style={{color: accentColor}}
+                    >
+                      Audio Engine &amp; Formats
+                    </div>
+                    <p>
+                      Gapless playback, seamless crossfade, speed control, and
+                      full support for FLAC, ALAC, WAV, AIFF, OPUS, OGG, M4A,
+                      AAC, and MP3.
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <div
+                      className="text-xs font-semibold"
+                      style={{color: accentColor}}
+                    >
+                      Personalization &amp; Lyrics
+                    </div>
+                    <p>
+                      Includes synced .lrc lyrics, live waveform visuals,
+                      adaptive artwork colors, custom wallpapers, and Pure
+                      Glassic styling.
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-white/[0.06] p-3 space-y-2">
+                    <div
+                      className="text-xs font-semibold"
+                      style={{color: accentColor}}
+                    >
+                      Developer
+                    </div>
+                    <div className="text-sm font-medium text-white">
+                      AndroidCus · @androidcus
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 pt-0.5">
+                      <a
+                        href="https://t.me/androidcus"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#229ED9]/20 hover:bg-[#229ED9]/30 text-xs font-medium text-white transition-colors"
+                      >
+                        Telegram
+                      </a>
+                      <a
+                        href="https://wa.me/+256708562567"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#25D366]/20 hover:bg-[#25D366]/30 text-xs font-medium text-white transition-colors"
+                      >
+                        WhatsApp
+                      </a>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-zinc-200">
+                    Your music library belongs exclusively to you. Vesper Music
+                    operates completely offline and never transmits audio files,
+                    metadata, or usage activity to external servers.
+                  </p>
+                  <div className="space-y-1">
+                    <div
+                      className="text-xs font-semibold"
+                      style={{color: accentColor}}
+                    >
+                      Storage &amp; Media Access
+                    </div>
+                    <p>
+                      Used strictly on-device to scan local songs, read embedded
+                      album art, load synced .lrc lyrics, and apply your chosen
+                      gallery wallpaper.
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <div
+                      className="text-xs font-semibold"
+                      style={{color: accentColor}}
+                    >
+                      Notifications Permission
+                    </div>
+                    <p>
+                      Used exclusively to display system media controls on your
+                      lock screen and notification shade during background
+                      playback.
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <div
+                      className="text-xs font-semibold"
+                      style={{color: accentColor}}
+                    >
+                      No Tracking or Ads
+                    </div>
+                    <p>
+                      Vesper Music contains zero advertisements, zero
+                      third-party analytics SDKs, and stores all playlists,
+                      favorites, and preferences locally on your phone.
+                    </p>
+                  </div>
+                </>
               )}
+            </div>
 
+            <div className="mt-5 flex items-center justify-end">
               <button
                 type="button"
-                onClick={() => {
-                  const kind = infoModal;
-                  setInfoModal(null);
-                  if (kind === 'rate') {
-                    onShowToast('Thanks for supporting Vesper Music!');
-                  } else if (kind === 'share') {
-                    void handleShareApp();
-                  }
-                }}
+                onClick={() => setInfoModal(null)}
                 className="px-4 py-2 rounded-full text-sm font-semibold hover:bg-white/5 transition-colors"
                 style={{color: accentColor}}
               >
-                {infoModal === 'rate'
-                  ? 'Rate'
-                  : infoModal === 'share'
-                    ? 'Share'
-                    : 'Close'}
+                Close
               </button>
             </div>
           </div>
