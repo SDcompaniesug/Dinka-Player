@@ -80,24 +80,36 @@ const WaveProgressSeekBar: React.FC<{
   };
 
   const width = 320;
-  const height = 28;
+  const height = 18;
   const midY = height / 2;
   const clamped = Math.min(1, Math.max(0, progress));
   const thumbX = clamped * width;
-  const amp = 4.2;
-  const wavelength = 22;
+  const amp = 2.1;
+  const wavelength = 16;
 
-  let pathD = '';
-  const step = 3;
-  for (let x = 0; x <= thumbX; x += step) {
+  let fullWaveD = '';
+  let playedWaveD = '';
+  const step = 2.5;
+  for (let x = 0; x <= width; x += step) {
     const y = midY + Math.sin((x / wavelength) * Math.PI * 2 - phase) * amp;
-    pathD += x === 0 ? `M 0 ${y.toFixed(2)}` : ` L ${x} ${y.toFixed(2)}`;
+    fullWaveD += x === 0 ? `M 0 ${y.toFixed(2)}` : ` L ${x.toFixed(1)} ${y.toFixed(2)}`;
   }
-  const endY = midY + Math.sin((thumbX / wavelength) * Math.PI * 2 - phase) * amp;
+  const fullEndY = midY + Math.sin((width / wavelength) * Math.PI * 2 - phase) * amp;
+  fullWaveD += ` L ${width} ${fullEndY.toFixed(2)}`;
+
   if (thumbX > 0) {
-    pathD += ` L ${thumbX.toFixed(2)} ${endY.toFixed(2)}`;
+    for (let x = 0; x <= thumbX; x += step) {
+      const y = midY + Math.sin((x / wavelength) * Math.PI * 2 - phase) * amp;
+      playedWaveD += x === 0 ? `M 0 ${y.toFixed(2)}` : ` L ${x.toFixed(1)} ${y.toFixed(2)}`;
+    }
+    const thumbWaveY =
+      midY + Math.sin((thumbX / wavelength) * Math.PI * 2 - phase) * amp;
+    playedWaveD += ` L ${thumbX.toFixed(2)} ${thumbWaveY.toFixed(2)}`;
   }
-  const clampedThumbX = Math.min(width - 6, Math.max(6, thumbX));
+
+  const endY =
+    midY + Math.sin((thumbX / wavelength) * Math.PI * 2 - phase) * amp;
+  const clampedThumbX = Math.min(width - 5.5, Math.max(5.5, thumbX));
 
   return (
     <div
@@ -120,33 +132,32 @@ const WaveProgressSeekBar: React.FC<{
       onPointerUp={() => {
         draggingRef.current = false;
       }}
-      className="relative w-full h-7 cursor-pointer touch-none flex items-center"
+      className="relative w-full h-6 cursor-pointer touch-none flex items-center"
     >
       <svg
         viewBox={`0 0 ${width} ${height}`}
         preserveAspectRatio="none"
         className="w-full h-full overflow-visible"
       >
-        <line
-          x1={thumbX}
-          y1={midY}
-          x2={width}
-          y2={midY}
+        <path
+          d={fullWaveD}
+          fill="none"
           stroke="rgba(255,255,255,0.28)"
-          strokeWidth="3"
+          strokeWidth="2.6"
           strokeLinecap="round"
+          strokeLinejoin="round"
         />
-        {thumbX > 2 && (
+        {thumbX > 1.5 && (
           <path
-            d={pathD}
+            d={playedWaveD}
             fill="none"
             stroke="#ffffff"
-            strokeWidth="3"
+            strokeWidth="2.6"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         )}
-        <circle cx={clampedThumbX} cy={endY} r="6.5" fill="#ffffff" />
+        <circle cx={clampedThumbX} cy={endY} r="5.5" fill="#ffffff" />
       </svg>
     </div>
   );
@@ -198,9 +209,9 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
     : null;
 
   return (
-    <div className="min-h-screen flex flex-col justify-between px-5 sm:px-8 pt-safe pb-safe py-3 max-w-md mx-auto w-full relative">
+    <div className="min-h-screen flex flex-col px-5 sm:px-8 pt-safe pb-safe py-2 max-w-md mx-auto w-full relative">
       {/* Top Bar: small downward chevron left, vertical overflow menu right */}
-      <header className="flex items-center justify-between h-11 relative">
+      <header className="flex items-center justify-between h-10 relative">
         <button
           type="button"
           onClick={onBack}
@@ -306,11 +317,11 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
         </div>
       </header>
 
-      {/* Center Album Artwork Card (tighter bottom spacing so controls lift comfortably) */}
-      <div className="flex-1 flex items-center justify-center py-2">
+      {/* Artwork raised higher toward top bar with compact spacing before controls */}
+      <div className="flex-1 flex items-start justify-center pt-2 min-h-0">
         {showLyrics ? (
           <div
-            className={`w-full aspect-square rounded-[22px] p-4 overflow-y-auto ${cardClass}`}
+            className={`w-full max-w-[360px] aspect-square rounded-[22px] p-4 overflow-y-auto ${cardClass}`}
           >
             <LyricsPanel
               track={track}
@@ -321,7 +332,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
           </div>
         ) : (
           <div
-            className={`w-[92%] max-w-[330px] aspect-square overflow-hidden bg-[#121622] shadow-2xl shadow-black/60 flex items-center justify-center ${
+            className={`w-full max-w-[360px] aspect-square overflow-hidden bg-[#121622] shadow-2xl shadow-black/60 flex items-center justify-center ${
               artworkRotationEnabled ? 'rounded-full' : 'rounded-[22px]'
             } ${
               artworkRotationEnabled
@@ -346,8 +357,8 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
         )}
       </div>
 
-      {/* Bottom Track Info (Continuous slide from behind heart icon for BOTH title & artist), Seek Bar & 5-Button Transport */}
-      <div className="pb-7 space-y-3.5">
+      {/* Bottom Track Info, Seek Bar & 5-Button Transport pulled closer up to artwork */}
+      <div className="mt-5 pb-4 space-y-3.5">
         <div className="flex items-center gap-3">
           <div className="flex-1 min-w-0 overflow-hidden space-y-0.5">
             <div className="overflow-hidden">

@@ -81,6 +81,9 @@ export type ThemeStyle =
   | 'emerald-abyss'
   | 'crimson-horizon'
   | 'cobalt-horizon'
+  | 'solid-pitch'
+  | 'solid-slate'
+  | 'solid-espresso'
   | 'dynamic-artwork';
 
 export interface DynamicPalette {
@@ -103,10 +106,13 @@ export interface AudioEngineSettings {
   visualizerEnabled: boolean;
   waveProgressEnabled: boolean;
   artworkRotationEnabled: boolean;
+  miniPlayerEnabled: boolean;
   minTrackSeconds: number;
   resumeOnLaunch: boolean;
   librarySort: SortOrder;
   foldersGridView: boolean;
+  artistsGridView: boolean;
+  albumsGridView: boolean;
 }
 
 export interface StorageQuotaInfo {

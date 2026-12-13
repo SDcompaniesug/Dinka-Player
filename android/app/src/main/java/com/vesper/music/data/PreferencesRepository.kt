@@ -39,10 +39,13 @@ class PreferencesRepository(private val context: Context) {
             visualizerEnabled = prefs.getBoolean("visualizer_enabled", true),
             waveProgressEnabled = prefs.getBoolean("wave_progress_enabled", false),
             artworkRotationEnabled = prefs.getBoolean("artwork_rotation_enabled", false),
+            miniPlayerEnabled = prefs.getBoolean("mini_player_enabled", true),
             resumeOnLaunch = prefs.getBoolean("resume_on_launch", true),
             pauseOnHeadsetDisconnect = prefs.getBoolean("pause_headset_disconnect", true),
             librarySort = sort,
-            foldersGridView = prefs.getBoolean("folders_grid_view", true)
+            foldersGridView = prefs.getBoolean("folders_grid_view", true),
+            artistsGridView = prefs.getBoolean("artists_grid_view", true),
+            albumsGridView = prefs.getBoolean("albums_grid_view", true)
         )
     }
 
@@ -59,10 +62,13 @@ class PreferencesRepository(private val context: Context) {
             .putBoolean("visualizer_enabled", settings.visualizerEnabled)
             .putBoolean("wave_progress_enabled", settings.waveProgressEnabled)
             .putBoolean("artwork_rotation_enabled", settings.artworkRotationEnabled)
+            .putBoolean("mini_player_enabled", settings.miniPlayerEnabled)
             .putBoolean("resume_on_launch", settings.resumeOnLaunch)
             .putBoolean("pause_headset_disconnect", settings.pauseOnHeadsetDisconnect)
             .putString("library_sort", settings.librarySort.name)
             .putBoolean("folders_grid_view", settings.foldersGridView)
+            .putBoolean("artists_grid_view", settings.artistsGridView)
+            .putBoolean("albums_grid_view", settings.albumsGridView)
             .apply()
     }
 

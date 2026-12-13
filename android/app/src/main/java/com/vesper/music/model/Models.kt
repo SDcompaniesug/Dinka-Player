@@ -26,6 +26,9 @@ enum class ThemeStyle(val label: String) {
     EMERALD_ABYSS("Emerald Abyss"),
     CRIMSON_HORIZON("Crimson Horizon"),
     COBALT_HORIZON("Cobalt Horizon"),
+    SOLID_PITCH("Pitch Black"),
+    SOLID_SLATE("Graphite Slate"),
+    SOLID_ESPRESSO("Espresso Cocoa"),
     DYNAMIC_ARTWORK("Dynamic Colors")
 }
 
@@ -81,10 +84,13 @@ data class AppSettings(
     val visualizerEnabled: Boolean = true,
     val waveProgressEnabled: Boolean = false,
     val artworkRotationEnabled: Boolean = false,
+    val miniPlayerEnabled: Boolean = true,
     val resumeOnLaunch: Boolean = true,
     val pauseOnHeadsetDisconnect: Boolean = true,
     val librarySort: SortOrder = SortOrder.DATE_DESC,
-    val foldersGridView: Boolean = true
+    val foldersGridView: Boolean = true,
+    val artistsGridView: Boolean = true,
+    val albumsGridView: Boolean = true
 )
 
 data class DynamicColors(

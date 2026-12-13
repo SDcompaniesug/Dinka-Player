@@ -1001,6 +1001,8 @@ export default function App() {
                 searchQuery={searchQuery}
                 sortOrder={settings.librarySort}
                 foldersGridView={settings.foldersGridView}
+                artistsGridView={settings.artistsGridView}
+                albumsGridView={settings.albumsGridView}
                 accentColor={themeTokens.accent}
                 cardClass={themeTokens.cardClass}
                 softGridStyle={themeTokens.softGridStyle}
@@ -1013,6 +1015,18 @@ export default function App() {
                   handleUpdateSettings({
                     ...settings,
                     foldersGridView: !settings.foldersGridView,
+                  })
+                }
+                onToggleArtistsView={() =>
+                  handleUpdateSettings({
+                    ...settings,
+                    artistsGridView: !settings.artistsGridView,
+                  })
+                }
+                onToggleAlbumsView={() =>
+                  handleUpdateSettings({
+                    ...settings,
+                    albumsGridView: !settings.albumsGridView,
                   })
                 }
                 onSelectPlaylist={setSelectedPlaylistId}
@@ -1039,7 +1053,7 @@ export default function App() {
             </main>
 
             {/* Bottom Mini Player: glassic blurry ONLY on Pure Glassic, soft gradient otherwise */}
-            {currentTrack && (
+            {currentTrack && settings.miniPlayerEnabled && (
               <div className="fixed bottom-0 left-0 right-0 z-30 pb-safe px-3 pb-3 pointer-events-none">
                 <div className="max-w-3xl mx-auto pointer-events-auto">
                   <div
@@ -1123,10 +1137,6 @@ export default function App() {
         visible={showFirstLaunchPermDialog}
         accentColor={themeTokens.accent}
         onGrant={() => void handleRequestAudioAccess()}
-        onDismiss={() => {
-          window.localStorage.setItem(FIRST_LAUNCH_PERM_KEY, 'true');
-          setShowFirstLaunchPermDialog(false);
-        }}
       />
 
       <TrackTagModal

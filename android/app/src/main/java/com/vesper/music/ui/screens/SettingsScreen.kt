@@ -259,6 +259,17 @@ fun SettingsScreen(
             }
             item {
                 SettingsToggleRow(
+                    iconRes = R.drawable.ic_music_note,
+                    title = "Mini Player",
+                    subtitle = "Show playback bar at bottom of library",
+                    checked = settings.miniPlayerEnabled,
+                    onCheckedChange = {
+                        onUpdateSettings(settings.copy(miniPlayerEnabled = it))
+                    }
+                )
+            }
+            item {
+                SettingsToggleRow(
                     iconRes = R.drawable.ic_gapless,
                     title = "Gapless Transitions",
                     subtitle = "Play album tracks without pauses",
@@ -361,7 +372,7 @@ fun SettingsScreen(
         }
     }
 
-    // Centered Theme Picker AlertDialog with check circle
+    // Centered Theme Picker AlertDialog styled like About dialog
     if (showThemeDialog) {
         AlertDialog(
             onDismissRequest = { showThemeDialog = false },
@@ -369,14 +380,29 @@ fun SettingsScreen(
             containerColor = dialogBgColor,
             titleContentColor = Color.White,
             title = {
-                Text(
-                    text = "Theme & Appearance",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Medium
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Theme & Appearance",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = "${ThemeStyle.entries.size} visual styles · ${settings.themeStyle.label}",
+                        fontSize = 12.sp,
+                        color = palette.accent,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     ThemeStyle.entries.forEach { style ->
                         val selected = settings.themeStyle == style
                         val previewColors = themePreviewColors(style, palette.accent)
@@ -386,29 +412,40 @@ fun SettingsScreen(
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(
                                     if (selected) palette.accent.copy(alpha = 0.16f)
-                                    else Color.Transparent
+                                    else Color.White.copy(alpha = 0.04f)
                                 )
                                 .clickable {
                                     onUpdateSettings(settings.copy(themeStyle = style))
                                     showThemeDialog = false
                                 }
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(26.dp)
+                                    .size(28.dp)
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(Brush.linearGradient(previewColors))
                             )
                             Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = style.label,
-                                color = if (selected) palette.accent else Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                modifier = Modifier.weight(1f)
-                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(1.dp)
+                            ) {
+                                Text(
+                                    text = style.label,
+                                    color = if (selected) palette.accent else Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                )
+                                Text(
+                                    text = themeSubtitle(style),
+                                    color = Color(0xFFA1A1AA),
+                                    fontSize = 11.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             if (selected) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_check_circle),
@@ -672,7 +709,26 @@ private fun themePreviewColors(style: ThemeStyle, accent: Color): List<Color> {
         ThemeStyle.EMERALD_ABYSS -> listOf(Color(0xFF0E3431), Color(0xFF05090B))
         ThemeStyle.CRIMSON_HORIZON -> listOf(Color(0xFF72162C), Color(0xFF07080C))
         ThemeStyle.COBALT_HORIZON -> listOf(Color(0xFF0E417C), Color(0xFF06080D))
+        ThemeStyle.SOLID_PITCH -> listOf(Color(0xFF050507), Color(0xFF050507))
+        ThemeStyle.SOLID_SLATE -> listOf(Color(0xFF141821), Color(0xFF141821))
+        ThemeStyle.SOLID_ESPRESSO -> listOf(Color(0xFF16100E), Color(0xFF16100E))
         ThemeStyle.DYNAMIC_ARTWORK -> listOf(accent.copy(alpha = 0.65f), Color(0xFF07080C))
+    }
+}
+
+private fun themeSubtitle(style: ThemeStyle): String {
+    return when (style) {
+        ThemeStyle.OBSIDIAN -> "Deep midnight gradient"
+        ThemeStyle.GLASSIC -> "Real frosted glass blur"
+        ThemeStyle.MIDNIGHT_AURORA -> "Violet indigo atmosphere"
+        ThemeStyle.SUNSET_EMBER -> "Warm amber dusk"
+        ThemeStyle.EMERALD_ABYSS -> "Deep emerald ocean"
+        ThemeStyle.CRIMSON_HORIZON -> "Top crimson horizon glow"
+        ThemeStyle.COBALT_HORIZON -> "Top cobalt horizon glow"
+        ThemeStyle.SOLID_PITCH -> "Full solid OLED black"
+        ThemeStyle.SOLID_SLATE -> "Full solid cool slate"
+        ThemeStyle.SOLID_ESPRESSO -> "Full solid warm cocoa"
+        ThemeStyle.DYNAMIC_ARTWORK -> "Adaptive album art palette"
     }
 }
 

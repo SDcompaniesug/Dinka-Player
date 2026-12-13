@@ -3,6 +3,7 @@ import type {DynamicPalette, ThemeStyle} from '../types/audio';
 export interface ThemeMeta {
   id: ThemeStyle;
   label: string;
+  subtitle: string;
   previewTop: string;
   previewBottom: string;
 }
@@ -11,48 +12,77 @@ export const THEME_OPTIONS: ThemeMeta[] = [
   {
     id: 'obsidian',
     label: 'Obsidian Dark',
+    subtitle: 'Deep midnight gradient',
     previewTop: '#0E111A',
     previewBottom: '#06070B',
   },
   {
     id: 'glassic',
     label: 'Pure Glassic',
+    subtitle: 'Real frosted glass blur',
     previewTop: '#243052',
     previewBottom: '#070911',
   },
   {
     id: 'midnight-aurora',
     label: 'Midnight Aurora',
+    subtitle: 'Violet indigo atmosphere',
     previewTop: '#21184B',
     previewBottom: '#06070D',
   },
   {
     id: 'sunset-ember',
     label: 'Sunset Ember',
+    subtitle: 'Warm amber dusk',
     previewTop: '#3E1720',
     previewBottom: '#070609',
   },
   {
     id: 'emerald-abyss',
     label: 'Emerald Abyss',
+    subtitle: 'Deep emerald ocean',
     previewTop: '#0E3431',
     previewBottom: '#05090B',
   },
   {
     id: 'crimson-horizon',
     label: 'Crimson Horizon',
+    subtitle: 'Top crimson horizon glow',
     previewTop: '#72162C',
     previewBottom: '#07080C',
   },
   {
     id: 'cobalt-horizon',
     label: 'Cobalt Horizon',
+    subtitle: 'Top cobalt horizon glow',
     previewTop: '#0E417C',
     previewBottom: '#06080D',
   },
   {
+    id: 'solid-pitch',
+    label: 'Pitch Black',
+    subtitle: 'Full solid OLED black',
+    previewTop: '#050507',
+    previewBottom: '#050507',
+  },
+  {
+    id: 'solid-slate',
+    label: 'Graphite Slate',
+    subtitle: 'Full solid cool slate',
+    previewTop: '#141821',
+    previewBottom: '#141821',
+  },
+  {
+    id: 'solid-espresso',
+    label: 'Espresso Cocoa',
+    subtitle: 'Full solid warm cocoa',
+    previewTop: '#16100E',
+    previewBottom: '#16100E',
+  },
+  {
     id: 'dynamic-artwork',
     label: 'Dynamic Colors',
+    subtitle: 'Adaptive album art palette',
     previewTop: '#241C30',
     previewBottom: '#07080C',
   },
@@ -177,6 +207,39 @@ export function resolveThemeTokens(
         solidSurfaceColor: '#111824',
         accent: dynamicColorsEnabled ? dynamic.primary : '#38BDF8',
         accentSecondary: '#818CF8',
+        isGlass: false,
+      };
+    case 'solid-pitch':
+      return {
+        backgroundGradient: '#050507',
+        cardClass: 'bg-[#121318]',
+        softGridStyle: '#101116',
+        miniPlayerStyle: '#121318',
+        solidSurfaceColor: '#121318',
+        accent,
+        accentSecondary: dynamicColorsEnabled ? dynamic.secondary : '#9CA3AF',
+        isGlass: false,
+      };
+    case 'solid-slate':
+      return {
+        backgroundGradient: '#141821',
+        cardClass: 'bg-[#1E2430]',
+        softGridStyle: '#1A202B',
+        miniPlayerStyle: '#1E2430',
+        solidSurfaceColor: '#1E2430',
+        accent: dynamicColorsEnabled ? dynamic.primary : '#60A5FA',
+        accentSecondary: '#818CF8',
+        isGlass: false,
+      };
+    case 'solid-espresso':
+      return {
+        backgroundGradient: '#16100E',
+        cardClass: 'bg-[#221916]',
+        softGridStyle: '#1D1513',
+        miniPlayerStyle: '#221916',
+        solidSurfaceColor: '#221916',
+        accent: dynamicColorsEnabled ? dynamic.primary : '#F59E0B',
+        accentSecondary: '#FB7185',
         isGlass: false,
       };
     case 'dynamic-artwork':

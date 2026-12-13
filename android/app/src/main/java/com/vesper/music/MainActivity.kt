@@ -1,10 +1,14 @@
 package com.vesper.music
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -33,8 +37,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.vesper.music.data.MediaStoreScanner
 import com.vesper.music.data.PaletteExtractor
 import com.vesper.music.data.PreferencesRepository
@@ -102,6 +110,7 @@ private fun VesperMusicAppRoot() {
     var searchQuery by remember { mutableStateOf("") }
 
     var showPermissionDialog by remember { mutableStateOf(false) }
+    var askedSystemPermission by remember { mutableStateOf(false) }
     var wallpaperBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var dynamicColors by remember {
         mutableStateOf(DynamicColors(0xFFE5A478.toInt(), 0xFF9C7BEA.toInt(), 0xFF1A1E2B.toInt()))
@@ -164,13 +173,20 @@ private fun VesperMusicAppRoot() {
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
-        repo.markFirstLaunchPermissionAsked()
-        showPermissionDialog = false
         val audioGranted = results.entries.any {
             (it.key == Manifest.permission.READ_MEDIA_AUDIO || it.key == Manifest.permission.READ_EXTERNAL_STORAGE) && it.value
         }
         if (audioGranted || hasAudioPermission()) {
+            repo.markFirstLaunchPermissionAsked()
+            showPermissionDialog = false
             scanLibrary()
+        } else {
+            showPermissionDialog = true
+            Toast.makeText(
+                context,
+                "Storage permission is required to find and play your music.",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -201,17 +217,29 @@ private fun VesperMusicAppRoot() {
         val audioOk = hasAudioPermission()
         val notifOk = hasNotificationPermission()
         if (audioOk) {
+            repo.markFirstLaunchPermissionAsked()
+            showPermissionDialog = false
             scanLibrary()
-        }
-        if (!audioOk && !repo.hasCompletedFirstLaunchPermission()) {
+        } else {
             showPermissionDialog = true
-        } else if (audioOk && !notifOk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        }
+        if (audioOk && !notifOk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             permissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
         }
     }
 
-    DisposableEffect(Unit) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && showPermissionDialog && hasAudioPermission()) {
+                repo.markFirstLaunchPermissionAsked()
+                showPermissionDialog = false
+                scanLibrary()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
             currentTrack?.let { repo.saveLastTrack(it.id, positionMs) }
             playerController.release()
         }
@@ -240,8 +268,7 @@ private fun VesperMusicAppRoot() {
     }
 
     BackHandler(enabled = showPermissionDialog) {
-        repo.markFirstLaunchPermissionAsked()
-        showPermissionDialog = false
+        (context as? Activity)?.finish()
     }
 
     BackHandler(enabled = activeScreen != ActiveScreen.LIBRARY && !showPermissionDialog) {
@@ -431,8 +458,8 @@ private fun VesperMusicAppRoot() {
                                         groupBy = "folder",
                                         favoriteIds = favoriteIds,
                                         currentTrackId = currentTrack?.id,
-                                        foldersGridView = settings.foldersGridView,
-                                        onToggleFoldersView = {
+                                        isGridView = settings.foldersGridView,
+                                        onToggleView = {
                                             val next = settings.copy(foldersGridView = !settings.foldersGridView)
                                             settings = next
                                             repo.saveSettings(next)
@@ -449,8 +476,12 @@ private fun VesperMusicAppRoot() {
                                         groupBy = "artist",
                                         favoriteIds = favoriteIds,
                                         currentTrackId = currentTrack?.id,
-                                        foldersGridView = false,
-                                        onToggleFoldersView = {},
+                                        isGridView = settings.artistsGridView,
+                                        onToggleView = {
+                                            val next = settings.copy(artistsGridView = !settings.artistsGridView)
+                                            settings = next
+                                            repo.saveSettings(next)
+                                        },
                                         onPlayTracks = { list, idx ->
                                             playerController.playTracks(list, idx, settings.playbackSpeed)
                                         },
@@ -463,8 +494,12 @@ private fun VesperMusicAppRoot() {
                                         groupBy = "album",
                                         favoriteIds = favoriteIds,
                                         currentTrackId = currentTrack?.id,
-                                        foldersGridView = false,
-                                        onToggleFoldersView = {},
+                                        isGridView = settings.albumsGridView,
+                                        onToggleView = {
+                                            val next = settings.copy(albumsGridView = !settings.albumsGridView)
+                                            settings = next
+                                            repo.saveSettings(next)
+                                        },
                                         onPlayTracks = { list, idx ->
                                             playerController.playTracks(list, idx, settings.playbackSpeed)
                                         },
@@ -475,9 +510,9 @@ private fun VesperMusicAppRoot() {
                             }
                         }
 
-                        // Bottom Mini Player (no bottom navigation bar)
+                        // Bottom Mini Player (no bottom navigation bar; can be disabled in Settings)
                         val active = currentTrack
-                        if (active != null) {
+                        if (active != null && settings.miniPlayerEnabled) {
                             Box(modifier = Modifier.align(Alignment.BottomCenter)) {
                                 BottomMiniPlayer(
                                     track = active,
@@ -496,19 +531,30 @@ private fun VesperMusicAppRoot() {
             if (showPermissionDialog) {
                 FirstLaunchPermissionDialog(
                     onGrantClick = {
-                        val perms = buildList {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                add(Manifest.permission.READ_MEDIA_AUDIO)
-                                add(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                add(Manifest.permission.READ_EXTERNAL_STORAGE)
-                            }
-                        }.toTypedArray()
-                        permissionLauncher.launch(perms)
-                    },
-                    onDismissClick = {
-                        repo.markFirstLaunchPermissionAsked()
-                        showPermissionDialog = false
+                        val activity = context as? Activity
+                        val audioPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            Manifest.permission.READ_MEDIA_AUDIO
+                        } else {
+                            Manifest.permission.READ_EXTERNAL_STORAGE
+                        }
+                        val canShowRationale = activity != null &&
+                            ActivityCompat.shouldShowRequestPermissionRationale(activity, audioPerm)
+                        if (askedSystemPermission && !canShowRationale && !hasAudioPermission()) {
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null)
+                            )
+                            context.startActivity(intent)
+                        } else {
+                            askedSystemPermission = true
+                            val perms = buildList {
+                                add(audioPerm)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    add(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }.toTypedArray()
+                            permissionLauncher.launch(perms)
+                        }
                     }
                 )
             }

@@ -36,6 +36,8 @@ interface LibraryPanelProps {
   searchQuery: string;
   sortOrder: SortOrder;
   foldersGridView: boolean;
+  artistsGridView: boolean;
+  albumsGridView: boolean;
   accentColor: string;
   cardClass: string;
   softGridStyle: string;
@@ -43,6 +45,8 @@ interface LibraryPanelProps {
   solidSurfaceColor: string;
   onSortChange: (order: SortOrder) => void;
   onToggleFoldersView: () => void;
+  onToggleArtistsView: () => void;
+  onToggleAlbumsView: () => void;
   onSelectPlaylist: (id: string | null) => void;
   onPickFiles: (files: FileList) => void;
   onPlayTrack: (track: Track, list?: Track[]) => void;
@@ -80,6 +84,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   searchQuery,
   sortOrder,
   foldersGridView,
+  artistsGridView,
+  albumsGridView,
   accentColor,
   cardClass,
   softGridStyle,
@@ -87,6 +93,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   solidSurfaceColor,
   onSortChange,
   onToggleFoldersView,
+  onToggleArtistsView,
+  onToggleAlbumsView,
   onSelectPlaylist,
   onPickFiles,
   onPlayTrack,
@@ -532,11 +540,11 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                   value={newPlaylistName}
                   onChange={(e) => setNewPlaylistName(e.target.value)}
                   placeholder="New playlist name..."
-                  className={`flex-1 min-w-0 rounded-2xl px-4 py-2.5 text-sm text-white placeholder:text-zinc-400 focus:outline-none ${cardClass}`}
+                  className={`flex-1 min-w-0 h-10 rounded-2xl px-4 text-sm text-white placeholder:text-zinc-400 focus:outline-none ${cardClass}`}
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-semibold text-zinc-950 shrink-0"
+                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-2xl text-xs font-semibold text-zinc-950 shrink-0"
                   style={{backgroundColor: accentColor}}
                 >
                   <Plus className="w-4 h-4" />
@@ -667,40 +675,98 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               </div>
             </div>
           ) : activeTab === 'albums' ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {albums.map((alb) => (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-xs text-zinc-400">
+                  {albums.length} albums
+                </span>
                 <button
-                  key={alb.name}
                   type="button"
-                  onClick={() => setSelectedGroup(alb.name)}
-                  className={`rounded-2xl p-2.5 text-left transition-opacity hover:opacity-90 ${
-                    isGlass ? 'backdrop-blur-xl' : ''
-                  }`}
-                  style={{background: softGridStyle}}
+                  onClick={onToggleAlbumsView}
+                  aria-label={albumsGridView ? 'List view' : 'Grid view'}
+                  className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-white/10 transition-colors"
+                  style={{color: accentColor}}
                 >
-                  <div className="aspect-square rounded-xl overflow-hidden bg-white/[0.06] flex items-center justify-center">
-                    {alb.cover ? (
-                      <img
-                        src={alb.cover}
-                        alt={alb.name}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <Disc3
-                        className="w-10 h-10 opacity-50"
-                        style={{color: accentColor}}
-                      />
-                    )}
-                  </div>
-                  <div className="mt-2.5 text-sm font-medium text-white truncate">
-                    {alb.name}
-                  </div>
-                  <div className="text-xs text-zinc-400 truncate">
-                    {alb.artist} · {alb.tracks.length} tracks
-                  </div>
+                  {albumsGridView ? (
+                    <List className="w-4 h-4" />
+                  ) : (
+                    <LayoutGrid className="w-4 h-4" />
+                  )}
                 </button>
-              ))}
+              </div>
+
+              {albumsGridView ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {albums.map((alb) => (
+                    <button
+                      key={alb.name}
+                      type="button"
+                      onClick={() => setSelectedGroup(alb.name)}
+                      className={`rounded-2xl p-2.5 text-left transition-opacity hover:opacity-90 ${
+                        isGlass ? 'backdrop-blur-xl' : ''
+                      }`}
+                      style={{background: softGridStyle}}
+                    >
+                      <div className="aspect-square rounded-xl overflow-hidden bg-white/[0.06] flex items-center justify-center">
+                        {alb.cover ? (
+                          <img
+                            src={alb.cover}
+                            alt={alb.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <Disc3
+                            className="w-10 h-10 opacity-50"
+                            style={{color: accentColor}}
+                          />
+                        )}
+                      </div>
+                      <div className="mt-2.5 text-sm font-semibold text-white truncate">
+                        {alb.name}
+                      </div>
+                      <div className="text-xs text-zinc-400 font-mono-nums truncate">
+                        {alb.tracks.length} songs
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {albums.map((alb) => (
+                    <button
+                      key={alb.name}
+                      type="button"
+                      onClick={() => setSelectedGroup(alb.name)}
+                      className="w-full rounded-2xl px-2.5 py-2.5 flex items-center gap-3 text-left hover:bg-white/[0.06] transition-colors"
+                    >
+                      {alb.cover ? (
+                        <img
+                          src={alb.cover}
+                          alt={alb.name}
+                          referrerPolicy="no-referrer"
+                          className="w-11 h-11 rounded-xl object-cover shrink-0"
+                        />
+                      ) : (
+                        <div className="w-11 h-11 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+                          <Disc3
+                            className="w-5 h-5"
+                            style={{color: accentColor}}
+                          />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-medium text-white truncate">
+                          {alb.name}
+                        </div>
+                        <div className="text-xs text-zinc-400 font-mono-nums truncate">
+                          {alb.artist} · {alb.tracks.length} songs
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ) : activeTab === 'folders' ? (
             <div className="space-y-3">
@@ -775,39 +841,98 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               )}
             </div>
           ) : (
-            <div className="space-y-1">
-              {artists.map((item) => (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-xs text-zinc-400">
+                  {artists.length} artists
+                </span>
                 <button
-                  key={item.name}
                   type="button"
-                  onClick={() => setSelectedGroup(item.name)}
-                  className="w-full rounded-2xl px-2.5 py-2.5 flex items-center gap-3 text-left hover:bg-white/[0.06] transition-colors"
+                  onClick={onToggleArtistsView}
+                  aria-label={artistsGridView ? 'List view' : 'Grid view'}
+                  className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-white/10 transition-colors"
+                  style={{color: accentColor}}
                 >
-                  {item.cover ? (
-                    <img
-                      src={item.cover}
-                      alt={item.name}
-                      referrerPolicy="no-referrer"
-                      className="w-11 h-11 rounded-full object-cover shrink-0"
-                    />
+                  {artistsGridView ? (
+                    <List className="w-4 h-4" />
                   ) : (
-                    <div className="w-11 h-11 rounded-full bg-white/10 flex items-center justify-center shrink-0">
-                      <Disc3
-                        className="w-5 h-5"
-                        style={{color: accentColor}}
-                      />
-                    </div>
+                    <LayoutGrid className="w-4 h-4" />
                   )}
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium text-white truncate">
-                      {item.name}
-                    </div>
-                    <div className="text-xs text-zinc-400 font-mono-nums">
-                      {item.tracks.length} songs
-                    </div>
-                  </div>
                 </button>
-              ))}
+              </div>
+
+              {artistsGridView ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {artists.map((item) => (
+                    <button
+                      key={item.name}
+                      type="button"
+                      onClick={() => setSelectedGroup(item.name)}
+                      className={`rounded-2xl p-2.5 text-left transition-opacity hover:opacity-90 ${
+                        isGlass ? 'backdrop-blur-xl' : ''
+                      }`}
+                      style={{background: softGridStyle}}
+                    >
+                      <div className="aspect-square rounded-xl overflow-hidden bg-white/[0.06] flex items-center justify-center">
+                        {item.cover ? (
+                          <img
+                            src={item.cover}
+                            alt={item.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <Disc3
+                            className="w-10 h-10 opacity-50"
+                            style={{color: accentColor}}
+                          />
+                        )}
+                      </div>
+                      <div className="mt-2.5 text-sm font-semibold text-white truncate">
+                        {item.name}
+                      </div>
+                      <div className="text-xs text-zinc-400 font-mono-nums">
+                        {item.tracks.length} songs
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {artists.map((item) => (
+                    <button
+                      key={item.name}
+                      type="button"
+                      onClick={() => setSelectedGroup(item.name)}
+                      className="w-full rounded-2xl px-2.5 py-2.5 flex items-center gap-3 text-left hover:bg-white/[0.06] transition-colors"
+                    >
+                      {item.cover ? (
+                        <img
+                          src={item.cover}
+                          alt={item.name}
+                          referrerPolicy="no-referrer"
+                          className="w-11 h-11 rounded-full object-cover shrink-0"
+                        />
+                      ) : (
+                        <div className="w-11 h-11 rounded-full bg-white/10 flex items-center justify-center shrink-0">
+                          <Disc3
+                            className="w-5 h-5"
+                            style={{color: accentColor}}
+                          />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-medium text-white truncate">
+                          {item.name}
+                        </div>
+                        <div className="text-xs text-zinc-400 font-mono-nums">
+                          {item.tracks.length} songs
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </>

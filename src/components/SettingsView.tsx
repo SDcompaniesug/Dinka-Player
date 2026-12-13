@@ -11,6 +11,7 @@ import {
   Image as ImageIcon,
   Infinity as InfinityIcon,
   Info,
+  Music,
   Palette,
   Share2,
   ShieldCheck,
@@ -436,6 +437,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           {[
             {
+              title: 'Mini Player',
+              subtitle: 'Show bottom player bar on library',
+              icon: Music,
+              checked: settings.miniPlayerEnabled,
+              toggle: () =>
+                onUpdateSettings({
+                  ...settings,
+                  miniPlayerEnabled: !settings.miniPlayerEnabled,
+                }),
+            },
+            {
               title: 'Live Audio Visualizer',
               subtitle: 'Show animated spectrum on Home',
               icon: AudioLines,
@@ -635,22 +647,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </section>
       </div>
 
-      {/* Centered Theme & Appearance AlertDialog with Check Circle */}
+      {/* Centered Theme & Appearance AlertDialog styled like About */}
       {themeDialogOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-6"
           onClick={() => setThemeDialogOpen(false)}
         >
           <div
-            className="w-full max-w-[330px] rounded-[28px] p-6 shadow-2xl space-y-3"
+            className="w-full max-w-[350px] rounded-[28px] p-6 shadow-2xl"
             style={{backgroundColor: dialogBg}}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="font-display text-xl font-medium text-white">
-              Theme &amp; Appearance
-            </h3>
+            <div>
+              <h3 className="font-display text-xl font-semibold text-white leading-snug">
+                Theme &amp; Appearance
+              </h3>
+              <p
+                className="mt-0.5 text-xs font-medium"
+                style={{color: accentColor}}
+              >
+                {THEME_OPTIONS.length} visual styles · {activeThemeLabel}
+              </p>
+            </div>
 
-            <div className="space-y-1">
+            <div className="mt-4 max-h-[60vh] overflow-y-auto space-y-1.5 pr-1">
               {THEME_OPTIONS.map((opt) => {
                 const selected = settings.themeStyle === opt.id;
                 return (
@@ -661,25 +681,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onUpdateSettings({...settings, themeStyle: opt.id});
                       setThemeDialogOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-2xl text-left transition-colors"
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition-colors"
                     style={
                       selected ? {backgroundColor: `${accentColor}24`} : undefined
                     }
                   >
                     <span
-                      className="w-6 h-6 rounded-lg shrink-0"
+                      className="w-7 h-7 rounded-lg shrink-0"
                       style={{
                         background: `linear-gradient(135deg, ${opt.previewTop}, ${opt.previewBottom})`,
                       }}
                     />
-                    <span
-                      className="flex-1 text-sm"
-                      style={{
-                        color: selected ? accentColor : '#ffffff',
-                        fontWeight: selected ? 600 : 400,
-                      }}
-                    >
-                      {opt.label}
+                    <span className="flex-1 min-w-0">
+                      <span
+                        className="block text-sm truncate"
+                        style={{
+                          color: selected ? accentColor : '#ffffff',
+                          fontWeight: selected ? 600 : 500,
+                        }}
+                      >
+                        {opt.label}
+                      </span>
+                      <span className="block text-[11px] text-zinc-400 truncate">
+                        {opt.subtitle}
+                      </span>
                     </span>
                     {selected && (
                       <CheckCircle2
@@ -692,7 +717,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               })}
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="mt-4 flex justify-end">
               <button
                 type="button"
                 onClick={() => setThemeDialogOpen(false)}

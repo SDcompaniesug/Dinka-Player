@@ -104,7 +104,7 @@ fun NowPlayingScreen(
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 22.dp, vertical = 8.dp)
+            .padding(horizontal = 20.dp, vertical = 4.dp)
     ) {
         // Top Bar: small down chevron on left, overflow menu on right
         Row(
@@ -194,12 +194,13 @@ fun NowPlayingScreen(
             }
         }
 
-        // Centered Artwork (tight spacing between artwork and bottom controls so controls extend upward)
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Artwork positioned higher with minimal gap to bottom controls
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .padding(top = 4.dp, bottom = 10.dp),
+                .weight(1f, fill = false),
             contentAlignment = Alignment.Center
         ) {
             if (showLyricsOverlay) {
@@ -242,16 +243,18 @@ fun NowPlayingScreen(
             } else {
                 AlbumArtImage(
                     track = track,
-                    size = 330.dp,
-                    cornerRadius = if (artworkRotationEnabled) 220.dp else 22.dp,
+                    size = 360.dp,
+                    cornerRadius = if (artworkRotationEnabled) 240.dp else 22.dp,
                     maxDecodeSize = 720,
                     rotationDegrees = artworkRotation,
                     modifier = Modifier
-                        .fillMaxWidth(0.94f)
+                        .fillMaxWidth()
                         .aspectRatio(1f)
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(22.dp))
 
         // Bottom Metadata (Both title & artist continuously slide left from behind favorite icon), Seek Bar & 5-Button Transport
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -338,12 +341,12 @@ fun NowPlayingScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 26.dp),
+                    .padding(bottom = 16.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {

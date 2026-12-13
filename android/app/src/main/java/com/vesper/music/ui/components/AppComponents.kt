@@ -122,8 +122,7 @@ fun VesperSplashOverlay(visible: Boolean) {
 
 @Composable
 fun FirstLaunchPermissionDialog(
-    onGrantClick: () -> Unit,
-    onDismissClick: () -> Unit
+    onGrantClick: () -> Unit
 ) {
     val palette = LocalVesperPalette.current
     Box(
@@ -239,16 +238,6 @@ fun FirstLaunchPermissionDialog(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                TextButton(onClick = onDismissClick) {
-                    Text(
-                        text = "Not now",
-                        color = palette.textSecondary.copy(alpha = 0.7f),
-                        fontSize = 13.sp
-                    )
                 }
             }
         }
@@ -566,46 +555,51 @@ fun WaveProgressSlider(
     ) {
         val centerY = size.height / 2f
         val thumbX = (progress.coerceIn(0f, 1f) * size.width)
-        val strokePx = 3.dp.toPx()
-        val ampPx = 4.5.dp.toPx()
-        val wavelengthPx = 22.dp.toPx()
+        val strokePx = 2.6.dp.toPx()
+        val ampPx = 2.1.dp.toPx()
+        val wavelengthPx = 16.dp.toPx()
+        val step = 2.5f
 
-        // Unplayed track ahead of thumb
-        if (thumbX < size.width) {
-            drawLine(
-                color = inactiveColor,
-                start = Offset(thumbX, centerY),
-                end = Offset(size.width, centerY),
-                strokeWidth = strokePx,
-                cap = StrokeCap.Round
-            )
+        fun waveY(x: Float): Float =
+            centerY + sin((x / wavelengthPx) * 2f * PI.toFloat() - phase) * ampPx
+
+        // Full-line gentle wave background (unplayed track across full width)
+        val fullWavePath = Path()
+        var fx = 0f
+        fullWavePath.moveTo(0f, waveY(0f))
+        while (fx <= size.width) {
+            fullWavePath.lineTo(fx, waveY(fx))
+            fx += step
         }
+        fullWavePath.lineTo(size.width, waveY(size.width))
+        drawPath(
+            path = fullWavePath,
+            color = inactiveColor,
+            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+        )
 
-        // Active sinusoidal wave up to thumb
+        // Active played wave up to thumb
         if (thumbX > 2f) {
-            val wavePath = Path()
-            val step = 3f
-            var x = 0f
-            wavePath.moveTo(0f, centerY + sin(phase) * ampPx)
-            while (x <= thumbX) {
-                val y = centerY + sin((x / wavelengthPx) * 2f * PI.toFloat() - phase) * ampPx
-                wavePath.lineTo(x, y)
-                x += step
+            val activePath = Path()
+            var ax = 0f
+            activePath.moveTo(0f, waveY(0f))
+            while (ax <= thumbX) {
+                activePath.lineTo(ax, waveY(ax))
+                ax += step
             }
-            val endY = centerY + sin((thumbX / wavelengthPx) * 2f * PI.toFloat() - phase) * ampPx
-            wavePath.lineTo(thumbX, endY)
+            activePath.lineTo(thumbX, waveY(thumbX))
             drawPath(
-                path = wavePath,
+                path = activePath,
                 color = activeColor,
                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
             )
         }
 
-        val thumbY = centerY + sin((thumbX / wavelengthPx) * 2f * PI.toFloat() - phase) * ampPx
+        val thumbY = waveY(thumbX)
         drawCircle(
             color = activeColor,
-            radius = 7.dp.toPx(),
-            center = Offset(thumbX.coerceIn(7.dp.toPx(), size.width - 7.dp.toPx()), thumbY)
+            radius = 6.dp.toPx(),
+            center = Offset(thumbX.coerceIn(6.dp.toPx(), size.width - 6.dp.toPx()), thumbY)
         )
     }
 }

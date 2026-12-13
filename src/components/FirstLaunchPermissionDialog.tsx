@@ -5,12 +5,11 @@ interface FirstLaunchPermissionDialogProps {
   visible: boolean;
   accentColor: string;
   onGrant: () => void;
-  onDismiss: () => void;
 }
 
 export const FirstLaunchPermissionDialog: React.FC<
   FirstLaunchPermissionDialogProps
-> = ({visible, accentColor, onGrant, onDismiss}) => {
+> = ({visible, accentColor, onGrant}) => {
   if (!visible) return null;
 
   return (
@@ -66,14 +65,6 @@ export const FirstLaunchPermissionDialog: React.FC<
             Grant access
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="mt-3 px-4 py-2 text-xs font-medium text-zinc-500 hover:text-zinc-300 transition-colors"
-        >
-          Not now
-        </button>
       </div>
     </div>
   );

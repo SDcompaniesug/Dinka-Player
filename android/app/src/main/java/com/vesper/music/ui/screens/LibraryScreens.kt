@@ -20,12 +20,11 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,7 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -186,22 +187,34 @@ fun PlaylistsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
-                        value = newName,
-                        onValueChange = { newName = it },
-                        placeholder = { Text("New playlist name...", fontSize = 13.sp) },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = palette.accent,
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedContainerColor = palette.cardSurface,
-                            unfocusedContainerColor = palette.cardSurface,
-                            focusedTextColor = palette.textPrimary,
-                            unfocusedTextColor = palette.textPrimary
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.cardSurface)
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (newName.isEmpty()) {
+                            Text(
+                                text = "New playlist name...",
+                                color = palette.textSecondary,
+                                fontSize = 13.5.sp
+                            )
+                        }
+                        BasicTextField(
+                            value = newName,
+                            onValueChange = { newName = it },
+                            singleLine = true,
+                            textStyle = TextStyle(
+                                color = palette.textPrimary,
+                                fontSize = 14.sp
+                            ),
+                            cursorBrush = SolidColor(palette.accent),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     Button(
                         onClick = {
                             val trimmed = newName.trim()
@@ -210,12 +223,15 @@ fun PlaylistsScreen(
                                 newName = ""
                             }
                         },
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.accent,
                             contentColor = Color(0xFF09090B)
-                        )
+                        ),
+                        modifier = Modifier.height(42.dp)
                     ) {
-                        Text("Create", fontWeight = FontWeight.SemiBold)
+                        Text("Create", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -269,8 +285,8 @@ fun GroupedLibraryScreen(
     groupBy: String, // "folder" | "artist" | "album"
     favoriteIds: Set<Long>,
     currentTrackId: Long?,
-    foldersGridView: Boolean,
-    onToggleFoldersView: () -> Unit,
+    isGridView: Boolean,
+    onToggleView: () -> Unit,
     onPlayTracks: (List<AudioTrack>, Int) -> Unit,
     onToggleFavorite: (Long) -> Unit,
     onOpenSongMenu: (AudioTrack) -> Unit
@@ -331,48 +347,13 @@ fun GroupedLibraryScreen(
                 }
             }
         }
-    } else if (groupBy == "album") {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(grouped.keys.toList(), key = { it }) { albumName ->
-                val list = grouped[albumName].orEmpty()
-                Column(
-                    modifier = Modifier
-                        .vesperGlassCard(16.dp)
-                        .clickable { selectedGroup = albumName }
-                        .padding(10.dp)
-                ) {
-                    AlbumArtImage(
-                        track = list.firstOrNull(),
-                        size = 148.dp,
-                        cornerRadius = 12.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = albumName,
-                        color = palette.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${list.firstOrNull()?.artist ?: ""} · ${list.size} tracks",
-                        color = palette.textSecondary,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+    } else {
+        val unitLabel = when (groupBy) {
+            "folder" -> if (grouped.size == 1) "folder" else "folders"
+            "artist" -> if (grouped.size == 1) "artist" else "artists"
+            else -> if (grouped.size == 1) "album" else "albums"
         }
-    } else if (groupBy == "folder") {
+
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
@@ -382,27 +363,27 @@ fun GroupedLibraryScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "${grouped.size} folders",
+                    text = "${grouped.size} $unitLabel",
                     color = palette.textSecondary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium
                 )
                 IconButton(
-                    onClick = onToggleFoldersView,
+                    onClick = onToggleView,
                     modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
                         painter = painterResource(
-                            id = if (foldersGridView) R.drawable.ic_list else R.drawable.ic_grid
+                            id = if (isGridView) R.drawable.ic_list else R.drawable.ic_grid
                         ),
-                        contentDescription = if (foldersGridView) "List view" else "Grid view",
+                        contentDescription = if (isGridView) "List view" else "Grid view",
                         tint = palette.accent,
                         modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
-            if (foldersGridView) {
+            if (isGridView) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier.fillMaxSize(),
@@ -412,33 +393,93 @@ fun GroupedLibraryScreen(
                 ) {
                     items(grouped.keys.toList(), key = { it }) { key ->
                         val list = grouped[key].orEmpty()
-                        Column(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(palette.cardSurface.copy(alpha = 0.55f))
-                                .clickable { selectedGroup = key }
-                                .padding(14.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_folder),
-                                contentDescription = null,
-                                tint = palette.accent,
-                                modifier = Modifier.size(36.dp)
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = key,
-                                color = palette.textPrimary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${list.size} songs",
-                                color = palette.textSecondary,
-                                fontSize = 12.sp
-                            )
+                        val countText = if (list.size == 1) "1 song" else "${list.size} songs"
+                        if (groupBy == "folder") {
+                            Column(
+                                modifier = Modifier
+                                    .vesperSoftGridCard(16.dp)
+                                    .clickable { selectedGroup = key }
+                                    .padding(14.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_folder),
+                                    contentDescription = null,
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = key,
+                                    color = palette.textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = countText,
+                                    color = palette.textSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        } else if (groupBy == "artist") {
+                            Column(
+                                modifier = Modifier
+                                    .vesperSoftGridCard(16.dp)
+                                    .clickable { selectedGroup = key }
+                                    .padding(12.dp)
+                            ) {
+                                AlbumArtImage(
+                                    track = list.firstOrNull(),
+                                    size = 132.dp,
+                                    cornerRadius = 66.dp,
+                                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = key,
+                                    color = palette.textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = countText,
+                                    color = palette.textSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        } else {
+                            Column(
+                                modifier = Modifier
+                                    .vesperSoftGridCard(16.dp)
+                                    .clickable { selectedGroup = key }
+                                    .padding(10.dp)
+                            ) {
+                                AlbumArtImage(
+                                    track = list.firstOrNull(),
+                                    size = 148.dp,
+                                    cornerRadius = 12.dp,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = key,
+                                    color = palette.textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${list.firstOrNull()?.artist ?: ""} · $countText",
+                                    color = palette.textSecondary,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -450,20 +491,33 @@ fun GroupedLibraryScreen(
                 ) {
                     items(grouped.keys.toList(), key = { it }) { key ->
                         val list = grouped[key].orEmpty()
+                        val countText = if (list.size == 1) "1 song" else "${list.size} songs"
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .clickable { selectedGroup = key }
-                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_folder),
-                                contentDescription = null,
-                                tint = palette.accent,
-                                modifier = Modifier.size(28.dp)
-                            )
+                            when (groupBy) {
+                                "folder" -> Icon(
+                                    painter = painterResource(id = R.drawable.ic_folder),
+                                    contentDescription = null,
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                                "artist" -> AlbumArtImage(
+                                    track = list.firstOrNull(),
+                                    size = 46.dp,
+                                    cornerRadius = 23.dp
+                                )
+                                else -> AlbumArtImage(
+                                    track = list.firstOrNull(),
+                                    size = 46.dp,
+                                    cornerRadius = 10.dp
+                                )
+                            }
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -475,49 +529,18 @@ fun GroupedLibraryScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${list.size} songs",
+                                    text = if (groupBy == "album") {
+                                        "${list.firstOrNull()?.artist ?: ""} · $countText"
+                                    } else {
+                                        countText
+                                    },
                                     color = palette.textSecondary,
-                                    fontSize = 12.sp
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
-                    }
-                }
-            }
-        }
-    } else {
-        // Artists list (borderless)
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            items(grouped.keys.toList(), key = { it }) { key ->
-                val list = grouped[key].orEmpty()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { selectedGroup = key }
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AlbumArtImage(track = list.firstOrNull(), size = 46.dp, cornerRadius = 23.dp)
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = key,
-                            color = palette.textPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${list.size} songs",
-                            color = palette.textSecondary,
-                            fontSize = 12.sp
-                        )
                     }
                 }
             }

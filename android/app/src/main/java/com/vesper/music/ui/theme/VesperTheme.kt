@@ -48,7 +48,8 @@ data class VesperPalette(
     val textPrimary: Color,
     val textSecondary: Color,
     val isGlass: Boolean,
-    val isTopHorizon: Boolean
+    val isTopHorizon: Boolean,
+    val isFullSolid: Boolean = false
 )
 
 val LocalVesperPalette = staticCompositionLocalOf {
@@ -63,7 +64,8 @@ val LocalVesperPalette = staticCompositionLocalOf {
         textPrimary = Color(0xFFF4F4F5),
         textSecondary = Color(0xFFA1A1AA),
         isGlass = false,
-        isTopHorizon = false
+        isTopHorizon = false,
+        isFullSolid = false
     )
 }
 
@@ -170,6 +172,48 @@ fun VesperMusicTheme(
             isGlass = false,
             isTopHorizon = true
         )
+        ThemeStyle.SOLID_PITCH -> VesperPalette(
+            backgroundTop = Color(0xFF050507),
+            backgroundMid = Color(0xFF050507),
+            backgroundBottom = Color(0xFF050507),
+            cardSurface = Color(0xFF121318),
+            solidSurface = Color(0xFF121318),
+            accent = if (settings.dynamicColorsEnabled) dynPrimary else Color(0xFFE5A478),
+            accentSecondary = if (settings.dynamicColorsEnabled) dynSecondary else Color(0xFF9CA3AF),
+            textPrimary = Color(0xFFF4F4F5),
+            textSecondary = Color(0xFFA1A1AA),
+            isGlass = false,
+            isTopHorizon = false,
+            isFullSolid = true
+        )
+        ThemeStyle.SOLID_SLATE -> VesperPalette(
+            backgroundTop = Color(0xFF141821),
+            backgroundMid = Color(0xFF141821),
+            backgroundBottom = Color(0xFF141821),
+            cardSurface = Color(0xFF1E2430),
+            solidSurface = Color(0xFF1E2430),
+            accent = if (settings.dynamicColorsEnabled) dynPrimary else Color(0xFF60A5FA),
+            accentSecondary = Color(0xFF818CF8),
+            textPrimary = Color(0xFFF8FAFC),
+            textSecondary = Color(0xFFCBD5E1),
+            isGlass = false,
+            isTopHorizon = false,
+            isFullSolid = true
+        )
+        ThemeStyle.SOLID_ESPRESSO -> VesperPalette(
+            backgroundTop = Color(0xFF16100E),
+            backgroundMid = Color(0xFF16100E),
+            backgroundBottom = Color(0xFF16100E),
+            cardSurface = Color(0xFF221916),
+            solidSurface = Color(0xFF221916),
+            accent = if (settings.dynamicColorsEnabled) dynPrimary else Color(0xFFF59E0B),
+            accentSecondary = Color(0xFFFB7185),
+            textPrimary = Color(0xFFFFFBEB),
+            textSecondary = Color(0xFFD6D3D1),
+            isGlass = false,
+            isTopHorizon = false,
+            isFullSolid = true
+        )
         ThemeStyle.DYNAMIC_ARTWORK -> VesperPalette(
             backgroundTop = dynSurface,
             backgroundMid = Color(0xFF0C0E16),
@@ -227,16 +271,17 @@ fun VesperBackdrop(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalVesperPalette.current
-    val backgroundBrush = if (palette.isTopHorizon) {
-        // Extreme top gradient concentrated at top 0..0.28, settling deep dark to bottom
-        Brush.verticalGradient(
+    val backgroundBrush = when {
+        palette.isFullSolid -> Brush.verticalGradient(
+            colors = listOf(palette.backgroundBottom, palette.backgroundBottom)
+        )
+        palette.isTopHorizon -> Brush.verticalGradient(
             0.0f to palette.backgroundTop,
             0.22f to palette.backgroundMid,
             0.52f to palette.backgroundBottom,
             1.0f to palette.backgroundBottom
         )
-    } else {
-        Brush.verticalGradient(
+        else -> Brush.verticalGradient(
             0.0f to palette.backgroundTop,
             0.46f to palette.backgroundMid,
             1.0f to palette.backgroundBottom
@@ -313,38 +358,40 @@ fun VesperBackdrop(
             }
         }
 
-        // Top accent atmospheric sheen
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(if (palette.isTopHorizon) 220.dp else 150.dp)
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            palette.accent.copy(alpha = if (palette.isTopHorizon) 0.16f else 0.11f),
-                            Color.Transparent
+        if (!palette.isFullSolid) {
+            // Top accent atmospheric sheen
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (palette.isTopHorizon) 220.dp else 150.dp)
+                    .align(Alignment.TopCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                palette.accent.copy(alpha = if (palette.isTopHorizon) 0.16f else 0.11f),
+                                Color.Transparent
+                            )
                         )
                     )
-                )
-        )
+            )
 
-        // Smooth bottom depth gradient
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(210.dp)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            palette.accentSecondary.copy(alpha = 0.08f),
-                            palette.backgroundBottom.copy(alpha = 0.94f)
+            // Smooth bottom depth gradient
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(210.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                palette.accentSecondary.copy(alpha = 0.08f),
+                                palette.backgroundBottom.copy(alpha = 0.94f)
+                            )
                         )
                     )
-                )
-        )
+            )
+        }
 
         content()
     }
