@@ -11,15 +11,22 @@ import {
   Image as ImageIcon,
   Infinity as InfinityIcon,
   Info,
+  MessageSquare,
   Music,
   Palette,
   Share2,
   ShieldCheck,
+  SlidersHorizontal,
   Star,
   Waves,
 } from 'lucide-react';
+import {DEFAULT_APP_LINKS, submitUserFeedback} from '../lib/backendApi';
 import {THEME_OPTIONS} from '../lib/themeEngine';
-import type {AudioEngineSettings} from '../types/audio';
+import type {
+  AppLinksConfig,
+  AudioEngineSettings,
+  RemoteTheme,
+} from '../types/audio';
 import {OfflineIndicator, PWAInstallButton} from './PWAInstallButton';
 
 interface SettingsViewProps {
@@ -29,11 +36,14 @@ interface SettingsViewProps {
   accentColor: string;
   isGlass: boolean;
   solidSurfaceColor: string;
+  remoteThemes?: RemoteTheme[];
+  appLinks?: AppLinksConfig;
   onUpdateSettings: (next: AudioEngineSettings) => void;
   onSelectWallpaperFile: (file: File) => void;
   onClearWallpaper: () => void;
   onRescanLibrary: () => void;
   onShowToast: (msg: string) => void;
+  onOpenAdminConsole?: () => void;
   onBack: () => void;
 }
 
@@ -160,28 +170,46 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   accentColor,
   isGlass,
   solidSurfaceColor,
+  remoteThemes = [],
+  appLinks = DEFAULT_APP_LINKS,
   onUpdateSettings,
   onSelectWallpaperFile,
   onClearWallpaper,
   onRescanLibrary,
   onShowToast,
+  onOpenAdminConsole,
   onBack,
 }) => {
   const wallpaperInputRef = useRef<HTMLInputElement | null>(null);
   const [infoModal, setInfoModal] = useState<InfoDialogKind>(null);
   const [themeDialogOpen, setThemeDialogOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [fbName, setFbName] = useState('');
+  const [fbContact, setFbContact] = useState('');
+  const [fbCategory, setFbCategory] = useState<'general' | 'bug' | 'feature'>('general');
+  const [fbMessage, setFbMessage] = useState('');
+  const [fbSending, setFbSending] = useState(false);
 
+  const enabledRemoteThemes = remoteThemes.filter((t) => t.enabled);
+  const activeRemoteTheme = enabledRemoteThemes.find(
+    (t) => t.id === settings.remoteThemeId,
+  );
   const activeThemeLabel =
-    THEME_OPTIONS.find((t) => t.id === settings.themeStyle)?.label ?? 'Pitch Black';
+    activeRemoteTheme?.name ??
+    THEME_OPTIONS.find((t) => t.id === settings.themeStyle)?.label ??
+    'Pitch Black';
 
   const dialogBg = isGlass ? 'rgba(22, 29, 48, 0.92)' : solidSurfaceColor;
 
   const handleShareApp = async () => {
-    const shareText =
-      'Listen to lossless offline audio with Vesper Music! Contact developer: https://t.me/androidcus';
+    const shareText = `${appLinks.shareAppText} ${appLinks.shareAppUrl}`.trim();
     if (navigator.share) {
       try {
-        await navigator.share({title: 'Vesper Music', text: shareText});
+        await navigator.share({
+          title: 'Vesper Music',
+          text: appLinks.shareAppText,
+          url: appLinks.shareAppUrl,
+        });
         return;
       } catch {
         // User cancelled or unsupported
@@ -192,6 +220,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       onShowToast('Share link copied to clipboard.');
     } catch {
       onShowToast('Vesper Music by AndroidCus.');
+    }
+  };
+
+  const handleSubmitFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (fbMessage.trim().length < 3) {
+      onShowToast('Please write at least 3 characters.');
+      return;
+    }
+    setFbSending(true);
+    const result = await submitUserFeedback({
+      senderName: fbName.trim() || 'Vesper User',
+      contact: fbContact.trim(),
+      category: fbCategory,
+      message: fbMessage.trim(),
+    });
+    setFbSending(false);
+    if (result.ok) {
+      setFbMessage('');
+      setFeedbackOpen(false);
+      onShowToast('Feedback sent to AndroidCus.');
+    } else {
+      onShowToast(result.error || 'Could not send feedback.');
     }
   };
 
@@ -610,7 +661,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               label: 'Rate App',
               subtitle: 'Support Vesper Music on store',
               icon: Star,
-              onClick: () => onShowToast('Thanks for supporting Vesper Music!'),
+              onClick: () => {
+                const a = document.createElement('a');
+                a.href = appLinks.rateAppUrl;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.click();
+              },
             },
             {
               id: 'share',
@@ -619,6 +676,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               icon: Share2,
               onClick: () => void handleShareApp(),
             },
+            {
+              id: 'feedback',
+              label: 'Send Feedback',
+              subtitle: 'Report bugs or request features',
+              icon: MessageSquare,
+              onClick: () => setFeedbackOpen(true),
+            },
+            ...(onOpenAdminConsole
+              ? [
+                  {
+                    id: 'admin',
+                    label: 'Vesper Admin Console',
+                    subtitle: 'Manage updates, themes, notices & inbox',
+                    icon: SlidersHorizontal,
+                    onClick: onOpenAdminConsole,
+                  },
+                ]
+              : []),
           ].map((item) => {
             const IconComp = item.icon;
             return (
@@ -666,19 +741,82 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="mt-0.5 text-xs font-medium"
                 style={{color: accentColor}}
               >
-                {THEME_OPTIONS.length} visual styles · {activeThemeLabel}
+                {THEME_OPTIONS.length + enabledRemoteThemes.length} visual styles · {activeThemeLabel}
               </p>
             </div>
 
             <div className="mt-4 max-h-[60vh] overflow-y-auto space-y-1.5 pr-1">
+              {enabledRemoteThemes.length > 0 && (
+                <div className="pb-2 space-y-1.5">
+                  <div
+                    className="px-2 text-[11px] font-semibold uppercase tracking-wider"
+                    style={{color: accentColor}}
+                  >
+                    Published Server Themes
+                  </div>
+                  {enabledRemoteThemes.map((rt) => {
+                    const selected = settings.remoteThemeId === rt.id;
+                    return (
+                      <button
+                        key={rt.id}
+                        type="button"
+                        onClick={() => {
+                          onUpdateSettings({...settings, remoteThemeId: rt.id});
+                          setThemeDialogOpen(false);
+                        }}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition-colors"
+                        style={
+                          selected
+                            ? {backgroundColor: `${accentColor}24`}
+                            : undefined
+                        }
+                      >
+                        <span
+                          className="w-7 h-7 rounded-lg shrink-0 border border-white/15"
+                          style={{
+                            background: `linear-gradient(135deg, ${rt.bgTop}, ${rt.accent})`,
+                          }}
+                        />
+                        <span className="flex-1 min-w-0">
+                          <span
+                            className="block text-sm truncate"
+                            style={{
+                              color: selected ? accentColor : '#ffffff',
+                              fontWeight: selected ? 600 : 500,
+                            }}
+                          >
+                            {rt.name}
+                          </span>
+                          <span className="block text-[11px] text-zinc-400 truncate">
+                            {rt.subtitle}
+                          </span>
+                        </span>
+                        {selected && (
+                          <CheckCircle2
+                            className="w-5 h-5 shrink-0"
+                            style={{color: accentColor}}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                  <div className="border-t border-white/[0.08] pt-1" />
+                </div>
+              )}
+
               {THEME_OPTIONS.map((opt) => {
-                const selected = settings.themeStyle === opt.id;
+                const selected =
+                  !settings.remoteThemeId && settings.themeStyle === opt.id;
                 return (
                   <button
                     key={opt.id}
                     type="button"
                     onClick={() => {
-                      onUpdateSettings({...settings, themeStyle: opt.id});
+                      onUpdateSettings({
+                        ...settings,
+                        themeStyle: opt.id,
+                        remoteThemeId: null,
+                      });
                       setThemeDialogOpen(false);
                     }}
                     className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition-colors"
@@ -806,7 +944,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </div>
                     <div className="grid grid-cols-2 gap-2 pt-0.5">
                       <a
-                        href="https://t.me/androidcus"
+                        href={appLinks.telegramUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#229ED9]/20 hover:bg-[#229ED9]/30 text-xs font-medium text-white transition-colors"
@@ -814,7 +952,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         Telegram
                       </a>
                       <a
-                        href="https://wa.me/+256708562567"
+                        href={appLinks.whatsappUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#25D366]/20 hover:bg-[#25D366]/30 text-xs font-medium text-white transition-colors"
@@ -885,6 +1023,90 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Send Feedback Modal */}
+      {feedbackOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-6"
+          onClick={() => setFeedbackOpen(false)}
+        >
+          <form
+            onSubmit={handleSubmitFeedback}
+            className="w-full max-w-[360px] rounded-[28px] p-6 shadow-2xl space-y-3"
+            style={{backgroundColor: dialogBg}}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h3 className="font-display text-lg font-semibold text-white">
+                Send Feedback
+              </h3>
+              <p className="text-xs text-zinc-400">
+                Delivered directly to AndroidCus in Vesper Admin
+              </p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              {(['general', 'bug', 'feature'] as const).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setFbCategory(cat)}
+                  className="py-1.5 rounded-xl text-xs font-semibold capitalize transition-colors"
+                  style={
+                    fbCategory === cat
+                      ? {backgroundColor: accentColor, color: '#09090B'}
+                      : {backgroundColor: 'rgba(255,255,255,0.08)', color: '#d4d4d8'}
+                  }
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            <input
+              type="text"
+              value={fbName}
+              onChange={(e) => setFbName(e.target.value)}
+              placeholder="Your name (optional)"
+              className="w-full rounded-xl bg-white/[0.06] px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none"
+            />
+
+            <input
+              type="text"
+              value={fbContact}
+              onChange={(e) => setFbContact(e.target.value)}
+              placeholder="Telegram / email (optional)"
+              className="w-full rounded-xl bg-white/[0.06] px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none"
+            />
+
+            <textarea
+              rows={3}
+              value={fbMessage}
+              onChange={(e) => setFbMessage(e.target.value)}
+              placeholder="Describe your idea or issue..."
+              className="w-full rounded-xl bg-white/[0.06] px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none"
+            />
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setFeedbackOpen(false)}
+                className="px-3.5 py-2 rounded-full text-xs font-semibold text-zinc-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={fbSending}
+                className="px-4 py-2 rounded-full text-xs font-semibold text-[#080A10] disabled:opacity-60"
+                style={{backgroundColor: accentColor}}
+              >
+                {fbSending ? 'Sending...' : 'Submit'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

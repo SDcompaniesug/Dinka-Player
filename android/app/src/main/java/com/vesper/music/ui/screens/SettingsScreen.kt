@@ -28,9 +28,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -56,8 +60,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vesper.music.BuildConfig
 import com.vesper.music.R
 import com.vesper.music.model.AppSettings
+import com.vesper.music.model.RemoteLinksConfig
+import com.vesper.music.model.RemoteThemeConfig
 import com.vesper.music.model.ThemeStyle
 import com.vesper.music.ui.theme.LocalVesperPalette
 import kotlin.math.roundToInt
@@ -65,16 +72,27 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    remoteThemes: List<RemoteThemeConfig> = emptyList(),
+    remoteLinks: RemoteLinksConfig = RemoteLinksConfig(),
     onUpdateSettings: (AppSettings) -> Unit,
     onPickWallpaper: () -> Unit,
     onClearWallpaper: () -> Unit,
     onRescanLibrary: () -> Unit,
+    onSubmitFeedback: (String, String, String, String, (Boolean, String?) -> Unit) -> Unit = { _, _, _, _, cb ->
+        cb(false, "Unavailable")
+    },
     onBack: () -> Unit
 ) {
     val palette = LocalVesperPalette.current
     val context = LocalContext.current
     var activeInfoDialog by remember { mutableStateOf<String?>(null) }
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showFeedbackDialog by remember { mutableStateOf(false) }
+
+    val activeRemoteTheme = settings.remoteThemeId?.let { rid ->
+        remoteThemes.firstOrNull { it.id == rid || it.slug == rid }
+    }
+    val currentThemeLabel = activeRemoteTheme?.name ?: settings.themeStyle.label
 
     val dialogBgColor = if (palette.isGlass) Color(0xE6182034) else palette.solidSurface
 
@@ -120,7 +138,7 @@ fun SettingsScreen(
                     iconRes = R.drawable.ic_palette,
                     title = "Theme",
                     subtitle = "Choose app look and surface",
-                    trailingValue = settings.themeStyle.label,
+                    trailingValue = currentThemeLabel,
                     onClick = { showThemeDialog = true }
                 )
             }
@@ -316,8 +334,16 @@ fun SettingsScreen(
                 SettingsActionRow(
                     iconRes = R.drawable.ic_info,
                     label = "About",
-                    subtitle = "Version 2.0.0 · Developer AndroidCus",
+                    subtitle = "Version ${BuildConfig.APP_VERSION_NAME} · Developer AndroidCus",
                     onClick = { activeInfoDialog = "about" }
+                )
+            }
+            item {
+                SettingsActionRow(
+                    iconRes = R.drawable.ic_feedback,
+                    label = "Send Feedback",
+                    subtitle = "Report a bug or suggest a feature",
+                    onClick = { showFeedbackDialog = true }
                 )
             }
             item {
@@ -340,11 +366,11 @@ fun SettingsScreen(
                         )
                         val webIntent = Intent(
                             Intent.ACTION_VIEW,
-                            Uri.parse("https://play.google.com/store/apps/details?id=${context.packageName}")
+                            Uri.parse(remoteLinks.rateAppUrl)
                         )
-                        val opened = runCatching { context.startActivity(marketIntent); true }
+                        val opened = runCatching { context.startActivity(webIntent); true }
                             .getOrElse {
-                                runCatching { context.startActivity(webIntent); true }.getOrDefault(false)
+                                runCatching { context.startActivity(marketIntent); true }.getOrDefault(false)
                             }
                         if (!opened) {
                             Toast.makeText(context, "Thanks for supporting Vesper Music!", Toast.LENGTH_SHORT).show()
@@ -362,7 +388,7 @@ fun SettingsScreen(
                             type = "text/plain"
                             putExtra(
                                 Intent.EXTRA_TEXT,
-                                "Listen to lossless offline music with Vesper Music! Contact developer: https://t.me/androidcus"
+                                "${remoteLinks.shareAppText} ${remoteLinks.shareAppUrl}".trim()
                             )
                         }
                         context.startActivity(Intent.createChooser(sendIntent, "Share Vesper Music"))
@@ -372,8 +398,9 @@ fun SettingsScreen(
         }
     }
 
-    // Centered Theme Picker AlertDialog styled like About dialog
+    // Centered Theme Picker AlertDialog styled like About dialog (Built-in + Backend Remote Themes)
     if (showThemeDialog) {
+        val totalCount = ThemeStyle.entries.size + remoteThemes.size
         AlertDialog(
             onDismissRequest = { showThemeDialog = false },
             shape = RoundedCornerShape(28.dp),
@@ -388,7 +415,7 @@ fun SettingsScreen(
                         color = Color.White
                     )
                     Text(
-                        text = "${ThemeStyle.entries.size} visual styles · ${settings.themeStyle.label}",
+                        text = "$totalCount visual styles · $currentThemeLabel",
                         fontSize = 12.sp,
                         color = palette.accent,
                         fontWeight = FontWeight.Medium
@@ -403,8 +430,80 @@ fun SettingsScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    if (remoteThemes.isNotEmpty()) {
+                        Text(
+                            text = "Published Themes",
+                            color = palette.accent,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
+                        )
+                        remoteThemes.forEach { rt ->
+                            val selected = settings.remoteThemeId == rt.id || settings.remoteThemeId == rt.slug
+                            val c1 = parsePreviewHex(rt.bgTopHex, Color(0xFF121829))
+                            val c2 = parsePreviewHex(rt.accentHex, palette.accent)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        if (selected) palette.accent.copy(alpha = 0.16f)
+                                        else Color.White.copy(alpha = 0.04f)
+                                    )
+                                    .clickable {
+                                        onUpdateSettings(settings.copy(remoteThemeId = rt.id))
+                                        showThemeDialog = false
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Brush.linearGradient(listOf(c1, c2)))
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                                ) {
+                                    Text(
+                                        text = rt.name,
+                                        color = if (selected) palette.accent else Color.White,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = rt.subtitle.ifBlank { "Server theme" },
+                                        color = Color(0xFFA1A1AA),
+                                        fontSize = 11.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (selected) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_check_circle),
+                                        contentDescription = "Selected",
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = "Built-in Themes",
+                            color = Color(0xFFA1A1AA),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                        )
+                    }
+
                     ThemeStyle.entries.forEach { style ->
-                        val selected = settings.themeStyle == style
+                        val selected = activeRemoteTheme == null && settings.themeStyle == style
                         val previewColors = themePreviewColors(style, palette.accent)
                         Row(
                             modifier = Modifier
@@ -415,7 +514,7 @@ fun SettingsScreen(
                                     else Color.White.copy(alpha = 0.04f)
                                 )
                                 .clickable {
-                                    onUpdateSettings(settings.copy(themeStyle = style))
+                                    onUpdateSettings(settings.copy(themeStyle = style, remoteThemeId = null))
                                     showThemeDialog = false
                                 }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -461,6 +560,149 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(onClick = { showThemeDialog = false }) {
                     Text("Close", color = palette.accent, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        )
+    }
+
+    if (showFeedbackDialog) {
+        var senderName by remember { mutableStateOf("") }
+        var contact by remember { mutableStateOf("") }
+        var category by remember { mutableStateOf("general") }
+        var message by remember { mutableStateOf("") }
+        var sending by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { if (!sending) showFeedbackDialog = false },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = dialogBgColor,
+            titleContentColor = Color.White,
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Send Feedback",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = "Share ideas or report playback issues",
+                        fontSize = 12.sp,
+                        color = palette.accent
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("general" to "General", "bug" to "Bug", "feature" to "Feature").forEach { (key, label) ->
+                            val active = category == key
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (active) palette.accent.copy(alpha = 0.22f)
+                                        else Color.White.copy(alpha = 0.06f)
+                                    )
+                                    .clickable { category = key }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (active) palette.accent else Color(0xFFD4D4D8),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = senderName,
+                        onValueChange = { senderName = it },
+                        label = { Text("Your Name (optional)") },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = palette.accent,
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.16f),
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedLabelColor = palette.accent,
+                            unfocusedLabelColor = Color(0xFFA1A1AA)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = contact,
+                        onValueChange = { contact = it },
+                        label = { Text("Telegram / Email (optional)") },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = palette.accent,
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.16f),
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedLabelColor = palette.accent,
+                            unfocusedLabelColor = Color(0xFFA1A1AA)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = message,
+                        onValueChange = { message = it },
+                        label = { Text("Message") },
+                        minLines = 3,
+                        maxLines = 5,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = palette.accent,
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.16f),
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedLabelColor = palette.accent,
+                            unfocusedLabelColor = Color(0xFFA1A1AA)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !sending && message.trim().length >= 3,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.accent,
+                        contentColor = Color(0xFF09090B)
+                    ),
+                    onClick = {
+                        sending = true
+                        onSubmitFeedback(senderName, contact, category, message) { ok, err ->
+                            sending = false
+                            if (ok) {
+                                showFeedbackDialog = false
+                                Toast.makeText(context, "Feedback sent! Thank you.", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, err ?: "Could not send feedback", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (sending) "Sending…" else "Submit", fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !sending, onClick = { showFeedbackDialog = false }) {
+                    Text("Cancel", color = Color(0xFFA1A1AA))
                 }
             }
         )
@@ -544,9 +786,11 @@ fun SettingsScreen(
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(Color(0xFF229ED9).copy(alpha = 0.22f))
                                         .clickable {
-                                            context.startActivity(
-                                                Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/androidcus"))
-                                            )
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, Uri.parse(remoteLinks.telegramUrl))
+                                                )
+                                            }
                                         }
                                         .padding(vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -572,9 +816,11 @@ fun SettingsScreen(
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(Color(0xFF25D366).copy(alpha = 0.20f))
                                         .clickable {
-                                            context.startActivity(
-                                                Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/+256708562567"))
-                                            )
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, Uri.parse(remoteLinks.whatsappUrl))
+                                                )
+                                            }
                                         }
                                         .padding(vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -697,6 +943,16 @@ private fun DialogInfoSection(
             fontSize = 13.sp,
             lineHeight = 19.sp
         )
+    }
+}
+
+private fun parsePreviewHex(hex: String, fallback: Color): Color {
+    val clean = hex.trim().removePrefix("#")
+    val value = clean.toLongOrNull(16) ?: return fallback
+    return when (clean.length) {
+        6 -> Color((0xFF000000L or value).toInt())
+        8 -> Color(value.toInt())
+        else -> fallback
     }
 }
 

@@ -1,0 +1,37 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer shield frame -->
+    <path
+        android:fillColor="#141824"
+        android:strokeColor="#E5A478"
+        android:strokeWidth="2.8"
+        android:pathData="M54,23 L78,32 V54 C78,69 67.5,80 54,85 C40.5,80 30,69 30,54 V32 Z" />
+    <!-- Subtle inner accent ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38BDF8"
+        android:strokeAlpha="0.55"
+        android:strokeWidth="1.2"
+        android:pathData="M54,27.5 L73.5,35 V53.5 C73.5,66 64.8,75.4 54,79.8 C43.2,75.4 34.5,66 34.5,53.5 V35 Z" />
+    <!-- Bold Vesper 'V' mark -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E5A478"
+        android:strokeWidth="4.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M41,42 L54,67 L67,42" />
+    <!-- Precision audio pulse bars -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M52.5,36 h3 v7 h-3 z" />
+    <path
+        android:fillColor="#E5A478"
+        android:pathData="M46.5,39 h2.4 v4 h-2.4 z" />
+    <path
+        android:fillColor="#E5A478"
+        android:pathData="M59.1,39 h2.4 v4 h-2.4 z" />
+</vector>

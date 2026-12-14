@@ -1,0 +1,13 @@
+-optimizationpasses 5
+-allowaccessmodification
+-repackageclasses 'va'
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+
+-keep class com.admin.vesper.VesperAdminApplication { *; }
+-keep class com.admin.vesper.MainActivity { *; }
+-keep class com.admin.vesper.BuildConfig { *; }
+-keep class com.admin.vesper.model.** { *; }
+-keep class androidx.core.splashscreen.** { *; }

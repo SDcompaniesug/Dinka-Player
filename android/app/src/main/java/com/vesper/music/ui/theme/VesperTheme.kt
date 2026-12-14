@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vesper.music.model.AppSettings
 import com.vesper.music.model.DynamicColors
+import com.vesper.music.model.RemoteThemeConfig
 import com.vesper.music.model.ThemeStyle
 
 @Immutable
@@ -70,18 +71,47 @@ val LocalVesperPalette = staticCompositionLocalOf {
     )
 }
 
+private fun parseHexColorOr(hex: String, fallback: Color): Color {
+    val clean = hex.trim().removePrefix("#")
+    val value = clean.toLongOrNull(16) ?: return fallback
+    return when (clean.length) {
+        6 -> Color((0xFF000000L or value).toInt())
+        8 -> Color(value.toInt())
+        else -> fallback
+    }
+}
+
 @Composable
 fun VesperMusicTheme(
     settings: AppSettings,
     dynamicColors: DynamicColors,
+    remoteThemes: List<RemoteThemeConfig> = emptyList(),
     content: @Composable () -> Unit
 ) {
     val dynPrimary = Color(dynamicColors.primaryHex)
     val dynSecondary = Color(dynamicColors.secondaryHex)
     val dynSurface = Color(dynamicColors.surfaceTintHex)
 
-    // Strictly ONLY 1 Glassic theme (ThemeStyle.GLASSIC). All other themes are solid/gradient themes.
-    val target = when (settings.themeStyle) {
+    val matchedRemote = settings.remoteThemeId?.let { rid ->
+        remoteThemes.firstOrNull { it.id == rid || it.slug == rid }
+    }
+
+    // Strictly ONLY 1 Glassic theme (ThemeStyle.GLASSIC). All other themes are solid/gradient or backend-defined themes.
+    val target = if (matchedRemote != null) {
+        VesperPalette(
+            backgroundTop = parseHexColorOr(matchedRemote.bgTopHex, Color(0xFF121829)),
+            backgroundMid = parseHexColorOr(matchedRemote.bgMidHex, Color(0xFF090C14)),
+            backgroundBottom = parseHexColorOr(matchedRemote.bgBottomHex, Color(0xFF05060A)),
+            cardSurface = parseHexColorOr(matchedRemote.cardSurfaceHex, Color(0xFF192033)),
+            solidSurface = parseHexColorOr(matchedRemote.solidSurfaceHex, Color(0xFF161C2C)),
+            accent = parseHexColorOr(matchedRemote.accentHex, Color(0xFFE5A478)),
+            accentSecondary = parseHexColorOr(matchedRemote.accentSecondaryHex, Color(0xFF60A5FA)),
+            textPrimary = Color(0xFFF8FAFC),
+            textSecondary = Color(0xFFCBD5E1),
+            isGlass = false,
+            isFullSolid = matchedRemote.isFullSolid
+        )
+    } else when (settings.themeStyle) {
         ThemeStyle.OBSIDIAN -> VesperPalette(
             backgroundTop = Color(0xFF0E111A),
             backgroundMid = Color(0xFF090B11),

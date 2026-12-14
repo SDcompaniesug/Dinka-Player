@@ -2,6 +2,7 @@ package com.vesper.music.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vesper.music.R
 import com.vesper.music.model.AudioTrack
+import com.vesper.music.model.ServerAnnouncement
 import com.vesper.music.model.SortOrder
 import com.vesper.music.ui.components.AlbumArtImage
 import com.vesper.music.ui.components.TrackRowItem
@@ -63,6 +66,9 @@ fun HomeScreen(
     visualizerEnabled: Boolean,
     isPlaying: Boolean,
     sortOrder: SortOrder,
+    announcements: List<ServerAnnouncement> = emptyList(),
+    onDismissAnnouncement: (String) -> Unit = {},
+    onOpenAnnouncementUrl: (String) -> Unit = {},
     onSortChange: (SortOrder) -> Unit,
     onPlayTracks: (List<AudioTrack>, Int) -> Unit,
     onToggleFavorite: (Long) -> Unit,
@@ -139,6 +145,83 @@ fun HomeScreen(
                             topLeft = Offset(x, y),
                             size = Size(barWidth, barHeight),
                             cornerRadius = corner
+                        )
+                    }
+                }
+            }
+        }
+
+        if (announcements.isNotEmpty()) {
+            val topNotice = announcements.first()
+            item(key = "announcement_${topNotice.id}") {
+                val badgeColor = when (topNotice.severity) {
+                    "warning" -> Color(0xFFF59E0B)
+                    "release" -> Color(0xFF4ADE80)
+                    else -> palette.accent
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .vesperGlassCard(16.dp)
+                        .border(
+                            width = 1.dp,
+                            color = badgeColor.copy(alpha = 0.35f),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_campaign),
+                            contentDescription = null,
+                            tint = badgeColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = topNotice.title,
+                            color = palette.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (topNotice.dismissible) {
+                            IconButton(
+                                onClick = { onDismissAnnouncement(topNotice.id) },
+                                modifier = Modifier.size(26.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_close),
+                                    contentDescription = "Dismiss",
+                                    tint = palette.textSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = topNotice.message,
+                        color = palette.textSecondary,
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp
+                    )
+                    if (topNotice.ctaLabel.isNotBlank() && topNotice.ctaUrl.isNotBlank()) {
+                        Text(
+                            text = topNotice.ctaLabel,
+                            color = badgeColor,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(badgeColor.copy(alpha = 0.14f))
+                                .clickable { onOpenAnnouncementUrl(topNotice.ctaUrl) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }
                 }

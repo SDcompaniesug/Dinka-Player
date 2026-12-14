@@ -14,6 +14,13 @@ android {
         versionCode 2
         versionName '2.0.0'
 
+        def backendUrl = project.findProperty('VESPER_BACKEND_URL') ?: 'https://ais-pre-axwtwpq6kl765rizmp3uib-591786903349.us-east1.run.app'
+        def rtdbUrl = project.findProperty('VESPER_RTDB_URL') ?: ''
+        buildConfigField 'String', 'BACKEND_BASE_URL', "\"${backendUrl}\""
+        buildConfigField 'String', 'FIREBASE_RTDB_URL', "\"${rtdbUrl}\""
+        buildConfigField 'int', 'APP_VERSION_CODE', "${versionCode}"
+        buildConfigField 'String', 'APP_VERSION_NAME', "\"${versionName}\""
+
         vectorDrawables {
             useSupportLibrary true
         }
@@ -42,6 +49,7 @@ android {
 
     buildFeatures {
         compose true
+        buildConfig true
     }
 
     composeOptions {

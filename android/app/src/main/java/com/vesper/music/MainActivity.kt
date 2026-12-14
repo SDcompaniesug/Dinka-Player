@@ -43,15 +43,20 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import com.vesper.music.data.ApkDownloadState
+import com.vesper.music.data.ApkUpdater
 import com.vesper.music.data.MediaStoreScanner
 import com.vesper.music.data.PaletteExtractor
 import com.vesper.music.data.PreferencesRepository
+import com.vesper.music.data.VesperRemoteClient
 import com.vesper.music.model.AudioTrack
 import com.vesper.music.model.DynamicColors
 import com.vesper.music.model.HomeTab
 import com.vesper.music.model.LyricLine
+import com.vesper.music.model.ServerAnnouncement
 import com.vesper.music.model.SongMetadataOverride
 import com.vesper.music.model.SortOrder
+import com.vesper.music.model.UpdateGateInfo
 import com.vesper.music.model.UserPlaylist
 import com.vesper.music.player.VesperPlayerController
 import com.vesper.music.ui.components.BottomMiniPlayer
@@ -60,6 +65,7 @@ import com.vesper.music.ui.components.EditSongDialog
 import com.vesper.music.ui.components.FirstLaunchPermissionDialog
 import com.vesper.music.ui.components.SongActionsBottomSheet
 import com.vesper.music.ui.components.TopBarHeader
+import com.vesper.music.ui.components.UpdateGateOverlay
 import com.vesper.music.ui.components.VesperSplashOverlay
 import com.vesper.music.ui.components.formatDurationMs
 import com.vesper.music.ui.screens.GroupedLibraryScreen
@@ -122,6 +128,19 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
     var editTargetTrack by remember { mutableStateOf<AudioTrack?>(null) }
     var detailsTargetTrack by remember { mutableStateOf<AudioTrack?>(null) }
 
+    // Server-enforced update gate + remote config state (Neon is source of truth; RTDB syncs in real time)
+    val deviceId = remember { repo.getOrCreateDeviceId() }
+    var rtdbUrl by remember { mutableStateOf(repo.loadCachedRtdbUrl()) }
+    var isUpdateBlocked by remember { mutableStateOf(repo.isServerGateLockedOffline()) }
+    var serverUpdateInfo by remember { mutableStateOf(repo.loadCachedUpdateGateInfo()) }
+    var optionalUpdateDismissed by remember { mutableStateOf(false) }
+    var remoteThemes by remember { mutableStateOf(repo.loadRemoteThemes()) }
+    var remoteLinks by remember { mutableStateOf(repo.loadRemoteLinks()) }
+    var announcements by remember { mutableStateOf<List<ServerAnnouncement>>(emptyList()) }
+    var dismissedAnnouncementIds by remember { mutableStateOf(repo.loadDismissedAnnouncementIds()) }
+
+    val apkDownloadState by ApkUpdater.state.collectAsState()
+
     val currentTrack by playerController.currentTrack.collectAsState()
     val isPlaying by playerController.isPlaying.collectAsState()
     val positionMs by playerController.positionMs.collectAsState()
@@ -130,6 +149,46 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
     val repeatMode by playerController.repeatMode.collectAsState()
     val spectrumBars by playerController.spectrumBars.collectAsState()
     val sleepRemaining by playerController.sleepRemainingMinutes.collectAsState()
+
+    fun syncWithServer() {
+        scope.launch {
+            VesperRemoteClient.uploadPendingCrashIfAny(context)
+            VesperRemoteClient.bootstrap(context, deviceId).onSuccess { result ->
+                if (result.rtdbUrl.isNotBlank()) {
+                    rtdbUrl = result.rtdbUrl
+                }
+                repo.saveServerGateState(result.blocked, result.updateConfig, result.rtdbUrl)
+                serverUpdateInfo = result.updateConfig
+
+                if (result.blocked) {
+                    isUpdateBlocked = true
+                    optionalUpdateDismissed = false
+                    playerController.pause()
+                } else {
+                    if (isUpdateBlocked) {
+                        ApkUpdater.reset()
+                    }
+                    isUpdateBlocked = false
+                    remoteThemes = result.remoteThemes
+                    repo.saveRemoteThemes(result.remoteThemes)
+                    remoteLinks = result.links
+                    repo.saveRemoteLinks(result.links)
+                    announcements = result.announcements
+                    if (!result.updateAvailable) {
+                        optionalUpdateDismissed = false
+                    }
+                    // If currently selected remote theme was removed/disabled by admin, cleanly revert
+                    if (settings.remoteThemeId != null &&
+                        result.remoteThemes.none { it.id == settings.remoteThemeId || it.slug == settings.remoteThemeId }
+                    ) {
+                        val reverted = settings.copy(remoteThemeId = null)
+                        settings = reverted
+                        repo.saveSettings(reverted)
+                    }
+                }
+            }
+        }
+    }
 
     fun hasAudioPermission(): Boolean {
         val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -203,13 +262,14 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
         }
     }
 
-    // Connect Media3 controller & check audio + notification permissions
+    // Connect Media3 controller & check audio + notification permissions + initial server bootstrap
     LaunchedEffect(Unit) {
         playerController.connect { newTrack ->
             repo.pushRecentTrackId(newTrack.id)
             recentIds = repo.loadRecentTrackIds()
         }
         playerController.setCrossfadeSeconds(settings.crossfadeSeconds)
+        syncWithServer()
 
         delay(1000L)
         showSplash = false
@@ -228,12 +288,31 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
         }
     }
 
+    // Real-time Firebase RTDB / Backend SSE connection so Force Update or Cancel Update reflects immediately
+    LaunchedEffect(rtdbUrl) {
+        VesperRemoteClient.observeRealtimeSignals(rtdbUrl = rtdbUrl) {
+            syncWithServer()
+        }
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && showPermissionDialog && hasAudioPermission()) {
-                repo.markFirstLaunchPermissionAsked()
-                showPermissionDialog = false
-                scanLibrary()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                syncWithServer()
+                if (showPermissionDialog && hasAudioPermission()) {
+                    repo.markFirstLaunchPermissionAsked()
+                    showPermissionDialog = false
+                    scanLibrary()
+                }
+                val dlState = ApkUpdater.state.value
+                if (dlState is ApkDownloadState.ReadyToInstall && dlState.needsUnknownSourcesPermission) {
+                    val canInstall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        context.packageManager.canRequestPackageInstalls()
+                    } else true
+                    if (canInstall) {
+                        ApkUpdater.launchPackageInstaller(context, dlState.apkFile)
+                    }
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -294,12 +373,22 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
         sortedAndFilteredTracks.filter { it.id in favoriteIds }
     }
 
-    VesperMusicTheme(settings = settings, dynamicColors = dynamicColors) {
+    val visibleAnnouncements = remember(announcements, dismissedAnnouncementIds) {
+        announcements.filterNot { it.dismissible && it.id in dismissedAnnouncementIds }
+    }
+
+    VesperMusicTheme(
+        settings = settings,
+        dynamicColors = dynamicColors,
+        remoteThemes = remoteThemes
+    ) {
         VesperBackdrop(settings = settings, wallpaperBitmap = wallpaperBitmap) {
             when (activeScreen) {
                 ActiveScreen.SETTINGS -> {
                     SettingsScreen(
                         settings = settings,
+                        remoteThemes = remoteThemes,
+                        remoteLinks = remoteLinks,
                         onUpdateSettings = { next ->
                             settings = next
                             repo.saveSettings(next)
@@ -317,6 +406,12 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
                             repo.saveHiddenTrackIds(emptySet())
                             scanLibrary()
                             Toast.makeText(context, "Library rescanned", Toast.LENGTH_SHORT).show()
+                        },
+                        onSubmitFeedback = { sender, contact, cat, msg, cb ->
+                            scope.launch {
+                                val res = VesperRemoteClient.submitFeedback(sender, contact, cat, msg)
+                                cb(res.isSuccess, res.exceptionOrNull()?.message)
+                            }
                         },
                         onBack = { activeScreen = ActiveScreen.LIBRARY }
                     )
@@ -391,6 +486,16 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
                                         visualizerEnabled = settings.visualizerEnabled,
                                         isPlaying = isPlaying,
                                         sortOrder = settings.librarySort,
+                                        announcements = visibleAnnouncements,
+                                        onDismissAnnouncement = { annId ->
+                                            repo.dismissAnnouncement(annId)
+                                            dismissedAnnouncementIds = repo.loadDismissedAnnouncementIds()
+                                        },
+                                        onOpenAnnouncementUrl = { urlStr ->
+                                            runCatching {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(urlStr)))
+                                            }
+                                        },
                                         onSortChange = { order ->
                                             val next = settings.copy(librarySort = order)
                                             settings = next
@@ -662,6 +767,49 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
                     },
                     confirmButton = {
                         TextButton(onClick = { playlistTargetTrack = null }) { Text("Close") }
+                    }
+                )
+            }
+
+            val updateCfg = serverUpdateInfo
+            val showOptionalUpdate = updateCfg != null &&
+                updateCfg.updateEnabled &&
+                !isUpdateBlocked &&
+                !optionalUpdateDismissed &&
+                BuildConfig.APP_VERSION_CODE < updateCfg.latestVersionCode
+
+            val activeGateInfo = updateCfg ?: UpdateGateInfo(
+                updateEnabled = isUpdateBlocked,
+                forceUpdate = isUpdateBlocked
+            )
+
+            if (isUpdateBlocked || showOptionalUpdate) {
+                UpdateGateOverlay(
+                    info = activeGateInfo,
+                    isForced = isUpdateBlocked,
+                    downloadState = apkDownloadState,
+                    onStartDownload = {
+                        scope.launch {
+                            ApkUpdater.downloadAndAutoInstall(
+                                context = context,
+                                downloadUrl = activeGateInfo.apkDownloadUrl,
+                                expectedSha256 = activeGateInfo.apkSha256
+                            )
+                        }
+                    },
+                    onInstallReadyApk = {
+                        val ready = apkDownloadState as? ApkDownloadState.ReadyToInstall
+                        if (ready != null) {
+                            ApkUpdater.launchPackageInstaller(context, ready.apkFile)
+                        }
+                    },
+                    onOpenUnknownSources = {
+                        ApkUpdater.openUnknownSourcesSettings(context)
+                    },
+                    onDismissOptional = {
+                        if (!isUpdateBlocked) {
+                            optionalUpdateDismissed = true
+                        }
                     }
                 )
             }

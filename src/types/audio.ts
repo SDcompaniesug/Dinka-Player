@@ -94,6 +94,7 @@ export interface DynamicPalette {
 
 export interface AudioEngineSettings {
   themeStyle: ThemeStyle;
+  remoteThemeId?: string | null;
   dynamicColorsEnabled: boolean;
   wallpaperBlur: number; // px (0 - 40)
   wallpaperDim: number; // alpha (0.2 - 0.85)
@@ -119,4 +120,129 @@ export interface StorageQuotaInfo {
   usageBytes: number;
   quotaBytes: number;
   cachedTracksCount: number;
+}
+
+export interface UpdateConfig {
+  updateEnabled: boolean;
+  forceUpdate: boolean;
+  latestVersionCode: number;
+  latestVersionName: string;
+  minSupportedVersionCode: number;
+  apkDownloadUrl: string;
+  apkSha256: string;
+  changelog: string;
+  updatedAt: number;
+}
+
+export interface RemoteTheme {
+  id: string;
+  slug: string;
+  name: string;
+  subtitle: string;
+  bgTop: string;
+  bgMid: string;
+  bgBottom: string;
+  cardSurface: string;
+  solidSurface: string;
+  accent: string;
+  accentSecondary: string;
+  isFullSolid: boolean;
+  enabled: boolean;
+  sortOrder: number;
+  updatedAt: number;
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  message: string;
+  severity: 'info' | 'release' | 'warning';
+  ctaLabel: string;
+  ctaUrl: string;
+  dismissible: boolean;
+  active: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AppLinksConfig {
+  rateAppUrl: string;
+  shareAppText: string;
+  shareAppUrl: string;
+  telegramUrl: string;
+  whatsappUrl: string;
+  updatedAt: number;
+}
+
+export interface CrashReportItem {
+  id: string;
+  appVersion: string;
+  versionCode: number;
+  deviceModel: string;
+  androidVersion: string;
+  sdkInt: number;
+  stackTrace: string;
+  resolved: boolean;
+  createdAt: number;
+}
+
+export interface FeedbackItem {
+  id: string;
+  senderName: string;
+  contact: string;
+  category: 'bug' | 'feature' | 'general';
+  message: string;
+  appVersion: string;
+  deviceModel: string;
+  status: 'new' | 'reviewed' | 'resolved';
+  createdAt: number;
+}
+
+export interface AuditLogItem {
+  id: string;
+  action: string;
+  summary: string;
+  createdAt: number;
+}
+
+export interface PublicRuntimeSnapshot {
+  revision: number;
+  updateConfig: UpdateConfig;
+  remoteThemes: RemoteTheme[];
+  announcements: Announcement[];
+  links: AppLinksConfig;
+}
+
+export interface ClientBootstrapResult {
+  allowed: boolean;
+  blocked: boolean;
+  updateAvailable: boolean;
+  revision: number;
+  rtdbUrl: string | null;
+  updateConfig: UpdateConfig;
+  remoteThemes: RemoteTheme[];
+  announcements: Announcement[];
+  links: AppLinksConfig;
+}
+
+export interface AdminAuthStatus {
+  mode: 'env' | 'claimed' | 'unclaimed';
+  configured: boolean;
+  storage: 'neon' | 'local-preview';
+  firebaseRtdbConfigured: boolean;
+  rtdbUrl: string | null;
+}
+
+export interface AdminOverview {
+  revision: number;
+  storage: 'neon' | 'local-preview';
+  firebaseRtdbConfigured: boolean;
+  rtdbUrl: string | null;
+  updateConfig: UpdateConfig;
+  remoteThemes: RemoteTheme[];
+  announcements: Announcement[];
+  links: AppLinksConfig;
+  crashReports: CrashReportItem[];
+  feedback: FeedbackItem[];
+  auditLogs: AuditLogItem[];
 }

@@ -1,11 +1,13 @@
 import React, {useMemo, useState} from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
   ArrowUpDown,
   Disc3,
   Download,
+  ExternalLink,
   FileAudio,
   Folder,
   Heart,
@@ -13,6 +15,7 @@ import {
   LayoutGrid,
   List,
   ListPlus,
+  Megaphone,
   MoreVertical,
   Pencil,
   Play,
@@ -21,7 +24,13 @@ import {
   X,
 } from 'lucide-react';
 import {formatDuration} from '../lib/audioMetadata';
-import type {HomeTab, Playlist, SortOrder, Track} from '../types/audio';
+import type {
+  Announcement,
+  HomeTab,
+  Playlist,
+  SortOrder,
+  Track,
+} from '../types/audio';
 import {AudioVisualizerCanvas} from './AudioVisualizerCanvas';
 
 interface LibraryPanelProps {
@@ -44,6 +53,9 @@ interface LibraryPanelProps {
   softGridStyle: string;
   isGlass: boolean;
   solidSurfaceColor: string;
+  announcements?: Announcement[];
+  dismissedAnnouncementIds?: string[];
+  onDismissAnnouncement?: (id: string) => void;
   onSortChange: (order: SortOrder) => void;
   onToggleFoldersView: () => void;
   onToggleArtistsView: () => void;
@@ -93,6 +105,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   softGridStyle,
   isGlass,
   solidSurfaceColor,
+  announcements = [],
+  dismissedAnnouncementIds = [],
+  onDismissAnnouncement,
   onSortChange,
   onToggleFoldersView,
   onToggleArtistsView,
@@ -383,6 +398,64 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               />
             </div>
           )}
+
+          {/* Active Server Announcements */}
+          {announcements
+            .filter((a) => a.active && !dismissedAnnouncementIds.includes(a.id))
+            .map((notice) => {
+              const toneColor =
+                notice.severity === 'warning' ? '#FB7185' : accentColor;
+              return (
+                <div
+                  key={notice.id}
+                  className={`rounded-2xl p-3.5 border border-white/10 space-y-1.5 ${cardClass}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {notice.severity === 'warning' ? (
+                        <AlertTriangle
+                          className="w-4 h-4 shrink-0"
+                          style={{color: toneColor}}
+                        />
+                      ) : (
+                        <Megaphone
+                          className="w-4 h-4 shrink-0"
+                          style={{color: toneColor}}
+                        />
+                      )}
+                      <span className="text-sm font-semibold text-white truncate">
+                        {notice.title}
+                      </span>
+                    </div>
+                    {notice.dismissible && onDismissAnnouncement && (
+                      <button
+                        type="button"
+                        onClick={() => onDismissAnnouncement(notice.id)}
+                        aria-label="Dismiss announcement"
+                        className="p-1 rounded-lg text-zinc-400 hover:text-white"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-xs text-zinc-300 leading-relaxed">
+                    {notice.message}
+                  </p>
+                  {notice.ctaLabel && notice.ctaUrl && (
+                    <a
+                      href={notice.ctaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold pt-0.5 hover:underline"
+                      style={{color: toneColor}}
+                    >
+                      <span>{notice.ctaLabel}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              );
+            })}
 
           {/* Recently Played Horizontal Strip */}
           {recentTracks.length > 0 && (

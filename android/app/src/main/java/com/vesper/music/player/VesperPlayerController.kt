@@ -329,6 +329,10 @@ class VesperPlayerController(
         if (ctrl.isPlaying) ctrl.pause() else ctrl.play()
     }
 
+    fun pause() {
+        controller?.pause()
+    }
+
     fun seekTo(ms: Long) {
         controller?.seekTo(ms.coerceAtLeast(0L))
         _positionMs.value = ms.coerceAtLeast(0L)

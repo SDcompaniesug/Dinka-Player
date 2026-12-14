@@ -90,7 +90,8 @@ data class AppSettings(
     val librarySort: SortOrder = SortOrder.DATE_DESC,
     val foldersGridView: Boolean = true,
     val artistsGridView: Boolean = true,
-    val albumsGridView: Boolean = true
+    val albumsGridView: Boolean = true,
+    val remoteThemeId: String? = null
 )
 
 data class DynamicColors(
@@ -98,3 +99,63 @@ data class DynamicColors(
     val secondaryHex: Int,
     val surfaceTintHex: Int
 )
+
+data class RemoteThemeConfig(
+    val id: String,
+    val slug: String,
+    val name: String,
+    val subtitle: String,
+    val bgTopHex: String,
+    val bgMidHex: String,
+    val bgBottomHex: String,
+    val cardSurfaceHex: String,
+    val solidSurfaceHex: String,
+    val accentHex: String,
+    val accentSecondaryHex: String,
+    val isFullSolid: Boolean
+)
+
+data class UpdateGateInfo(
+    val updateEnabled: Boolean = false,
+    val forceUpdate: Boolean = false,
+    val latestVersionCode: Int = 2,
+    val latestVersionName: String = "2.0.0",
+    val minSupportedVersionCode: Int = 1,
+    val apkDownloadUrl: String = "",
+    val apkSha256: String = "",
+    val changelog: String = "",
+    val updatedAt: Long = 0L
+)
+
+data class ServerAnnouncement(
+    val id: String,
+    val title: String,
+    val message: String,
+    val severity: String = "info",
+    val ctaLabel: String = "",
+    val ctaUrl: String = "",
+    val dismissible: Boolean = true,
+    val updatedAt: Long = 0L
+)
+
+data class RemoteLinksConfig(
+    val rateAppUrl: String = "https://play.google.com/store/apps/details?id=com.vesper.music",
+    val shareAppText: String = "Listen to lossless offline music with Vesper Music!",
+    val shareAppUrl: String = "https://t.me/androidcus",
+    val telegramUrl: String = "https://t.me/androidcus",
+    val whatsappUrl: String = "https://wa.me/+256708562567"
+)
+
+data class ServerBootstrapResult(
+    val allowed: Boolean,
+    val blocked: Boolean,
+    val updateAvailable: Boolean,
+    val sessionGrant: String?,
+    val revision: Long,
+    val rtdbUrl: String,
+    val updateConfig: UpdateGateInfo,
+    val remoteThemes: List<RemoteThemeConfig>,
+    val announcements: List<ServerAnnouncement>,
+    val links: RemoteLinksConfig
+)
+

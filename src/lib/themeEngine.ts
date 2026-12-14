@@ -1,4 +1,4 @@
-import type {DynamicPalette, ThemeStyle} from '../types/audio';
+import type {DynamicPalette, RemoteTheme, ThemeStyle} from '../types/audio';
 
 export interface ThemeMeta {
   id: ThemeStyle;
@@ -110,7 +110,33 @@ export function resolveThemeTokens(
   themeStyle: ThemeStyle,
   dynamicColorsEnabled: boolean,
   dynamic: DynamicPalette,
+  activeRemoteTheme?: RemoteTheme | null,
 ): ResolvedThemeTokens {
+  if (activeRemoteTheme && activeRemoteTheme.enabled) {
+    const remoteAccent = dynamicColorsEnabled
+      ? dynamic.primary
+      : activeRemoteTheme.accent;
+    const remoteSecondary = dynamicColorsEnabled
+      ? dynamic.secondary
+      : activeRemoteTheme.accentSecondary;
+    return {
+      backgroundGradient: activeRemoteTheme.isFullSolid
+        ? activeRemoteTheme.bgTop
+        : `radial-gradient(ellipse 85% 24% at 50% 0%, ${remoteAccent}22 0%, transparent 70%), linear-gradient(180deg, ${activeRemoteTheme.bgTop} 0%, ${activeRemoteTheme.bgMid} 48%, ${activeRemoteTheme.bgBottom} 100%)`,
+      cardClass: 'bg-white/[0.06]',
+      softGridStyle: activeRemoteTheme.isFullSolid
+        ? activeRemoteTheme.solidSurface
+        : `linear-gradient(180deg, ${remoteAccent}14 0%, ${activeRemoteTheme.cardSurface}99 100%)`,
+      miniPlayerStyle: activeRemoteTheme.isFullSolid
+        ? activeRemoteTheme.solidSurface
+        : `linear-gradient(135deg, ${activeRemoteTheme.cardSurface} 0%, ${activeRemoteTheme.bgBottom} 100%)`,
+      solidSurfaceColor: activeRemoteTheme.solidSurface,
+      accent: remoteAccent,
+      accentSecondary: remoteSecondary,
+      isGlass: false,
+    };
+  }
+
   const accent = dynamicColorsEnabled ? dynamic.primary : '#E5A478';
   const accentSecondary = dynamicColorsEnabled ? dynamic.secondary : '#C9785C';
 

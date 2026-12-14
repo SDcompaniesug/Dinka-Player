@@ -18,6 +18,7 @@ interface StoredTrackRecord {
 
 export const DEFAULT_SETTINGS: AudioEngineSettings = {
   themeStyle: 'solid-pitch',
+  remoteThemeId: null,
   dynamicColorsEnabled: true,
   wallpaperBlur: 24,
   wallpaperDim: 0.55,

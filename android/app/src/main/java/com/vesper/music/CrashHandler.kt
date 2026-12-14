@@ -14,6 +14,7 @@ import kotlin.system.exitProcess
 object CrashHandler {
     private const val PREFS_NAME = "vesper_crash_prefs"
     private const val KEY_LAST_CRASH = "last_crash_log"
+    private const val KEY_PENDING_CRASH = "pending_crash_log"
     const val EXTRA_CRASH_LOG = "extra_crash_log"
 
     @Volatile
@@ -30,6 +31,7 @@ object CrashHandler {
                 app.getSharedPreferences(PREFS_NAME, Application.MODE_PRIVATE)
                     .edit()
                     .putString(KEY_LAST_CRASH, report)
+                    .putString(KEY_PENDING_CRASH, report)
                     .commit()
             }
 
@@ -57,6 +59,17 @@ object CrashHandler {
     fun getLastCrashLog(app: Application): String? =
         app.getSharedPreferences(PREFS_NAME, Application.MODE_PRIVATE)
             .getString(KEY_LAST_CRASH, null)
+
+    fun getPendingCrashLog(context: android.content.Context): String? =
+        context.getSharedPreferences(PREFS_NAME, Application.MODE_PRIVATE)
+            .getString(KEY_PENDING_CRASH, null)
+
+    fun clearPendingCrashLog(context: android.content.Context) {
+        context.getSharedPreferences(PREFS_NAME, Application.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_PENDING_CRASH)
+            .apply()
+    }
 
     private fun buildCrashReport(app: Application, threadName: String, throwable: Throwable): String {
         val sw = StringWriter()

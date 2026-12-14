@@ -8,12 +8,14 @@ import {
   SkipForward,
   X,
 } from 'lucide-react';
+import {AdminConsoleModal} from './components/AdminConsoleModal';
 import {FirstLaunchPermissionDialog} from './components/FirstLaunchPermissionDialog';
 import {LibraryPanel} from './components/LibraryPanel';
 import {NowPlayingView} from './components/NowPlayingView';
 import {SettingsView} from './components/SettingsView';
 import {SplashScreenOverlay} from './components/SplashScreenOverlay';
 import {TrackTagModal} from './components/TrackTagModal';
+import {UpdateGateModal} from './components/UpdateGateModal';
 import {
   checkNativeAudioPermission,
   collectAudioAndLrcFromDirectory,
@@ -50,18 +52,27 @@ import {
   updateTrackMetadataInDb,
 } from './lib/storageDb';
 import {
+  DEFAULT_APP_LINKS,
+  bootstrapClient,
+  subscribeClientStream,
+} from './lib/backendApi';
+import {
   DEFAULT_DYNAMIC_PALETTE,
   extractDynamicPalette,
   resolveThemeTokens,
 } from './lib/themeEngine';
 import type {
+  Announcement,
+  AppLinksConfig,
   AudioEngineSettings,
   DynamicPalette,
   HomeTab,
   LyricsData,
   Playlist,
+  RemoteTheme,
   RepeatMode,
   Track,
+  UpdateConfig,
 } from './types/audio';
 
 type ActiveScreen = 'library' | 'now_playing' | 'settings';
@@ -77,6 +88,10 @@ const HOME_TABS: {id: HomeTab; label: string}[] = [
 ];
 
 const FIRST_LAUNCH_PERM_KEY = 'vesper_first_launch_perm_asked';
+const WEB_APP_VERSION_CODE = 200;
+const GATE_LOCK_KEY = 'vesper_server_gate_blocked';
+const GATE_MIN_CODE_KEY = 'vesper_server_gate_min_code';
+const DISMISSED_NOTICES_KEY = 'vesper_dismissed_announcements';
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
@@ -120,6 +135,36 @@ export default function App() {
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
   const [sleepEndOfTrack, setSleepEndOfTrack] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const [remoteThemes, setRemoteThemes] = useState<RemoteTheme[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [appLinks, setAppLinks] = useState<AppLinksConfig>(DEFAULT_APP_LINKS);
+  const [dismissedNoticeIds, setDismissedNoticeIds] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(DISMISSED_NOTICES_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [updateConfig, setUpdateConfig] = useState<UpdateConfig | null>(null);
+  const [serverBlocked, setServerBlocked] = useState<boolean>(() => {
+    try {
+      const locked = window.localStorage.getItem(GATE_LOCK_KEY) === 'true';
+      const minCode = Number(window.localStorage.getItem(GATE_MIN_CODE_KEY) || 0);
+      return locked && WEB_APP_VERSION_CODE < minCode;
+    } catch {
+      return false;
+    }
+  });
+  const [optionalDismissedVersion, setOptionalDismissedVersion] = useState<number>(0);
+  const [adminModalOpen, setAdminModalOpen] = useState<boolean>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('admin') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   const queueRef = useRef<Track[]>(queue);
   const currentTrackIdRef = useRef<string | null>(currentTrackId);
@@ -169,14 +214,30 @@ export default function App() {
     };
   }, [currentTrack?.coverArtUrl, wallpaperUrl, settings.dynamicColorsEnabled]);
 
+  const activeRemoteTheme = useMemo(
+    () =>
+      settings.remoteThemeId
+        ? remoteThemes.find(
+            (t) => t.id === settings.remoteThemeId && t.enabled,
+          ) || null
+        : null,
+    [remoteThemes, settings.remoteThemeId],
+  );
+
   const themeTokens = useMemo(
     () =>
       resolveThemeTokens(
         settings.themeStyle,
         settings.dynamicColorsEnabled,
         dynamicPalette,
+        activeRemoteTheme,
       ),
-    [settings.themeStyle, settings.dynamicColorsEnabled, dynamicPalette],
+    [
+      settings.themeStyle,
+      settings.dynamicColorsEnabled,
+      dynamicPalette,
+      activeRemoteTheme,
+    ],
   );
 
   const getAdjacentTrack = useCallback((dir: 1 | -1): Track | null => {
@@ -408,6 +469,70 @@ export default function App() {
 
     return () => {
       mounted = false;
+    };
+  }, []);
+
+  // Server-enforced Neon bootstrap + live SSE sync bridge
+  useEffect(() => {
+    let active = true;
+
+    const applyUpdatePolicy = (cfg: UpdateConfig, forcedByServer?: boolean) => {
+      const needsUpdate =
+        cfg.updateEnabled && WEB_APP_VERSION_CODE < cfg.latestVersionCode;
+      const isForced =
+        Boolean(forcedByServer) ||
+        (cfg.updateEnabled &&
+          cfg.forceUpdate &&
+          WEB_APP_VERSION_CODE < cfg.minSupportedVersionCode);
+
+      setUpdateConfig(cfg);
+      setServerBlocked(isForced);
+      try {
+        window.localStorage.setItem(GATE_LOCK_KEY, String(isForced));
+        window.localStorage.setItem(
+          GATE_MIN_CODE_KEY,
+          String(cfg.minSupportedVersionCode),
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+      if (isForced) {
+        audioEngine.pause();
+        setIsPlaying(false);
+      } else if (!needsUpdate) {
+        setOptionalDismissedVersion(0);
+      }
+    };
+
+    const runBootstrap = async () => {
+      const res = await bootstrapClient(WEB_APP_VERSION_CODE);
+      if (!active || !res) return;
+      applyUpdatePolicy(res.updateConfig, res.blocked);
+      if (!res.blocked) {
+        setRemoteThemes(res.remoteThemes);
+        setAnnouncements(res.announcements);
+        setAppLinks(res.links);
+      }
+    };
+
+    void runBootstrap();
+    const unsub = subscribeClientStream((snapshot) => {
+      if (!active) return;
+      const isForced =
+        snapshot.updateConfig.updateEnabled &&
+        snapshot.updateConfig.forceUpdate &&
+        WEB_APP_VERSION_CODE < snapshot.updateConfig.minSupportedVersionCode;
+      applyUpdatePolicy(snapshot.updateConfig, isForced);
+      if (!isForced) {
+        setRemoteThemes(snapshot.remoteThemes || []);
+        setAnnouncements(snapshot.announcements || []);
+        if (snapshot.links) setAppLinks(snapshot.links);
+      }
+    });
+
+    return () => {
+      active = false;
+      unsub();
     };
   }, []);
 
@@ -854,11 +979,14 @@ export default function App() {
             accentColor={themeTokens.accent}
             isGlass={themeTokens.isGlass}
             solidSurfaceColor={themeTokens.solidSurfaceColor}
+            remoteThemes={remoteThemes}
+            appLinks={appLinks}
             onUpdateSettings={handleUpdateSettings}
             onSelectWallpaperFile={(f) => void handleSelectWallpaperFile(f)}
             onClearWallpaper={() => void handleClearWallpaper()}
             onRescanLibrary={() => void handleRescanLibrary()}
             onShowToast={showToast}
+            onOpenAdminConsole={() => setAdminModalOpen(true)}
             onBack={() => setScreen('library')}
           />
         )}
@@ -1028,6 +1156,22 @@ export default function App() {
                 softGridStyle={themeTokens.softGridStyle}
                 isGlass={themeTokens.isGlass}
                 solidSurfaceColor={themeTokens.solidSurfaceColor}
+                announcements={announcements}
+                dismissedAnnouncementIds={dismissedNoticeIds}
+                onDismissAnnouncement={(id) => {
+                  setDismissedNoticeIds((prev) => {
+                    const next = prev.includes(id) ? prev : [...prev, id];
+                    try {
+                      window.localStorage.setItem(
+                        DISMISSED_NOTICES_KEY,
+                        JSON.stringify(next),
+                      );
+                    } catch {
+                      // Ignore
+                    }
+                    return next;
+                  });
+                }}
                 onSortChange={(order) =>
                   handleUpdateSettings({...settings, librarySort: order})
                 }
@@ -1175,6 +1319,48 @@ export default function App() {
         onToggleTrackInPlaylist={(plId, trId) =>
           void handleToggleTrackInPlaylist(plId, trId)
         }
+      />
+
+      <UpdateGateModal
+        visible={
+          !adminModalOpen &&
+          Boolean(
+            updateConfig &&
+              (serverBlocked ||
+                (updateConfig.updateEnabled &&
+                  WEB_APP_VERSION_CODE < updateConfig.latestVersionCode &&
+                  optionalDismissedVersion !== updateConfig.latestVersionCode)),
+          )
+        }
+        updateConfig={
+          serverBlocked && !updateConfig
+            ? {
+                updateEnabled: true,
+                forceUpdate: true,
+                latestVersionCode: WEB_APP_VERSION_CODE + 1,
+                latestVersionName: 'New Release',
+                minSupportedVersionCode: WEB_APP_VERSION_CODE + 1,
+                apkDownloadUrl: '',
+                apkSha256: '',
+                changelog:
+                  'This build is no longer active. Connect to the internet or download the official Vesper Music update.',
+                updatedAt: Date.now(),
+              }
+            : updateConfig
+        }
+        accentColor={themeTokens.accent}
+        onDismissOptional={() => {
+          if (updateConfig && !updateConfig.forceUpdate && !serverBlocked) {
+            setOptionalDismissedVersion(updateConfig.latestVersionCode);
+          }
+        }}
+      />
+
+      <AdminConsoleModal
+        visible={adminModalOpen}
+        accentColor={themeTokens.accent}
+        onClose={() => setAdminModalOpen(false)}
+        onShowToast={showToast}
       />
 
       {toastMessage && (
