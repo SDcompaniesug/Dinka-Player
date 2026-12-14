@@ -317,8 +317,8 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
         </div>
       </header>
 
-      {/* Artwork balanced vertically below top bar */}
-      <div className="flex-1 flex items-center justify-center py-3 min-h-0">
+      {/* Artwork lifted slightly closer to top bar */}
+      <div className="flex-1 flex items-start justify-center pt-5 min-h-0">
         {showLyrics ? (
           <div
             className={`w-full max-w-[350px] aspect-square rounded-[22px] p-4 overflow-y-auto ${cardClass}`}
@@ -357,32 +357,32 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
         )}
       </div>
 
-      {/* Bottom Track Info (Only title animates; artist stays fixed), Seek Bar & 5-Button Transport */}
-      <div className="mt-3 pb-3 space-y-3.5">
-        <div className="flex items-center gap-3">
-          <div className="flex-1 min-w-0 overflow-hidden space-y-0.5">
-            <div className="overflow-hidden">
-              <div className="vesper-marquee-track font-display text-[22px] font-semibold text-white">
+      {/* Bottom Track Info (Song name & heart icon aligned on exact same row; artist fixed below), Seek Bar & Transport */}
+      <div className="mt-4 pb-6 space-y-3.5">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-3">
+            <div className="flex-1 min-w-0 overflow-hidden">
+              <div className="vesper-marquee-track font-display text-[22px] font-semibold text-white leading-tight">
                 <span className="pr-12">{track.title}</span>
                 <span className="pr-12" aria-hidden="true">
                   {track.title}
                 </span>
               </div>
             </div>
-            <div className="text-sm text-zinc-300 truncate">{track.artist}</div>
-          </div>
 
-          <button
-            type="button"
-            onClick={onToggleFavorite}
-            aria-label={track.favorite ? 'Remove favorite' : 'Favorite'}
-            className="w-10 h-10 -mr-1.5 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors shrink-0"
-            style={{color: track.favorite ? accentColor : 'rgba(255,255,255,0.85)'}}
-          >
-            <Heart
-              className={`w-6 h-6 ${track.favorite ? 'fill-current' : ''}`}
-            />
-          </button>
+            <button
+              type="button"
+              onClick={onToggleFavorite}
+              aria-label={track.favorite ? 'Remove favorite' : 'Favorite'}
+              className="w-9 h-9 -mr-1.5 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors shrink-0"
+              style={{color: track.favorite ? accentColor : 'rgba(255,255,255,0.85)'}}
+            >
+              <Heart
+                className={`w-6 h-6 ${track.favorite ? 'fill-current' : ''}`}
+              />
+            </button>
+          </div>
+          <div className="text-sm text-zinc-300 truncate">{track.artist}</div>
         </div>
 
         <div className="space-y-1.5">

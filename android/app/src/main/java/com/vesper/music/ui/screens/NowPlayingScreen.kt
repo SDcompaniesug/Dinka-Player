@@ -196,215 +196,235 @@ fun NowPlayingScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Balanced artwork placement: extends slightly lower below top bar and reduces excess bottom void
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
-            contentAlignment = Alignment.Center
+                .weight(1f)
         ) {
-            val squareSize = minOf(maxWidth, maxHeight)
-            if (showLyricsOverlay) {
+            val controlsEst = 236.dp
+            val slack = (maxHeight - maxWidth - controlsEst).coerceAtLeast(12.dp)
+            val topGap = minOf(26.dp, slack * 0.30f)
+            val bottomGap = minOf(36.dp, slack * 0.40f)
+            val squareSize = minOf(
+                maxWidth,
+                (maxHeight - controlsEst - topGap - bottomGap - 14.dp).coerceAtLeast(180.dp)
+            )
+
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Spacer(modifier = Modifier.height(topGap))
+
                 Box(
-                    modifier = Modifier
-                        .size(squareSize)
-                        .vesperGlassCard(24.dp)
-                        .padding(18.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    if (lyrics.isEmpty()) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "No .lrc lyrics file found alongside this track.",
-                                color = palette.textSecondary,
-                                fontSize = 14.sp
-                            )
+                    if (showLyricsOverlay) {
+                        Box(
+                            modifier = Modifier
+                                .size(squareSize)
+                                .vesperGlassCard(24.dp)
+                                .padding(18.dp)
+                        ) {
+                            if (lyrics.isEmpty()) {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "No .lrc lyrics file found alongside this track.",
+                                        color = palette.textSecondary,
+                                        fontSize = 14.sp
+                                    )
+                                }
+                            } else {
+                                val activeIdx = lyrics.indexOfLast { it.timeMs in 0..positionMs }
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    itemsIndexed(lyrics) { idx, line ->
+                                        val active = idx == activeIdx
+                                        Text(
+                                            text = line.text,
+                                            color = if (active) palette.accent else palette.textSecondary,
+                                            fontSize = if (active) 17.sp else 15.sp,
+                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                            modifier = Modifier.clickable(enabled = line.timeMs >= 0) {
+                                                onSeekTo(line.timeMs)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
                         }
                     } else {
-                        val activeIdx = lyrics.indexOfLast { it.timeMs in 0..positionMs }
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        AlbumArtImage(
+                            track = track,
+                            size = squareSize,
+                            cornerRadius = if (artworkRotationEnabled) (squareSize / 2f) else 22.dp,
+                            maxDecodeSize = 720,
+                            rotationDegrees = artworkRotation,
+                            modifier = Modifier.size(squareSize)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                // Bottom Metadata (Song name & favorite icon on exact same row; artist fixed below), Seek Bar & Transport
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            itemsIndexed(lyrics) { idx, line ->
-                                val active = idx == activeIdx
-                                Text(
-                                    text = line.text,
-                                    color = if (active) palette.accent else palette.textSecondary,
-                                    fontSize = if (active) 17.sp else 15.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                    modifier = Modifier.clickable(enabled = line.timeMs >= 0) {
-                                        onSeekTo(line.timeMs)
-                                    }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clipToBounds()
+                            ) {
+                                ContinuousSlideText(
+                                    text = track.title,
+                                    color = palette.textPrimary,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    speedDpPerSec = 34f
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            IconButton(
+                                onClick = onToggleFavorite,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (isFavorite) R.drawable.ic_heart_filled else R.drawable.ic_heart
+                                    ),
+                                    contentDescription = if (isFavorite) "Remove favorite" else "Favorite",
+                                    tint = if (isFavorite) palette.accent else Color.White.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
                         }
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        Text(
+                            text = track.artist,
+                            color = palette.textSecondary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                }
-            } else {
-                AlbumArtImage(
-                    track = track,
-                    size = squareSize,
-                    cornerRadius = if (artworkRotationEnabled) (squareSize / 2f) else 22.dp,
-                    maxDecodeSize = 720,
-                    rotationDegrees = artworkRotation,
-                    modifier = Modifier.size(squareSize)
-                )
-            }
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-        // Bottom Metadata (Only song title animates; artist name stays fixed), Seek Bar & Transport
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clipToBounds()
-                ) {
-                    ContinuousSlideText(
-                        text = track.title,
-                        color = palette.textPrimary,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        speedDpPerSec = 34f
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = track.artist,
-                        color = palette.textSecondary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                    if (waveProgressEnabled) {
+                        WaveProgressSlider(
+                            progress = sliderFraction,
+                            isPlaying = isPlaying,
+                            activeColor = Color.White,
+                            inactiveColor = Color.White.copy(alpha = 0.28f),
+                            onProgressChange = { frac -> onSeekTo((frac * safeDuration).toLong()) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Slider(
+                            value = sliderFraction,
+                            onValueChange = { frac -> onSeekTo((frac * safeDuration).toLong()) },
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color.White,
+                                activeTrackColor = Color.White,
+                                inactiveTrackColor = Color.White.copy(alpha = 0.28f)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
-                Spacer(modifier = Modifier.width(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = formatDurationMs(positionMs),
+                            color = palette.textSecondary,
+                            fontSize = 12.sp
+                        )
+                        Text(
+                            text = formatDurationMs(durationMs),
+                            color = palette.textSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
 
-                IconButton(
-                    onClick = onToggleFavorite,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(
-                            id = if (isFavorite) R.drawable.ic_heart_filled else R.drawable.ic_heart
-                        ),
-                        contentDescription = if (isFavorite) "Remove favorite" else "Favorite",
-                        tint = if (isFavorite) palette.accent else Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
+                    Spacer(modifier = Modifier.height(14.dp))
 
-            Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onToggleShuffle) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_shuffle),
+                                contentDescription = "Shuffle",
+                                tint = if (shuffleEnabled) palette.accent else Color.White.copy(alpha = 0.85f),
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
 
-            if (waveProgressEnabled) {
-                WaveProgressSlider(
-                    progress = sliderFraction,
-                    isPlaying = isPlaying,
-                    activeColor = Color.White,
-                    inactiveColor = Color.White.copy(alpha = 0.28f),
-                    onProgressChange = { frac -> onSeekTo((frac * safeDuration).toLong()) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            } else {
-                Slider(
-                    value = sliderFraction,
-                    onValueChange = { frac -> onSeekTo((frac * safeDuration).toLong()) },
-                    colors = SliderDefaults.colors(
-                        thumbColor = Color.White,
-                        activeTrackColor = Color.White,
-                        inactiveTrackColor = Color.White.copy(alpha = 0.28f)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+                        IconButton(onClick = onPrev) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_skip_prev),
+                                contentDescription = "Previous",
+                                tint = Color.White,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = formatDurationMs(positionMs),
-                    color = palette.textSecondary,
-                    fontSize = 12.sp
-                )
-                Text(
-                    text = formatDurationMs(durationMs),
-                    color = palette.textSecondary,
-                    fontSize = 12.sp
-                )
-            }
+                        Box(
+                            modifier = Modifier
+                                .size(68.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.92f))
+                                .clickable(onClick = onTogglePlay),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(
+                                    id = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
+                                ),
+                                contentDescription = if (isPlaying) "Pause" else "Play",
+                                tint = Color(0xFF1A1E2B),
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
 
-            Spacer(modifier = Modifier.height(16.dp))
+                        IconButton(onClick = onNext) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_skip_next),
+                                contentDescription = "Next",
+                                tint = Color.White,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onToggleShuffle) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_shuffle),
-                        contentDescription = "Shuffle",
-                        tint = if (shuffleEnabled) palette.accent else Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
+                        IconButton(onClick = onCycleRepeat) {
+                            Icon(
+                                painter = painterResource(
+                                    id = if (repeatMode == RepeatMode.ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat
+                                ),
+                                contentDescription = "Repeat",
+                                tint = if (repeatMode != RepeatMode.OFF) palette.accent else Color.White.copy(alpha = 0.85f),
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                    }
 
-                IconButton(onClick = onPrev) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_skip_prev),
-                        contentDescription = "Previous",
-                        tint = Color.White,
-                        modifier = Modifier.size(30.dp)
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(68.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.92f))
-                        .clickable(onClick = onTogglePlay),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(
-                            id = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
-                        ),
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = Color(0xFF1A1E2B),
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-
-                IconButton(onClick = onNext) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_skip_next),
-                        contentDescription = "Next",
-                        tint = Color.White,
-                        modifier = Modifier.size(30.dp)
-                    )
-                }
-
-                IconButton(onClick = onCycleRepeat) {
-                    Icon(
-                        painter = painterResource(
-                            id = if (repeatMode == RepeatMode.ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat
-                        ),
-                        contentDescription = "Repeat",
-                        tint = if (repeatMode != RepeatMode.OFF) palette.accent else Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(26.dp)
-                    )
+                    Spacer(modifier = Modifier.height(bottomGap))
                 }
             }
         }
