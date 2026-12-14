@@ -49,8 +49,8 @@ data class VesperPalette(
     val textPrimary: Color,
     val textSecondary: Color,
     val isGlass: Boolean,
-    val isTopHorizon: Boolean,
-    val isFullSolid: Boolean = false
+    val isFullSolid: Boolean = false,
+    val showTopSheen: Boolean = true
 )
 
 val LocalVesperPalette = staticCompositionLocalOf {
@@ -65,8 +65,8 @@ val LocalVesperPalette = staticCompositionLocalOf {
         textPrimary = Color(0xFFF4F4F5),
         textSecondary = Color(0xFFA1A1AA),
         isGlass = false,
-        isTopHorizon = false,
-        isFullSolid = false
+        isFullSolid = false,
+        showTopSheen = true
     )
 }
 
@@ -92,8 +92,7 @@ fun VesperMusicTheme(
             accentSecondary = if (settings.dynamicColorsEnabled) dynSecondary else Color(0xFFC9785C),
             textPrimary = Color(0xFFF4F4F5),
             textSecondary = Color(0xFFA1A1AA),
-            isGlass = false,
-            isTopHorizon = false
+            isGlass = false
         )
         ThemeStyle.GLASSIC -> VesperPalette(
             backgroundTop = if (settings.dynamicColorsEnabled) dynSurface else Color(0xFF101930),
@@ -105,8 +104,7 @@ fun VesperMusicTheme(
             accentSecondary = if (settings.dynamicColorsEnabled) dynSecondary else Color(0xFF7DD3FC),
             textPrimary = Color(0xFFFFFFFF),
             textSecondary = Color(0xFFE2E8F0),
-            isGlass = true,
-            isTopHorizon = false
+            isGlass = true
         )
         ThemeStyle.MIDNIGHT_AURORA -> VesperPalette(
             backgroundTop = Color(0xFF21184B),
@@ -118,8 +116,7 @@ fun VesperMusicTheme(
             accentSecondary = Color(0xFF60A5FA),
             textPrimary = Color(0xFFF8FAFC),
             textSecondary = Color(0xFFCBD5E1),
-            isGlass = false,
-            isTopHorizon = false
+            isGlass = false
         )
         ThemeStyle.SUNSET_EMBER -> VesperPalette(
             backgroundTop = Color(0xFF3E1720),
@@ -131,8 +128,7 @@ fun VesperMusicTheme(
             accentSecondary = Color(0xFFFB7185),
             textPrimary = Color(0xFFFFFBEB),
             textSecondary = Color(0xFFD6D3D1),
-            isGlass = false,
-            isTopHorizon = false
+            isGlass = false
         )
         ThemeStyle.EMERALD_ABYSS -> VesperPalette(
             backgroundTop = Color(0xFF0E3431),
@@ -144,34 +140,35 @@ fun VesperMusicTheme(
             accentSecondary = Color(0xFF2DD4BF),
             textPrimary = Color(0xFFF0FDF4),
             textSecondary = Color(0xFFA7F3D0),
-            isGlass = false,
-            isTopHorizon = false
+            isGlass = false
         )
         ThemeStyle.CRIMSON_HORIZON -> VesperPalette(
-            backgroundTop = Color(0xFF72162C),
-            backgroundMid = Color(0xFF1A0B12),
-            backgroundBottom = Color(0xFF07080C),
-            cardSurface = Color(0xFF181218),
-            solidSurface = Color(0xFF181218),
+            backgroundTop = Color(0xFF0A070A),
+            backgroundMid = Color(0xFF0A070A),
+            backgroundBottom = Color(0xFF070609),
+            cardSurface = Color(0xFF181116),
+            solidSurface = Color(0xFF181116),
             accent = if (settings.dynamicColorsEnabled) dynPrimary else Color(0xFFFB7185),
             accentSecondary = Color(0xFFF97316),
             textPrimary = Color(0xFFFDF2F4),
             textSecondary = Color(0xFFD4C4C8),
             isGlass = false,
-            isTopHorizon = true
+            isFullSolid = false,
+            showTopSheen = false
         )
         ThemeStyle.COBALT_HORIZON -> VesperPalette(
-            backgroundTop = Color(0xFF0E417C),
-            backgroundMid = Color(0xFF0A182D),
+            backgroundTop = Color(0xFF070910),
+            backgroundMid = Color(0xFF070910),
             backgroundBottom = Color(0xFF06080D),
-            cardSurface = Color(0xFF111824),
-            solidSurface = Color(0xFF111824),
+            cardSurface = Color(0xFF101724),
+            solidSurface = Color(0xFF101724),
             accent = if (settings.dynamicColorsEnabled) dynPrimary else Color(0xFF38BDF8),
             accentSecondary = Color(0xFF818CF8),
             textPrimary = Color(0xFFF0F9FF),
             textSecondary = Color(0xFFBAC8D8),
             isGlass = false,
-            isTopHorizon = true
+            isFullSolid = false,
+            showTopSheen = false
         )
         ThemeStyle.SOLID_PITCH -> VesperPalette(
             backgroundTop = Color(0xFF050507),
@@ -184,7 +181,6 @@ fun VesperMusicTheme(
             textPrimary = Color(0xFFF4F4F5),
             textSecondary = Color(0xFFA1A1AA),
             isGlass = false,
-            isTopHorizon = false,
             isFullSolid = true
         )
         ThemeStyle.SOLID_SLATE -> VesperPalette(
@@ -198,7 +194,6 @@ fun VesperMusicTheme(
             textPrimary = Color(0xFFF8FAFC),
             textSecondary = Color(0xFFCBD5E1),
             isGlass = false,
-            isTopHorizon = false,
             isFullSolid = true
         )
         ThemeStyle.SOLID_ESPRESSO -> VesperPalette(
@@ -212,7 +207,6 @@ fun VesperMusicTheme(
             textPrimary = Color(0xFFFFFBEB),
             textSecondary = Color(0xFFD6D3D1),
             isGlass = false,
-            isTopHorizon = false,
             isFullSolid = true
         )
         ThemeStyle.DYNAMIC_ARTWORK -> VesperPalette(
@@ -225,8 +219,7 @@ fun VesperMusicTheme(
             accentSecondary = dynSecondary,
             textPrimary = Color(0xFFF8FAFC),
             textSecondary = Color(0xFFCBD5E1),
-            isGlass = false,
-            isTopHorizon = false
+            isGlass = false
         )
     }
 
@@ -275,12 +268,6 @@ fun VesperBackdrop(
     val backgroundBrush = when {
         palette.isFullSolid -> Brush.verticalGradient(
             colors = listOf(palette.backgroundBottom, palette.backgroundBottom)
-        )
-        palette.isTopHorizon -> Brush.verticalGradient(
-            0.0f to palette.backgroundTop,
-            0.22f to palette.backgroundMid,
-            0.52f to palette.backgroundBottom,
-            1.0f to palette.backgroundBottom
         )
         else -> Brush.verticalGradient(
             0.0f to palette.backgroundTop,
@@ -387,21 +374,23 @@ fun VesperBackdrop(
         }
 
         if (!palette.isFullSolid) {
-            // Top accent atmospheric sheen
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(if (palette.isTopHorizon) 220.dp else 150.dp)
-                    .align(Alignment.TopCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                palette.accent.copy(alpha = if (palette.isTopHorizon) 0.16f else 0.11f),
-                                Color.Transparent
+            if (palette.showTopSheen) {
+                // Top accent atmospheric sheen
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(150.dp)
+                        .align(Alignment.TopCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    palette.accent.copy(alpha = 0.11f),
+                                    Color.Transparent
+                                )
                             )
                         )
-                    )
-            )
+                )
+            }
 
             // Smooth bottom depth gradient
             Box(

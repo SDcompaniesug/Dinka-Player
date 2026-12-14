@@ -318,7 +318,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
       </header>
 
       {/* Artwork lifted slightly closer to top bar */}
-      <div className="flex-1 flex items-start justify-center pt-5 min-h-0">
+      <div className="flex justify-center pt-5 shrink-0">
         {showLyrics ? (
           <div
             className={`w-full max-w-[350px] aspect-square rounded-[22px] p-4 overflow-y-auto ${cardClass}`}
@@ -357,8 +357,10 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
         )}
       </div>
 
+      <div className="flex-[0.38] min-h-5 max-h-14" aria-hidden="true" />
+
       {/* Bottom Track Info (Song name & heart icon aligned on exact same row; artist fixed below), Seek Bar & Transport */}
-      <div className="mt-4 pb-6 space-y-3.5">
+      <div className="space-y-3.5 shrink-0">
         <div className="space-y-0.5">
           <div className="flex items-center gap-3">
             <div className="flex-1 min-w-0 overflow-hidden">
@@ -480,6 +482,8 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
           </button>
         </div>
       </div>
+
+      <div className="flex-[0.62] min-h-8" aria-hidden="true" />
 
       {/* Overflow Modals */}
       {modal && (

@@ -201,13 +201,13 @@ fun NowPlayingScreen(
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            val controlsEst = 236.dp
-            val slack = (maxHeight - maxWidth - controlsEst).coerceAtLeast(12.dp)
-            val topGap = minOf(26.dp, slack * 0.30f)
-            val bottomGap = minOf(36.dp, slack * 0.40f)
+            val controlsEst = 212.dp
+            val slack = (maxHeight - maxWidth - controlsEst).coerceAtLeast(16.dp)
+            val topGap = minOf(24.dp, slack * 0.20f)
+            val minSpaceForMidAndBottom = minOf(72.dp, slack * 0.65f).coerceAtLeast(28.dp)
             val squareSize = minOf(
                 maxWidth,
-                (maxHeight - controlsEst - topGap - bottomGap - 14.dp).coerceAtLeast(180.dp)
+                (maxHeight - controlsEst - topGap - minSpaceForMidAndBottom).coerceAtLeast(180.dp)
             )
 
             Column(
@@ -268,7 +268,7 @@ fun NowPlayingScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.weight(0.38f))
 
                 // Bottom Metadata (Song name & favorite icon on exact same row; artist fixed below), Seek Bar & Transport
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -423,9 +423,9 @@ fun NowPlayingScreen(
                             )
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(bottomGap))
                 }
+
+                Spacer(modifier = Modifier.weight(0.62f))
             }
         }
     }

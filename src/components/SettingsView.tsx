@@ -689,7 +689,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <span
                       className="w-7 h-7 rounded-lg shrink-0"
                       style={{
-                        background: `linear-gradient(135deg, ${opt.previewTop}, ${opt.previewBottom})`,
+                        background: opt.previewMid
+                          ? `linear-gradient(180deg, ${opt.previewTop}, ${opt.previewMid}, ${opt.previewBottom})`
+                          : `linear-gradient(135deg, ${opt.previewTop}, ${opt.previewBottom})`,
                       }}
                     />
                     <span className="flex-1 min-w-0">

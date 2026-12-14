@@ -5,6 +5,7 @@ export interface ThemeMeta {
   label: string;
   subtitle: string;
   previewTop: string;
+  previewMid?: string;
   previewBottom: string;
 }
 
@@ -47,16 +48,16 @@ export const THEME_OPTIONS: ThemeMeta[] = [
   {
     id: 'crimson-horizon',
     label: 'Crimson Horizon',
-    subtitle: 'Top crimson horizon glow',
-    previewTop: '#72162C',
-    previewBottom: '#07080C',
+    subtitle: 'Dark obsidian · Crimson accents',
+    previewTop: '#07080C',
+    previewBottom: '#FB7185',
   },
   {
     id: 'cobalt-horizon',
     label: 'Cobalt Horizon',
-    subtitle: 'Top cobalt horizon glow',
-    previewTop: '#0E417C',
-    previewBottom: '#06080D',
+    subtitle: 'Dark obsidian · Cobalt accents',
+    previewTop: '#06080D',
+    previewBottom: '#38BDF8',
   },
   {
     id: 'solid-pitch',
@@ -185,12 +186,12 @@ export function resolveThemeTokens(
     case 'crimson-horizon':
       return {
         backgroundGradient:
-          'radial-gradient(ellipse 90% 24% at 50% 0%, #FB71852E 0%, transparent 70%), linear-gradient(180deg, #72162C 0%, #1A0B12 22%, #07080C 52%, #07080C 100%)',
-        cardClass: 'bg-[#181218]',
+          'linear-gradient(180deg, #0A070A 0%, #0A070A 52%, rgba(249,115,22,0.06) 82%, #070609 100%)',
+        cardClass: 'bg-[#181116]',
         softGridStyle:
-          'linear-gradient(180deg, rgba(251,113,133,0.07) 0%, rgba(24,18,24,0.25) 100%)',
+          'linear-gradient(180deg, rgba(251,113,133,0.08) 0%, rgba(24,17,22,0.32) 100%)',
         miniPlayerStyle: 'linear-gradient(135deg, #26141C 0%, #130F15 100%)',
-        solidSurfaceColor: '#181218',
+        solidSurfaceColor: '#181116',
         accent: dynamicColorsEnabled ? dynamic.primary : '#FB7185',
         accentSecondary: '#F97316',
         isGlass: false,
@@ -198,12 +199,12 @@ export function resolveThemeTokens(
     case 'cobalt-horizon':
       return {
         backgroundGradient:
-          'radial-gradient(ellipse 90% 24% at 50% 0%, #38BDF82E 0%, transparent 70%), linear-gradient(180deg, #0E417C 0%, #0A182D 22%, #06080D 52%, #06080D 100%)',
-        cardClass: 'bg-[#111824]',
+          'linear-gradient(180deg, #070910 0%, #070910 52%, rgba(129,140,248,0.06) 82%, #06080D 100%)',
+        cardClass: 'bg-[#101724]',
         softGridStyle:
-          'linear-gradient(180deg, rgba(56,189,248,0.07) 0%, rgba(17,24,36,0.25) 100%)',
+          'linear-gradient(180deg, rgba(56,189,248,0.08) 0%, rgba(16,23,36,0.32) 100%)',
         miniPlayerStyle: 'linear-gradient(135deg, #152236 0%, #0E131D 100%)',
-        solidSurfaceColor: '#111824',
+        solidSurfaceColor: '#101724',
         accent: dynamicColorsEnabled ? dynamic.primary : '#38BDF8',
         accentSecondary: '#818CF8',
         isGlass: false,

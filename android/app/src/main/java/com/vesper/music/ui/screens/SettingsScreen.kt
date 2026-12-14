@@ -707,8 +707,8 @@ private fun themePreviewColors(style: ThemeStyle, accent: Color): List<Color> {
         ThemeStyle.MIDNIGHT_AURORA -> listOf(Color(0xFF21184B), Color(0xFF06070D))
         ThemeStyle.SUNSET_EMBER -> listOf(Color(0xFF3E1720), Color(0xFF070609))
         ThemeStyle.EMERALD_ABYSS -> listOf(Color(0xFF0E3431), Color(0xFF05090B))
-        ThemeStyle.CRIMSON_HORIZON -> listOf(Color(0xFF72162C), Color(0xFF07080C))
-        ThemeStyle.COBALT_HORIZON -> listOf(Color(0xFF0E417C), Color(0xFF06080D))
+        ThemeStyle.CRIMSON_HORIZON -> listOf(Color(0xFF07080C), Color(0xFFFB7185))
+        ThemeStyle.COBALT_HORIZON -> listOf(Color(0xFF06080D), Color(0xFF38BDF8))
         ThemeStyle.SOLID_PITCH -> listOf(Color(0xFF050507), Color(0xFF050507))
         ThemeStyle.SOLID_SLATE -> listOf(Color(0xFF141821), Color(0xFF141821))
         ThemeStyle.SOLID_ESPRESSO -> listOf(Color(0xFF16100E), Color(0xFF16100E))
@@ -723,8 +723,8 @@ private fun themeSubtitle(style: ThemeStyle): String {
         ThemeStyle.MIDNIGHT_AURORA -> "Violet indigo atmosphere"
         ThemeStyle.SUNSET_EMBER -> "Warm amber dusk"
         ThemeStyle.EMERALD_ABYSS -> "Deep emerald ocean"
-        ThemeStyle.CRIMSON_HORIZON -> "Top crimson horizon glow"
-        ThemeStyle.COBALT_HORIZON -> "Top cobalt horizon glow"
+        ThemeStyle.CRIMSON_HORIZON -> "Dark obsidian · Crimson accents"
+        ThemeStyle.COBALT_HORIZON -> "Dark obsidian · Cobalt accents"
         ThemeStyle.SOLID_PITCH -> "Full solid OLED black"
         ThemeStyle.SOLID_SLATE -> "Full solid cool slate"
         ThemeStyle.SOLID_ESPRESSO -> "Full solid warm cocoa"
