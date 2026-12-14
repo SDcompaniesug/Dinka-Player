@@ -42,7 +42,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleOwner
 import com.vesper.music.data.MediaStoreScanner
 import com.vesper.music.data.PaletteExtractor
 import com.vesper.music.data.PreferencesRepository
@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            VesperMusicAppRoot()
+            VesperMusicAppRoot(lifecycleOwner = this)
         }
     }
 }
@@ -89,7 +89,7 @@ private enum class ActiveScreen {
 }
 
 @Composable
-private fun VesperMusicAppRoot() {
+private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = remember { PreferencesRepository(context) }
@@ -228,7 +228,6 @@ private fun VesperMusicAppRoot() {
         }
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME && showPermissionDialog && hasAudioPermission()) {
