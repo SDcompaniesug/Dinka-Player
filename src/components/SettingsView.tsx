@@ -172,7 +172,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [themeDialogOpen, setThemeDialogOpen] = useState(false);
 
   const activeThemeLabel =
-    THEME_OPTIONS.find((t) => t.id === settings.themeStyle)?.label ?? 'Obsidian Dark';
+    THEME_OPTIONS.find((t) => t.id === settings.themeStyle)?.label ?? 'Pitch Black';
 
   const dialogBg = isGlass ? 'rgba(22, 29, 48, 0.92)' : solidSurfaceColor;
 

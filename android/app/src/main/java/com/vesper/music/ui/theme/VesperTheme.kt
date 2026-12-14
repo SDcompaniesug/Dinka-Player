@@ -6,6 +6,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -95,15 +96,15 @@ fun VesperMusicTheme(
             isTopHorizon = false
         )
         ThemeStyle.GLASSIC -> VesperPalette(
-            backgroundTop = if (settings.dynamicColorsEnabled) dynSurface else Color(0xFF161E34),
-            backgroundMid = Color(0xFF0D1221),
-            backgroundBottom = Color(0xFF070911),
-            cardSurface = Color(0x1EFFFFFF),
-            solidSurface = Color(0xCC182034),
+            backgroundTop = if (settings.dynamicColorsEnabled) dynSurface else Color(0xFF101930),
+            backgroundMid = Color(0xFF0A1022),
+            backgroundBottom = Color(0xFF050812),
+            cardSurface = Color(0x28FFFFFF),
+            solidSurface = Color(0xCC131B30),
             accent = if (settings.dynamicColorsEnabled) dynPrimary else Color(0xFFF0B48A),
-            accentSecondary = if (settings.dynamicColorsEnabled) dynSecondary else Color(0xFF818CF8),
+            accentSecondary = if (settings.dynamicColorsEnabled) dynSecondary else Color(0xFF7DD3FC),
             textPrimary = Color(0xFFFFFFFF),
-            textSecondary = Color(0xFFDCDCE4),
+            textSecondary = Color(0xFFE2E8F0),
             isGlass = true,
             isTopHorizon = false
         )
@@ -313,8 +314,8 @@ fun VesperBackdrop(
                     .background(Color.Black.copy(alpha = settings.wallpaperDimAlpha.coerceIn(0.15f, 0.9f)))
             )
         } else if (palette.isGlass) {
-            // Real ambient chromatic blooms behind Glassic UI so translucent glass actually refracts light & color
-            val bloomBlur = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(64.dp) else Modifier
+            // Rich diffused optical light fields behind Glassic surfaces for authentic glass refraction & depth
+            val bloomBlur = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(78.dp) else Modifier
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -322,36 +323,63 @@ fun VesperBackdrop(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(280.dp)
-                        .offset(x = (-40).dp, y = (-30).dp)
+                        .size(340.dp)
+                        .offset(x = (-60).dp, y = (-40).dp)
                         .clip(CircleShape)
                         .background(
                             Brush.radialGradient(
-                                colors = listOf(palette.accent.copy(alpha = 0.34f), Color.Transparent)
+                                colors = listOf(
+                                    palette.accent.copy(alpha = 0.44f),
+                                    palette.accent.copy(alpha = 0.14f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .size(320.dp)
+                        .align(Alignment.CenterEnd)
+                        .offset(x = 70.dp, y = (-50).dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    palette.accentSecondary.copy(alpha = 0.36f),
+                                    palette.accentSecondary.copy(alpha = 0.10f),
+                                    Color.Transparent
+                                )
                             )
                         )
                 )
                 Box(
                     modifier = Modifier
                         .size(260.dp)
-                        .align(Alignment.CenterEnd)
-                        .offset(x = 60.dp, y = (-40).dp)
+                        .align(Alignment.CenterStart)
+                        .offset(x = (-60).dp, y = 40.dp)
                         .clip(CircleShape)
                         .background(
                             Brush.radialGradient(
-                                colors = listOf(palette.accentSecondary.copy(alpha = 0.28f), Color.Transparent)
+                                colors = listOf(
+                                    Color(0xFF6366F1).copy(alpha = 0.24f),
+                                    Color.Transparent
+                                )
                             )
                         )
                 )
                 Box(
                     modifier = Modifier
-                        .size(300.dp)
-                        .align(Alignment.BottomStart)
-                        .offset(x = (-50).dp, y = 40.dp)
+                        .size(340.dp)
+                        .align(Alignment.BottomCenter)
+                        .offset(x = 40.dp, y = 70.dp)
                         .clip(CircleShape)
                         .background(
                             Brush.radialGradient(
-                                colors = listOf(palette.accent.copy(alpha = 0.22f), Color.Transparent)
+                                colors = listOf(
+                                    palette.accent.copy(alpha = 0.28f),
+                                    palette.accentSecondary.copy(alpha = 0.14f),
+                                    Color.Transparent
+                                )
                             )
                         )
                 )
@@ -405,12 +433,25 @@ fun Modifier.vesperGlassCard(cornerRadius: Dp = 18.dp): Modifier {
         this
             .clip(shape)
             .background(
-                Brush.verticalGradient(
+                Brush.linearGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.14f),
-                        Color.White.copy(alpha = 0.05f)
+                        Color.White.copy(alpha = 0.21f),
+                        Color.White.copy(alpha = 0.08f),
+                        palette.accent.copy(alpha = 0.07f),
+                        Color.White.copy(alpha = 0.12f)
                     )
                 )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.48f),
+                        Color.White.copy(alpha = 0.14f),
+                        palette.accentSecondary.copy(alpha = 0.26f)
+                    )
+                ),
+                shape = shape
             )
     } else {
         this
@@ -427,12 +468,24 @@ fun Modifier.vesperSoftGridCard(cornerRadius: Dp = 16.dp): Modifier {
         this
             .clip(shape)
             .background(
-                Brush.verticalGradient(
+                Brush.linearGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.075f),
-                        Color.White.copy(alpha = 0.025f)
+                        Color.White.copy(alpha = 0.13f),
+                        Color.White.copy(alpha = 0.04f),
+                        palette.accentSecondary.copy(alpha = 0.05f)
                     )
                 )
+            )
+            .border(
+                width = 0.8.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.30f),
+                        Color.White.copy(alpha = 0.07f),
+                        palette.accent.copy(alpha = 0.16f)
+                    )
+                ),
+                shape = shape
             )
     } else {
         this

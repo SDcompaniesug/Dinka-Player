@@ -191,8 +191,7 @@ fun PlaylistsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(42.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(palette.cardSurface)
+                            .vesperGlassCard(14.dp)
                             .padding(horizontal = 14.dp),
                         contentAlignment = Alignment.CenterStart
                     ) {

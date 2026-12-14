@@ -8,6 +8,7 @@ interface AudioVisualizerCanvasProps {
   coverArtUrl?: string;
   compact?: boolean;
   accentColor?: string;
+  accentSecondary?: string;
 }
 
 export const AudioVisualizerCanvas: React.FC<AudioVisualizerCanvasProps> = ({
@@ -16,6 +17,7 @@ export const AudioVisualizerCanvas: React.FC<AudioVisualizerCanvasProps> = ({
   coverArtUrl,
   compact = false,
   accentColor = '#E5A478',
+  accentSecondary = '#7DD3FC',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const peaksRef = useRef<Float32Array>(new Float32Array(64));
@@ -53,68 +55,142 @@ export const AudioVisualizerCanvas: React.FC<AudioVisualizerCanvasProps> = ({
         const timeData = audioEngine.getTimeDomainData();
 
         if (mode === 'spectrum') {
-          const barCount = compact ? 32 : 56;
-          const gap = compact ? 2.5 : 4;
-          const barWidth = Math.max(2, (width - gap * (barCount - 1)) / barCount);
+          const barCount = compact ? 40 : 56;
           const sampleRate = audioEngine.getSampleRate();
           const nyquist = sampleRate / 2;
 
-          for (let i = 0; i < barCount; i++) {
-            const minLog = Math.log10(28);
-            const maxLog = Math.log10(18000);
-            const freqLow = Math.pow(
-              10,
-              minLog + ((maxLog - minLog) * i) / barCount,
-            );
-            const freqHigh = Math.pow(
-              10,
-              minLog + ((maxLog - minLog) * (i + 1)) / barCount,
-            );
-            const binStart = Math.max(
-              0,
-              Math.floor((freqLow / nyquist) * freqData.length),
-            );
-            const binEnd = Math.min(
-              freqData.length - 1,
-              Math.max(
-                binStart,
-                Math.floor((freqHigh / nyquist) * freqData.length),
-              ),
-            );
+          if (compact) {
+            const centerY = height / 2;
+            const slotWidth = width / barCount;
+            const barWidth = Math.min(4, Math.max(2, slotWidth * 0.46));
+            const tNow = performance.now() / 1000;
 
-            let peak = 0;
-            for (let b = binStart; b <= binEnd; b++) {
-              if (freqData[b] > peak) peak = freqData[b];
-            }
-
-            const normalized = isPlaying ? peak / 255 : 0.08;
-            const barHeight = Math.max(3, normalized * (height - (compact ? 4 : 18)));
-
-            if (barHeight > peaksRef.current[i]) {
-              peaksRef.current[i] = barHeight;
-            } else {
-              peaksRef.current[i] = Math.max(
-                barHeight,
-                peaksRef.current[i] - (compact ? 0.6 : 0.9),
-              );
-            }
-
-            const x = i * (barWidth + gap);
-            const y = height - barHeight;
-
-            const grad = ctx.createLinearGradient(0, y, 0, height);
-            grad.addColorStop(0, '#ffffff');
-            grad.addColorStop(0.28, accentColor);
-            grad.addColorStop(1, 'rgba(255, 255, 255, 0.16)');
-
-            ctx.fillStyle = grad;
+            ctx.strokeStyle = `${accentColor}26`;
+            ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.roundRect(x, y, barWidth, barHeight, [3, 3, 0, 0]);
-            ctx.fill();
+            ctx.moveTo(0, centerY);
+            ctx.lineTo(width, centerY);
+            ctx.stroke();
 
-            if (!compact && peaksRef.current[i] > 5) {
-              ctx.fillStyle = 'rgba(244, 244, 245, 0.72)';
-              ctx.fillRect(x, height - peaksRef.current[i] - 3, barWidth, 1.5);
+            for (let i = 0; i < barCount; i++) {
+              const minLog = Math.log10(32);
+              const maxLog = Math.log10(16000);
+              const freqLow = Math.pow(
+                10,
+                minLog + ((maxLog - minLog) * i) / barCount,
+              );
+              const freqHigh = Math.pow(
+                10,
+                minLog + ((maxLog - minLog) * (i + 1)) / barCount,
+              );
+              const binStart = Math.max(
+                0,
+                Math.floor((freqLow / nyquist) * freqData.length),
+              );
+              const binEnd = Math.min(
+                freqData.length - 1,
+                Math.max(
+                  binStart,
+                  Math.floor((freqHigh / nyquist) * freqData.length),
+                ),
+              );
+
+              let peak = 0;
+              for (let b = binStart; b <= binEnd; b++) {
+                if (freqData[b] > peak) peak = freqData[b];
+              }
+
+              const fallbackMotion = isPlaying
+                ? 0.14 +
+                  0.34 *
+                    (Math.sin(tNow * 5.2 + i * 0.44) * 0.5 + 0.5) *
+                    (Math.cos(tNow * 3.1 - i * 0.65) * 0.5 + 0.5)
+                : 0.08;
+              const rawNorm = isPlaying ? Math.max(peak / 255, fallbackMotion) : 0.08;
+              const normDist = Math.abs(i - (barCount - 1) / 2) / (barCount / 2);
+              const envelope = 1 - normDist * normDist * 0.55;
+              const targetH = Math.max(3, rawNorm * envelope * (height * 0.9));
+
+              const prevH = peaksRef.current[i] || 3;
+              const smoothH =
+                targetH > prevH
+                  ? prevH + (targetH - prevH) * 0.36
+                  : prevH + (targetH - prevH) * 0.18;
+              peaksRef.current[i] = smoothH;
+
+              const x = i * slotWidth + (slotWidth - barWidth) / 2;
+              const y = centerY - smoothH / 2;
+
+              const grad = ctx.createLinearGradient(0, y, 0, y + smoothH);
+              grad.addColorStop(0, accentColor);
+              grad.addColorStop(0.5, '#ffffff');
+              grad.addColorStop(1, accentSecondary);
+
+              ctx.globalAlpha = 0.35 + envelope * 0.65;
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.roundRect(x, y, barWidth, smoothH, barWidth / 2);
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+          } else {
+            const gap = 4;
+            const barWidth = Math.max(2, (width - gap * (barCount - 1)) / barCount);
+
+            for (let i = 0; i < barCount; i++) {
+              const minLog = Math.log10(28);
+              const maxLog = Math.log10(18000);
+              const freqLow = Math.pow(
+                10,
+                minLog + ((maxLog - minLog) * i) / barCount,
+              );
+              const freqHigh = Math.pow(
+                10,
+                minLog + ((maxLog - minLog) * (i + 1)) / barCount,
+              );
+              const binStart = Math.max(
+                0,
+                Math.floor((freqLow / nyquist) * freqData.length),
+              );
+              const binEnd = Math.min(
+                freqData.length - 1,
+                Math.max(
+                  binStart,
+                  Math.floor((freqHigh / nyquist) * freqData.length),
+                ),
+              );
+
+              let peak = 0;
+              for (let b = binStart; b <= binEnd; b++) {
+                if (freqData[b] > peak) peak = freqData[b];
+              }
+
+              const normalized = isPlaying ? peak / 255 : 0.08;
+              const barHeight = Math.max(3, normalized * (height - 18));
+
+              if (barHeight > peaksRef.current[i]) {
+                peaksRef.current[i] = barHeight;
+              } else {
+                peaksRef.current[i] = Math.max(barHeight, peaksRef.current[i] - 0.9);
+              }
+
+              const x = i * (barWidth + gap);
+              const y = height - barHeight;
+
+              const grad = ctx.createLinearGradient(0, y, 0, height);
+              grad.addColorStop(0, '#ffffff');
+              grad.addColorStop(0.28, accentColor);
+              grad.addColorStop(1, 'rgba(255, 255, 255, 0.16)');
+
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.roundRect(x, y, barWidth, barHeight, [3, 3, 0, 0]);
+              ctx.fill();
+
+              if (peaksRef.current[i] > 5) {
+                ctx.fillStyle = 'rgba(244, 244, 245, 0.72)';
+                ctx.fillRect(x, height - peaksRef.current[i] - 3, barWidth, 1.5);
+              }
             }
           }
         } else if (mode === 'waveform') {
@@ -201,7 +277,7 @@ export const AudioVisualizerCanvas: React.FC<AudioVisualizerCanvasProps> = ({
       cancelAnimationFrame(rafId);
       observer.disconnect();
     };
-  }, [mode, isPlaying, compact, accentColor]);
+  }, [mode, isPlaying, compact, accentColor, accentSecondary]);
 
   if (mode === 'off') {
     return null;

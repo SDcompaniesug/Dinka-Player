@@ -73,7 +73,7 @@ data class LyricLine(
 )
 
 data class AppSettings(
-    val themeStyle: ThemeStyle = ThemeStyle.OBSIDIAN,
+    val themeStyle: ThemeStyle = ThemeStyle.SOLID_PITCH,
     val dynamicColorsEnabled: Boolean = true,
     val customWallpaperPath: String? = null,
     val wallpaperBlurRadius: Float = 24f,

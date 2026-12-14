@@ -781,8 +781,8 @@ export default function App() {
       className="min-h-screen text-zinc-100 relative overflow-x-hidden transition-colors duration-500"
       style={{background: themeTokens.backgroundGradient}}
     >
-      {/* Live Custom Gallery Wallpaper Backdrop */}
-      {wallpaperUrl && (
+      {/* Live Custom Gallery Wallpaper or Glassic Optical Refraction Orbs */}
+      {wallpaperUrl ? (
         <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
           <img
             src={wallpaperUrl}
@@ -795,6 +795,23 @@ export default function App() {
             style={{opacity: settings.wallpaperDim}}
           />
         </div>
+      ) : (
+        themeTokens.isGlass && (
+          <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+            <div
+              className="absolute -top-16 -left-16 w-80 h-80 rounded-full blur-3xl opacity-45"
+              style={{backgroundColor: themeTokens.accent}}
+            />
+            <div
+              className="absolute top-1/3 -right-20 w-72 h-72 rounded-full blur-3xl opacity-35"
+              style={{backgroundColor: themeTokens.accentSecondary}}
+            />
+            <div
+              className="absolute bottom-8 left-1/4 w-80 h-80 rounded-full blur-3xl opacity-30"
+              style={{backgroundColor: themeTokens.accent}}
+            />
+          </div>
+        )
       )}
 
       <input
@@ -956,8 +973,10 @@ export default function App() {
                           color: '#09090B',
                         }
                       : {
-                          backgroundColor: 'rgba(255, 255, 255, 0.17)',
-                          color: 'rgba(255, 255, 255, 0.94)',
+                          backgroundColor: 'rgba(255, 255, 255, 0.16)',
+                          color: '#ffffff',
+                          border: '1px solid rgba(255, 255, 255, 0.24)',
+                          backdropFilter: 'blur(18px) saturate(165%)',
                         }
                     : selected
                       ? {
@@ -1004,6 +1023,7 @@ export default function App() {
                 artistsGridView={settings.artistsGridView}
                 albumsGridView={settings.albumsGridView}
                 accentColor={themeTokens.accent}
+                accentSecondary={themeTokens.accentSecondary}
                 cardClass={themeTokens.cardClass}
                 softGridStyle={themeTokens.softGridStyle}
                 isGlass={themeTokens.isGlass}
@@ -1052,13 +1072,13 @@ export default function App() {
               />
             </main>
 
-            {/* Bottom Mini Player: glassic blurry ONLY on Pure Glassic, soft gradient otherwise */}
+            {/* Bottom Mini Player: real liquid glass ONLY on Pure Glassic, soft gradient otherwise */}
             {currentTrack && settings.miniPlayerEnabled && (
               <div className="fixed bottom-0 left-0 right-0 z-30 pb-safe px-3 pb-3 pointer-events-none">
                 <div className="max-w-3xl mx-auto pointer-events-auto">
                   <div
                     className={`rounded-2xl px-3 py-2.5 flex items-center gap-3 shadow-2xl ${
-                      themeTokens.isGlass ? 'backdrop-blur-2xl' : ''
+                      themeTokens.isGlass ? 'vesper-glass-mini' : ''
                     }`}
                     style={{background: themeTokens.miniPlayerStyle}}
                   >

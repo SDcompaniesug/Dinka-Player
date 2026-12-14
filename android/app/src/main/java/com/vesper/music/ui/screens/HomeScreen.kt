@@ -24,18 +24,22 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,58 +77,68 @@ fun HomeScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Slim wave-only visualizer (no label text, reduced height)
+        // Frameless pro-grade mirrored live frequency spectrum (no card/box container)
         if (visualizerEnabled && isPlaying) {
             item {
-                Box(
+                val barCount = 40
+                val smoothed = remember { FloatArray(barCount) { 0.12f } }
+                var frameTick by remember { mutableLongStateOf(0L) }
+
+                LaunchedEffect(isPlaying, spectrumBars) {
+                    if (!isPlaying) return@LaunchedEffect
+                    while (true) {
+                        withFrameNanos { now ->
+                            for (i in 0 until barCount) {
+                                val srcIdx = (i * spectrumBars.size) / barCount
+                                val target = spectrumBars.getOrElse(srcIdx) { 0.1f }.coerceIn(0.08f, 1f)
+                                val current = smoothed[i]
+                                val rate = if (target > current) 0.34f else 0.18f
+                                smoothed[i] = current + (target - current) * rate
+                            }
+                            frameTick = now
+                        }
+                    }
+                }
+
+                Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .vesperGlassCard(16.dp)
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .height(36.dp)
+                        .padding(top = 2.dp)
                 ) {
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(30.dp)
-                    ) {
-                        val w = size.width
-                        val h = size.height
-                        val count = spectrumBars.size.coerceAtLeast(2)
-                        val stepX = w / (count - 1).toFloat()
+                    @Suppress("UNUSED_EXPRESSION")
+                    frameTick
+                    val w = size.width
+                    val h = size.height
+                    val centerY = h / 2f
+                    val slotWidth = w / barCount.toFloat()
+                    val barWidth = (slotWidth * 0.46f).coerceIn(2.dp.toPx(), 4.dp.toPx())
+                    val corner = CornerRadius(barWidth / 2f, barWidth / 2f)
 
-                        val wavePath = Path()
-                        val fillPath = Path()
+                    // Subtle horizon centerline
+                    drawLine(
+                        color = palette.accent.copy(alpha = 0.14f),
+                        start = Offset(0f, centerY),
+                        end = Offset(w, centerY),
+                        strokeWidth = 1.dp.toPx()
+                    )
 
-                        val firstY = h - (spectrumBars[0].coerceIn(0.05f, 1f) * h * 0.86f)
-                        wavePath.moveTo(0f, firstY)
-                        fillPath.moveTo(0f, h)
-                        fillPath.lineTo(0f, firstY)
+                    for (i in 0 until barCount) {
+                        val tNorm = i.toFloat() / (barCount - 1).coerceAtLeast(1)
+                        val edgeTaper = 1f - kotlin.math.abs(tNorm - 0.5f) * 1.15f
+                        val alpha = (0.32f + edgeTaper.coerceIn(0f, 1f) * 0.68f)
+                        val barColor = lerp(palette.accentSecondary, palette.accent, edgeTaper.coerceIn(0f, 1f))
+                            .copy(alpha = alpha)
 
-                        for (i in 1 until count) {
-                            val prevX = (i - 1) * stepX
-                            val prevY = h - (spectrumBars[i - 1].coerceIn(0.05f, 1f) * h * 0.86f)
-                            val curX = i * stepX
-                            val curY = h - (spectrumBars[i].coerceIn(0.05f, 1f) * h * 0.86f)
-                            val midX = (prevX + curX) / 2f
-                            wavePath.cubicTo(midX, prevY, midX, curY, curX, curY)
-                            fillPath.cubicTo(midX, prevY, midX, curY, curX, curY)
-                        }
-                        fillPath.lineTo(w, h)
-                        fillPath.close()
+                        val barHeight = (smoothed[i] * h * 0.90f).coerceAtLeast(3.dp.toPx())
+                        val x = i * slotWidth + (slotWidth - barWidth) / 2f
+                        val y = centerY - barHeight / 2f
 
-                        drawPath(
-                            path = fillPath,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    palette.accent.copy(alpha = 0.32f),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                        drawPath(
-                            path = wavePath,
-                            color = palette.accent,
-                            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
+                        drawRoundRect(
+                            color = barColor,
+                            topLeft = Offset(x, y),
+                            size = Size(barWidth, barHeight),
+                            cornerRadius = corner
                         )
                     }
                 }
@@ -193,8 +207,7 @@ fun HomeScreen(
                 Box {
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(palette.cardSurface)
+                            .vesperGlassCard(10.dp)
                             .clickable { showSortMenu = true }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,

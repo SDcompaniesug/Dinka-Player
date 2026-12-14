@@ -209,7 +209,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
     : null;
 
   return (
-    <div className="min-h-screen flex flex-col px-5 sm:px-8 pt-safe pb-safe py-2 max-w-md mx-auto w-full relative">
+    <div className="min-h-screen flex flex-col justify-between px-5 sm:px-8 pt-safe pb-safe py-2 max-w-md mx-auto w-full relative">
       {/* Top Bar: small downward chevron left, vertical overflow menu right */}
       <header className="flex items-center justify-between h-10 relative">
         <button
@@ -317,11 +317,11 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
         </div>
       </header>
 
-      {/* Artwork raised higher toward top bar with compact spacing before controls */}
-      <div className="flex-1 flex items-start justify-center pt-2 min-h-0">
+      {/* Artwork balanced vertically below top bar */}
+      <div className="flex-1 flex items-center justify-center py-3 min-h-0">
         {showLyrics ? (
           <div
-            className={`w-full max-w-[360px] aspect-square rounded-[22px] p-4 overflow-y-auto ${cardClass}`}
+            className={`w-full max-w-[350px] aspect-square rounded-[22px] p-4 overflow-y-auto ${cardClass}`}
           >
             <LyricsPanel
               track={track}
@@ -332,7 +332,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
           </div>
         ) : (
           <div
-            className={`w-full max-w-[360px] aspect-square overflow-hidden bg-[#121622] shadow-2xl shadow-black/60 flex items-center justify-center ${
+            className={`w-full max-w-[350px] aspect-square overflow-hidden bg-[#121622] shadow-2xl shadow-black/60 flex items-center justify-center ${
               artworkRotationEnabled ? 'rounded-full' : 'rounded-[22px]'
             } ${
               artworkRotationEnabled
@@ -357,8 +357,8 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
         )}
       </div>
 
-      {/* Bottom Track Info, Seek Bar & 5-Button Transport pulled closer up to artwork */}
-      <div className="mt-5 pb-4 space-y-3.5">
+      {/* Bottom Track Info (Only title animates; artist stays fixed), Seek Bar & 5-Button Transport */}
+      <div className="mt-3 pb-3 space-y-3.5">
         <div className="flex items-center gap-3">
           <div className="flex-1 min-w-0 overflow-hidden space-y-0.5">
             <div className="overflow-hidden">
@@ -369,17 +369,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
                 </span>
               </div>
             </div>
-            <div className="overflow-hidden">
-              <div
-                className="vesper-marquee-track text-sm text-zinc-300"
-                style={{animationDuration: '16s'}}
-              >
-                <span className="pr-12">{track.artist}</span>
-                <span className="pr-12" aria-hidden="true">
-                  {track.artist}
-                </span>
-              </div>
-            </div>
+            <div className="text-sm text-zinc-300 truncate">{track.artist}</div>
           </div>
 
           <button

@@ -39,6 +39,7 @@ interface LibraryPanelProps {
   artistsGridView: boolean;
   albumsGridView: boolean;
   accentColor: string;
+  accentSecondary: string;
   cardClass: string;
   softGridStyle: string;
   isGlass: boolean;
@@ -87,6 +88,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   artistsGridView,
   albumsGridView,
   accentColor,
+  accentSecondary,
   cardClass,
   softGridStyle,
   isGlass,
@@ -371,15 +373,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       {activeTab === 'home' && (
         <div className="space-y-4">
           {visualizerEnabled && isPlaying && (
-            <div className={`rounded-2xl px-3 py-2 ${cardClass}`}>
-              <div className="h-8 w-full">
-                <AudioVisualizerCanvas
-                  mode="waveform"
-                  isPlaying={isPlaying}
-                  compact
-                  accentColor={accentColor}
-                />
-              </div>
+            <div className="h-9 w-full">
+              <AudioVisualizerCanvas
+                mode="spectrum"
+                isPlaying={isPlaying}
+                compact
+                accentColor={accentColor}
+                accentSecondary={accentSecondary}
+              />
             </div>
           )}
 
@@ -703,7 +704,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                       type="button"
                       onClick={() => setSelectedGroup(alb.name)}
                       className={`rounded-2xl p-2.5 text-left transition-opacity hover:opacity-90 ${
-                        isGlass ? 'backdrop-blur-xl' : ''
+                        isGlass ? 'backdrop-blur-2xl border border-white/[0.15]' : ''
                       }`}
                       style={{background: softGridStyle}}
                     >
@@ -797,7 +798,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                       type="button"
                       onClick={() => setSelectedGroup(f.name)}
                       className={`rounded-2xl p-3.5 text-left transition-opacity hover:opacity-90 ${
-                        isGlass ? 'backdrop-blur-xl' : ''
+                        isGlass ? 'backdrop-blur-2xl border border-white/[0.15]' : ''
                       }`}
                       style={{background: softGridStyle}}
                     >
@@ -869,7 +870,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                       type="button"
                       onClick={() => setSelectedGroup(item.name)}
                       className={`rounded-2xl p-2.5 text-left transition-opacity hover:opacity-90 ${
-                        isGlass ? 'backdrop-blur-xl' : ''
+                        isGlass ? 'backdrop-blur-2xl border border-white/[0.15]' : ''
                       }`}
                       style={{background: softGridStyle}}
                     >

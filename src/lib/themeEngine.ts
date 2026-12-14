@@ -128,20 +128,19 @@ export function resolveThemeTokens(
       };
     case 'glassic':
       return {
-        backgroundGradient: `radial-gradient(circle at 12% 10%, ${accent}42 0%, transparent 42%), radial-gradient(circle at 90% 42%, ${accentSecondary}36 0%, transparent 45%), radial-gradient(circle at 15% 88%, ${accent}2E 0%, transparent 46%), ${
+        backgroundGradient: `radial-gradient(circle at 10% 8%, ${accent}52 0%, transparent 44%), radial-gradient(circle at 92% 40%, ${accentSecondary}44 0%, transparent 46%), radial-gradient(circle at 18% 88%, ${accent}38 0%, transparent 48%), ${
           dynamicColorsEnabled
-            ? `linear-gradient(180deg, ${dynamic.surfaceTint} 0%, #0D1221 48%, #070911 100%)`
-            : 'linear-gradient(180deg, #161E34 0%, #0D1221 48%, #070911 100%)'
+            ? `linear-gradient(180deg, ${dynamic.surfaceTint} 0%, #0A1022 48%, #050812 100%)`
+            : 'linear-gradient(180deg, #101930 0%, #0A1022 48%, #050812 100%)'
         }`,
-        cardClass:
-          'bg-gradient-to-b from-white/[0.14] to-white/[0.05] backdrop-blur-2xl shadow-lg shadow-black/25',
+        cardClass: 'vesper-glass-card',
         softGridStyle:
-          'linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.025) 100%)',
+          'linear-gradient(135deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.035) 100%)',
         miniPlayerStyle:
-          'linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.06) 100%)',
-        solidSurfaceColor: '#182034',
+          'linear-gradient(135deg, rgba(255,255,255,0.20) 0%, rgba(18,26,48,0.58) 55%, rgba(255,255,255,0.12) 100%)',
+        solidSurfaceColor: '#131B30',
         accent: dynamicColorsEnabled ? dynamic.primary : '#F0B48A',
-        accentSecondary: dynamicColorsEnabled ? dynamic.secondary : '#818CF8',
+        accentSecondary: dynamicColorsEnabled ? dynamic.secondary : '#7DD3FC',
         isGlass: true,
       };
     case 'midnight-aurora':

@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -334,22 +335,39 @@ fun CategoryTabStrip(
     ) {
         HomeTab.entries.forEach { tab ->
             val selected = tab == selectedTab
+            val pillShape = RoundedCornerShape(10.dp)
             val bgColor = when {
                 palette.isGlass && selected -> palette.accent
-                palette.isGlass && !selected -> Color.White.copy(alpha = 0.17f)
+                palette.isGlass && !selected -> Color.White.copy(alpha = 0.15f)
                 selected -> palette.accent.copy(alpha = 0.24f)
                 else -> palette.cardSurface
             }
             val textColor = when {
                 palette.isGlass && selected -> Color(0xFF09090B)
-                palette.isGlass && !selected -> Color.White.copy(alpha = 0.94f)
+                palette.isGlass && !selected -> Color.White
                 selected -> palette.accent
                 else -> palette.textSecondary
             }
+            val glassBorderMod = if (palette.isGlass) {
+                Modifier.border(
+                    width = 0.9.dp,
+                    brush = Brush.linearGradient(
+                        colors = if (selected) {
+                            listOf(Color.White.copy(alpha = 0.58f), palette.accent)
+                        } else {
+                            listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.10f))
+                        }
+                    ),
+                    shape = pillShape
+                )
+            } else {
+                Modifier
+            }
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(pillShape)
                     .background(bgColor)
+                    .then(glassBorderMod)
                     .clickable { onSelectTab(tab) }
                     .padding(horizontal = 11.dp, vertical = 6.dp)
             ) {
@@ -627,36 +645,42 @@ fun BottomMiniPlayer(
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
+        val miniBorderMod = if (palette.isGlass) {
+            Modifier.border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.50f),
+                        Color.White.copy(alpha = 0.15f),
+                        palette.accent.copy(alpha = 0.28f)
+                    )
+                ),
+                shape = shape
+            )
+        } else {
+            Modifier
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
+                .then(miniBorderMod)
                 .clickable(onClick = onOpenNowPlaying)
         ) {
-            // Background: Glassic blurry ONLY on Glassic theme; otherwise soft solid gradient
+            // Background: Realistic frosted glass ONLY on Glassic theme; otherwise soft solid gradient
             if (palette.isGlass) {
-                val blurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(26.dp) else Modifier
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .then(blurMod)
+                        .background(Color(0x8810182C))
                         .background(
-                            Brush.horizontalGradient(
+                            Brush.linearGradient(
                                 colors = listOf(
-                                    palette.accent.copy(alpha = 0.22f),
-                                    palette.accentSecondary.copy(alpha = 0.22f)
-                                )
-                            )
-                        )
-                )
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = 0.18f),
-                                    Color.White.copy(alpha = 0.08f)
+                                    Color.White.copy(alpha = 0.22f),
+                                    palette.accent.copy(alpha = 0.11f),
+                                    palette.accentSecondary.copy(alpha = 0.10f),
+                                    Color.White.copy(alpha = 0.12f)
                                 )
                             )
                         )
@@ -828,32 +852,35 @@ fun SongActionsBottomSheet(
     val palette = LocalVesperPalette.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // Solid opaque sheet on all non-glassic themes; glassic blurry ONLY on Glassic theme
-    val sheetContainerColor = if (palette.isGlass) Color(0xB8141A2C) else palette.solidSurface
+    val sheetContainerColor = if (palette.isGlass) Color(0xA610172A) else palette.solidSurface
+    val sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = sheetContainerColor,
         contentColor = Color.White,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        shape = sheetShape
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            if (palette.isGlass) {
-                val blurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(26.dp) else Modifier
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .then(blurMod)
-                        .background(
-                            Brush.verticalGradient(
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (palette.isGlass) {
+                        Modifier.background(
+                            Brush.linearGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = 0.14f),
-                                    palette.accent.copy(alpha = 0.08f)
+                                    Color.White.copy(alpha = 0.15f),
+                                    Color.White.copy(alpha = 0.04f),
+                                    palette.accent.copy(alpha = 0.09f)
                                 )
                             )
                         )
+                    } else {
+                        Modifier
+                    }
                 )
-            }
+        ) {
 
             Column(
                 modifier = Modifier

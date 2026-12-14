@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +42,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vesper.music.R
@@ -194,20 +196,20 @@ fun NowPlayingScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-        // Artwork positioned higher with minimal gap to bottom controls
-        Box(
+        // Balanced artwork placement: extends slightly lower below top bar and reduces excess bottom void
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f, fill = false),
+                .weight(1f),
             contentAlignment = Alignment.Center
         ) {
+            val squareSize = minOf(maxWidth, maxHeight)
             if (showLyricsOverlay) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
+                        .size(squareSize)
                         .vesperGlassCard(24.dp)
                         .padding(18.dp)
                 ) {
@@ -243,20 +245,18 @@ fun NowPlayingScreen(
             } else {
                 AlbumArtImage(
                     track = track,
-                    size = 360.dp,
-                    cornerRadius = if (artworkRotationEnabled) 240.dp else 22.dp,
+                    size = squareSize,
+                    cornerRadius = if (artworkRotationEnabled) (squareSize / 2f) else 22.dp,
                     maxDecodeSize = 720,
                     rotationDegrees = artworkRotation,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
+                    modifier = Modifier.size(squareSize)
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        // Bottom Metadata (Both title & artist continuously slide left from behind favorite icon), Seek Bar & 5-Button Transport
+        // Bottom Metadata (Only song title animates; artist name stays fixed), Seek Bar & Transport
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -275,12 +275,13 @@ fun NowPlayingScreen(
                         speedDpPerSec = 34f
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    ContinuousSlideText(
+                    Text(
                         text = track.artist,
                         color = palette.textSecondary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Normal,
-                        speedDpPerSec = 28f
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -346,7 +347,7 @@ fun NowPlayingScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
+                    .padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {

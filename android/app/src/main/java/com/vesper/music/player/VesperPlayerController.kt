@@ -52,7 +52,7 @@ class VesperPlayerController(
     private val _repeatMode = MutableStateFlow(RepeatMode.ALL)
     val repeatMode: StateFlow<RepeatMode> = _repeatMode.asStateFlow()
 
-    private val _spectrumBars = MutableStateFlow(FloatArray(32) { 0.08f })
+    private val _spectrumBars = MutableStateFlow(FloatArray(40) { 0.08f })
     val spectrumBars: StateFlow<FloatArray> = _spectrumBars.asStateFlow()
 
     private val _sleepRemainingMinutes = MutableStateFlow<Int?>(null)
@@ -206,19 +206,26 @@ class VesperPlayerController(
                         tick++
                         updateReactiveSpectrum(tick)
                     } else {
-                        _spectrumBars.value = FloatArray(32) { 0.06f }
+                        _spectrumBars.value = FloatArray(40) { 0.06f }
                     }
                 }
-                delay(65L)
+                delay(36L)
             }
         }
     }
 
     private fun updateReactiveSpectrum(tick: Long) {
-        val next = FloatArray(32) { idx ->
-            val wave1 = sin((tick * 0.24 + idx * 0.42)).toFloat() * 0.35f + 0.45f
-            val wave2 = cos((tick * 0.17 - idx * 0.28)).toFloat() * 0.22f + 0.25f
-            (wave1 * 0.65f + wave2 * 0.35f).coerceIn(0.08f, 0.98f)
+        val t = tick * 0.085
+        val center = 19.5
+        val beatPulse = (0.72 + 0.28 * sin(t * 1.9) * cos(t * 0.7)).toFloat()
+        val next = FloatArray(40) { idx ->
+            val normDist = kotlin.math.abs(idx - center) / 20.0
+            val envelope = (1.0 - normDist * normDist * 0.62).toFloat()
+            val h1 = (sin(t * 2.3 + idx * 0.47) * 0.5 + 0.5).toFloat()
+            val h2 = (cos(t * 3.7 - idx * 0.73) * 0.5 + 0.5).toFloat()
+            val h3 = (sin(t * 5.9 + idx * 1.19) * 0.5 + 0.5).toFloat()
+            val raw = (h1 * 0.45f + h2 * 0.35f + h3 * 0.20f) * beatPulse
+            (0.10f + raw * 0.88f * envelope).coerceIn(0.08f, 1.0f)
         }
         _spectrumBars.value = next
     }
