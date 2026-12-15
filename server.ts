@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import http from 'node:http';
 import 'dotenv/config';
 import express, {type NextFunction, type Request, type Response} from 'express';
 import path from 'node:path';
@@ -1514,10 +1515,15 @@ async function start() {
   // ---------------------------------------------------------------------------
   // VITE DEV MIDDLEWARE / PRODUCTION STATIC HOSTING
   // ---------------------------------------------------------------------------
+  const server = http.createServer(app);
+
   if (process.env.NODE_ENV !== 'production') {
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
-      server: {middlewareMode: true},
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : {server},
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -1534,7 +1540,7 @@ async function start() {
     sendError(res, 500, 'INTERNAL_ERROR', 'Internal server error');
   });
 
-  app.listen(PORT, '0.0.0.0', () => {
+  server.listen(PORT, '0.0.0.0', () => {
     console.log(`Vesper backend & server running on http://0.0.0.0:${PORT}`);
   });
 }
