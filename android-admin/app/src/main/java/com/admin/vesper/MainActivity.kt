@@ -169,8 +169,10 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
         val tok = authToken ?: return@LaunchedEffect
         if (serverUrl.isBlank()) return@LaunchedEffect
         AdminApiClient.observeRealtimeSignals(serverUrl = serverUrl, rtdbUrl = rtdbUrl) {
-            AdminApiClient.getOverview(serverUrl, tok).onSuccess { ov ->
-                overview = ov
+            scope.launch {
+                AdminApiClient.getOverview(serverUrl, tok).onSuccess { ov ->
+                    overview = ov
+                }
             }
         }
     }
