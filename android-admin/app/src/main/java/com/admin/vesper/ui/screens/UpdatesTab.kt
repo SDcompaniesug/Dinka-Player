@@ -58,12 +58,17 @@ fun UpdatesTab(
     var minCode by remember(config) { mutableStateOf(config.minSupportedVersionCode.toString()) }
     var apkUrl by remember(config) { mutableStateOf(config.apkDownloadUrl) }
     var sha256 by remember(config) { mutableStateOf(config.apkSha256) }
+    var dialogTitle by remember(config) { mutableStateOf(config.updateDialogTitle) }
+    var dialogMessage by remember(config) { mutableStateOf(config.updateDialogMessage) }
     var changelog by remember(config) { mutableStateOf(config.changelog) }
 
     val statusText = when {
-        config.updateEnabled && config.forceUpdate -> "FORCE UPDATE ACTIVE (Blocks versions below build ${config.minSupportedVersionCode})"
-        config.updateEnabled -> "OPTIONAL UPDATE ACTIVE (Latest v${config.latestVersionName})"
-        else -> "NO UPDATE GATE ACTIVE (All versions allowed)"
+        config.updateEnabled && config.forceUpdate ->
+            "FORCE UPDATE ACTIVE (Blocks builds below ${config.minSupportedVersionCode})"
+        config.updateEnabled ->
+            "OPTIONAL UPDATE ACTIVE (Latest v${config.latestVersionName} · Cancel allowed)"
+        else ->
+            "NO UPDATE GATE ACTIVE (All versions allowed)"
     }
     val statusColor = when {
         config.updateEnabled && config.forceUpdate -> AdminColors.CrimsonDanger
@@ -127,7 +132,7 @@ fun UpdatesTab(
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = "Push update notification to Vesper Music",
+                            text = "Show update dialog & push FCM alert to Vesper Music",
                             color = AdminColors.TextSecondary,
                             fontSize = 12.sp
                         )
@@ -146,7 +151,10 @@ fun UpdatesTab(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf(false to "Optional Update", true to "Force Update").forEach { (isForce, label) ->
+                    listOf(
+                        false to "Optional (Allow Cancel)",
+                        true to "Force Update"
+                    ).forEach { (isForce, label) ->
                         val selected = forceUpdate == isForce
                         val chipColor = if (isForce) AdminColors.CrimsonDanger else AdminColors.CopperAccent
                         Box(
@@ -167,7 +175,7 @@ fun UpdatesTab(
                             Text(
                                 text = label,
                                 color = if (selected) chipColor else AdminColors.TextSecondary,
-                                fontSize = 13.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -210,8 +218,27 @@ fun UpdatesTab(
                 OutlinedTextField(
                     value = apkUrl,
                     onValueChange = { apkUrl = it },
-                    label = { Text("Direct APK Download URL (https://...)") },
+                    label = { Text("APK HTTPS URL (GitHub Raw, Releases, or CDN)") },
                     singleLine = true,
+                    colors = adminTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = dialogTitle,
+                    onValueChange = { dialogTitle = it },
+                    label = { Text("Update Dialog Title") },
+                    singleLine = true,
+                    colors = adminTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = dialogMessage,
+                    onValueChange = { dialogMessage = it },
+                    label = { Text("Update Dialog Subtitle") },
+                    minLines = 2,
+                    maxLines = 3,
                     colors = adminTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -249,7 +276,11 @@ fun UpdatesTab(
                                 minSupportedVersionCode = mCode,
                                 apkDownloadUrl = apkUrl.trim(),
                                 apkSha256 = sha256.trim(),
-                                changelog = changelog.trim()
+                                changelog = changelog.trim(),
+                                updateDialogTitle = dialogTitle.trim()
+                                    .ifBlank { "A new release of Vesper Music is ready to download & install." },
+                                updateDialogMessage = dialogMessage.trim()
+                                    .ifBlank { "An updated version is available. Download it to get the latest improvements." }
                             )
                         )
                     },

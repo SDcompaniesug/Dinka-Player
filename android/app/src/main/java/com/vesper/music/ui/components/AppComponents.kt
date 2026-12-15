@@ -249,8 +249,10 @@ fun FirstLaunchPermissionDialog(
 fun TopBarHeader(
     searchActive: Boolean,
     searchQuery: String,
+    hasUnreadNotifications: Boolean = false,
     onToggleSearch: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
+    onOpenNotifications: () -> Unit = {},
     onOpenSettings: () -> Unit
 ) {
     val palette = LocalVesperPalette.current
@@ -285,6 +287,24 @@ fun TopBarHeader(
                         tint = palette.textPrimary,
                         modifier = Modifier.size(21.dp)
                     )
+                }
+                IconButton(onClick = onOpenNotifications) {
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_notifications),
+                            contentDescription = "Notifications",
+                            tint = palette.textPrimary,
+                            modifier = Modifier.size(21.dp)
+                        )
+                        if (hasUnreadNotifications) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.accent)
+                            )
+                        }
+                    }
                 }
                 IconButton(onClick = onOpenSettings) {
                     Icon(

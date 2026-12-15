@@ -1,0 +1,44 @@
+{
+  "revision": 1797322072862,
+  "adminUsers": [],
+  "adminSessions": [],
+  "passwordResets": [],
+  "deviceTokens": [
+    {
+      "id": "dt_e14fdb70-b11e-4ded-9ffe-92769a6d7db9",
+      "deviceIdHash": "e1e2edc18bd2c779ec6c96d777fe5d5d4783676787341a05cc8aa704b34e70d3",
+      "fcmToken": "tok-1234567890-updated",
+      "topic": "vesper_all",
+      "isActive": false,
+      "createdAt": 1797324994450,
+      "updatedAt": 1797325022291
+    }
+  ],
+  "updateConfig": {
+    "id": 1,
+    "updateEnabled": false,
+    "forceUpdate": false,
+    "latestVersionCode": 2,
+    "latestVersionName": "2.0.0",
+    "minSupportedVersionCode": 2,
+    "apkDownloadUrl": "",
+    "apkSha256": "",
+    "changelog": "Initial release of Vesper Music 2.0.0.",
+    "updateDialogTitle": "A new release of Vesper Music is ready to download & install.",
+    "updateDialogMessage": "An updated version is available. Download it to get the latest improvements.",
+    "updatedAt": 1797322072860
+  },
+  "remoteThemes": [],
+  "announcements": [],
+  "links": {
+    "rateAppUrl": "https://play.google.com/store/apps/details?id=com.vesper.music",
+    "shareAppText": "Listen to lossless offline music with Vesper Music!",
+    "shareAppUrl": "https://t.me/androidcus",
+    "telegramUrl": "https://t.me/androidcus",
+    "whatsappUrl": "https://wa.me/+256708562567",
+    "updatedAt": 1797322072861
+  },
+  "crashes": [],
+  "feedback": [],
+  "auditLogs": []
+}

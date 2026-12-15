@@ -9,6 +9,8 @@ import com.admin.vesper.model.AdminLinksConfig
 import com.admin.vesper.model.AdminOverview
 import com.admin.vesper.model.AdminRemoteTheme
 import com.admin.vesper.model.AdminUpdateConfig
+import com.admin.vesper.model.BackendConfigState
+import com.admin.vesper.model.MutationOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -35,7 +37,11 @@ object AdminApiClient {
         token: String? = null,
         body: JSONObject? = null
     ): JSONObject = withContext(Dispatchers.IO) {
-        val url = URL("${cleanBase(serverUrl)}$path")
+        val clean = cleanBase(serverUrl)
+        if (!AdminBackendResolver.isValidHttpsUrl(clean)) {
+            throw IllegalStateException("Configure a valid HTTPS backend URL first.")
+        }
+        val url = URL("$clean$path")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 10_000
@@ -61,11 +67,15 @@ object AdminApiClient {
         conn.disconnect()
 
         val parsed = runCatching { JSONObject(text) }.getOrDefault(JSONObject())
+        val nestedErr = parsed.optJSONObject("error")?.optString("message").orEmpty()
+        val flatErr = parsed.optString("error")
+        val errMsg = nestedErr.ifBlank { flatErr }
+
         if (code == 401) {
-            throw UnauthorizedException(parsed.optString("error").ifBlank { "Session expired. Sign in again." })
+            throw UnauthorizedException(errMsg.ifBlank { "Session expired. Sign in again." })
         }
         if (code !in 200..299) {
-            throw IllegalStateException(parsed.optString("error").ifBlank { "HTTP $code error" })
+            throw IllegalStateException(errMsg.ifBlank { "HTTP $code error" })
         }
         parsed
     }
@@ -73,24 +83,57 @@ object AdminApiClient {
     suspend fun getAuthStatus(serverUrl: String): Result<AdminAuthStatus> = runCatching {
         val o = requestJson(serverUrl, "/api/v1/admin/auth/status")
         AdminAuthStatus(
-            mode = o.optString("mode", "unclaimed"),
+            mode = o.optString("mode", "claimed"),
             configured = o.optBoolean("configured", false),
             storage = o.optString("storage", "local-preview"),
             firebaseRtdbConfigured = o.optBoolean("firebaseRtdbConfigured", false),
-            rtdbUrl = o.optString("rtdbUrl", "")
+            rtdbUrl = o.optString("rtdbUrl", ""),
+            resendConfigured = o.optBoolean("resendConfigured", false)
         )
     }
 
-    suspend fun claimAdminPasscode(serverUrl: String, passcode: String): Result<String> = runCatching {
-        val payload = JSONObject().put("passcode", passcode)
-        val o = requestJson(serverUrl, "/api/v1/admin/auth/bootstrap", method = "POST", body = payload)
+    suspend fun login(serverUrl: String, email: String, password: String): Result<String> = runCatching {
+        val payload = JSONObject().apply {
+            put("email", email.trim().lowercase())
+            put("password", password)
+        }
+        val o = requestJson(serverUrl, "/api/v1/admin/auth/login", method = "POST", body = payload)
         o.getString("token")
     }
 
-    suspend fun login(serverUrl: String, passcode: String): Result<String> = runCatching {
-        val payload = JSONObject().put("passcode", passcode)
-        val o = requestJson(serverUrl, "/api/v1/admin/auth/login", method = "POST", body = payload)
-        o.getString("token")
+    suspend fun logout(serverUrl: String, token: String): Result<Unit> = runCatching {
+        requestJson(serverUrl, "/api/v1/admin/auth/logout", method = "POST", token = token, body = JSONObject())
+        Unit
+    }
+
+    suspend fun requestPasswordReset(serverUrl: String, email: String): Result<Unit> = runCatching {
+        val payload = JSONObject().put("email", email.trim().lowercase())
+        requestJson(serverUrl, "/api/v1/admin/auth/password-reset/request", method = "POST", body = payload)
+        Unit
+    }
+
+    suspend fun verifyResetPin(serverUrl: String, email: String, pin: String): Result<Unit> = runCatching {
+        val payload = JSONObject().apply {
+            put("email", email.trim().lowercase())
+            put("pin", pin.trim())
+        }
+        requestJson(serverUrl, "/api/v1/admin/auth/password-reset/verify", method = "POST", body = payload)
+        Unit
+    }
+
+    suspend fun confirmPasswordReset(
+        serverUrl: String,
+        email: String,
+        pin: String,
+        newPassword: String
+    ): Result<Unit> = runCatching {
+        val payload = JSONObject().apply {
+            put("email", email.trim().lowercase())
+            put("pin", pin.trim())
+            put("newPassword", newPassword)
+        }
+        requestJson(serverUrl, "/api/v1/admin/auth/password-reset/confirm", method = "POST", body = payload)
+        Unit
     }
 
     suspend fun getOverview(serverUrl: String, token: String): Result<AdminOverview> = runCatching {
@@ -101,10 +144,14 @@ object AdminApiClient {
             forceUpdate = u.optBoolean("forceUpdate", false),
             latestVersionCode = u.optInt("latestVersionCode", 2),
             latestVersionName = u.optString("latestVersionName", "2.0.0"),
-            minSupportedVersionCode = u.optInt("minSupportedVersionCode", 2),
+            minSupportedVersionCode = u.optInt("minSupportedVersionCode", 1),
             apkDownloadUrl = u.optString("apkDownloadUrl", ""),
             apkSha256 = u.optString("apkSha256", ""),
             changelog = u.optString("changelog", ""),
+            updateDialogTitle = u.optString("updateDialogTitle")
+                .ifBlank { "A new release of Vesper Music is ready to download & install." },
+            updateDialogMessage = u.optString("updateDialogMessage")
+                .ifBlank { "An updated version is available. Download it to get the latest improvements." },
             updatedAt = u.optLong("updatedAt", 0L)
         )
 
@@ -179,8 +226,10 @@ object AdminApiClient {
         AdminOverview(
             revision = o.optLong("revision", 0L),
             storage = o.optString("storage", "local-preview"),
+            firebaseAdminConfigured = o.optBoolean("firebaseAdminConfigured", false),
             firebaseRtdbConfigured = o.optBoolean("firebaseRtdbConfigured", false),
             rtdbUrl = o.optString("rtdbUrl", ""),
+            resendConfigured = o.optBoolean("resendConfigured", false),
             updateConfig = updateConfig,
             remoteThemes = themes,
             announcements = announcements,
@@ -191,26 +240,58 @@ object AdminApiClient {
         )
     }
 
+    suspend fun getBackendConfig(serverUrl: String, token: String): Result<BackendConfigState> = runCatching {
+        val root = requestJson(serverUrl, "/api/admin/config", token = token)
+        val d = root.optJSONObject("data") ?: root
+        BackendConfigState(
+            backendBaseUrl = d.optString("backendBaseUrl", serverUrl),
+            firebaseDatabaseUrl = d.optString("firebaseDatabaseUrl", ""),
+            firebaseAdminConfigured = d.optBoolean("firebaseAdminConfigured", false),
+            firebaseRtdbConfigured = d.optBoolean("firebaseRtdbConfigured", false),
+            firebaseError = d.optString("firebaseError", ""),
+            storage = d.optString("storage", "local-preview")
+        )
+    }
+
+    suspend fun updateBackendBaseUrl(
+        serverUrl: String,
+        token: String,
+        newBackendUrl: String
+    ): Result<String> = runCatching {
+        val clean = newBackendUrl.trim().trimEnd('/')
+        val body = JSONObject().put("backendBaseUrl", clean)
+        val res = requestJson(serverUrl, "/api/v1/admin/config/backend-url", method = "PUT", token = token, body = body)
+        res.optString("backendBaseUrl").ifBlank { clean }
+    }
+
     suspend fun saveUpdateConfig(
         serverUrl: String,
         token: String,
         cfg: AdminUpdateConfig
-    ): Result<Boolean> = runCatching {
+    ): Result<MutationOutcome> = runCatching {
         val body = JSONObject().apply {
             put("updateEnabled", cfg.updateEnabled)
             put("forceUpdate", cfg.forceUpdate)
+            put("cancelUpdate", !cfg.forceUpdate)
             put("latestVersionCode", cfg.latestVersionCode)
             put("latestVersionName", cfg.latestVersionName)
             put("minSupportedVersionCode", cfg.minSupportedVersionCode)
             put("apkDownloadUrl", cfg.apkDownloadUrl)
             put("apkSha256", cfg.apkSha256)
             put("changelog", cfg.changelog)
+            put("updateDialogTitle", cfg.updateDialogTitle)
+            put("updateDialogMessage", cfg.updateDialogMessage)
         }
         val res = requestJson(serverUrl, "/api/v1/admin/update-config", method = "PUT", token = token, body = body)
-        res.optJSONObject("firebaseSync")?.optBoolean("synced", false) ?: false
+        val push = res.optJSONObject("push")
+        MutationOutcome(
+            synced = res.optJSONObject("firebaseSync")?.optBoolean("synced", false) ?: false,
+            pushSent = push?.optBoolean("sent", false) ?: false,
+            pushStatus = push?.optString("error")?.ifBlank { push.optString("reason") } ?: ""
+        )
     }
 
-    suspend fun cancelUpdate(serverUrl: String, token: String): Result<Boolean> = runCatching {
+    suspend fun cancelUpdate(serverUrl: String, token: String): Result<MutationOutcome> = runCatching {
         val res = requestJson(
             serverUrl,
             "/api/v1/admin/update-config/cancel",
@@ -218,7 +299,9 @@ object AdminApiClient {
             token = token,
             body = JSONObject()
         )
-        res.optJSONObject("firebaseSync")?.optBoolean("synced", false) ?: false
+        MutationOutcome(
+            synced = res.optJSONObject("firebaseSync")?.optBoolean("synced", false) ?: false
+        )
     }
 
     suspend fun saveTheme(
@@ -258,7 +341,7 @@ object AdminApiClient {
         serverUrl: String,
         token: String,
         ann: AdminAnnouncement
-    ): Result<Unit> = runCatching {
+    ): Result<MutationOutcome> = runCatching {
         val body = JSONObject().apply {
             put("title", ann.title)
             put("message", ann.message)
@@ -268,12 +351,43 @@ object AdminApiClient {
             put("dismissible", ann.dismissible)
             put("active", ann.active)
         }
-        if (ann.id.isBlank()) {
+        val res = if (ann.id.isBlank()) {
             requestJson(serverUrl, "/api/v1/admin/announcements", method = "POST", token = token, body = body)
         } else {
             requestJson(serverUrl, "/api/v1/admin/announcements/${ann.id}", method = "PUT", token = token, body = body)
         }
-        Unit
+        val push = res.optJSONObject("push")
+        MutationOutcome(
+            synced = res.optJSONObject("firebaseSync")?.optBoolean("synced", false) ?: false,
+            pushSent = push?.optBoolean("sent", false) ?: false,
+            pushStatus = push?.optString("error")?.ifBlank { push.optString("reason") } ?: ""
+        )
+    }
+
+    suspend fun sendTopicNotification(
+        serverUrl: String,
+        token: String,
+        title: String,
+        message: String,
+        severity: String = "info",
+        ctaLabel: String = "",
+        ctaUrl: String = ""
+    ): Result<MutationOutcome> = runCatching {
+        val body = JSONObject().apply {
+            put("title", title.trim())
+            put("message", message.trim())
+            put("severity", severity)
+            put("ctaLabel", ctaLabel.trim())
+            put("ctaUrl", ctaUrl.trim())
+            put("topic", "vesper_all")
+        }
+        val res = requestJson(serverUrl, "/api/admin/notifications/topic", method = "POST", token = token, body = body)
+        val data = res.optJSONObject("data") ?: res
+        MutationOutcome(
+            synced = true,
+            pushSent = data.optBoolean("sent", true),
+            pushStatus = data.optString("messageName", "")
+        )
     }
 
     suspend fun deleteAnnouncement(serverUrl: String, token: String, id: String): Result<Unit> = runCatching {
@@ -346,10 +460,10 @@ object AdminApiClient {
     ) = withContext(Dispatchers.IO) {
         val cleanBase = cleanBase(serverUrl)
         val cleanRtdb = rtdbUrl.trim().trimEnd('/')
-        val targetStream = if (cleanRtdb.startsWith("https://")) {
-            "$cleanRtdb/vesper/public.json"
-        } else {
-            "$cleanBase/api/v1/client/stream"
+        val targetStream = when {
+            AdminBackendResolver.isValidHttpsUrl(cleanRtdb) -> "$cleanRtdb/vesper/public.json"
+            AdminBackendResolver.isValidHttpsUrl(cleanBase) -> "$cleanBase/api/v1/client/stream"
+            else -> return@withContext
         }
 
         while (currentCoroutineContext().isActive) {

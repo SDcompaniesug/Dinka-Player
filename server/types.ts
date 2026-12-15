@@ -1,4 +1,5 @@
 export interface UpdateConfig {
+  id?: number;
   updateEnabled: boolean;
   forceUpdate: boolean;
   latestVersionCode: number;
@@ -7,6 +8,8 @@ export interface UpdateConfig {
   apkDownloadUrl: string;
   apkSha256: string;
   changelog: string;
+  updateDialogTitle: string;
+  updateDialogMessage: string;
   updatedAt: number;
 }
 
@@ -50,6 +53,48 @@ export interface AppLinksConfig {
   updatedAt: number;
 }
 
+export interface DeviceTokenRecord {
+  id: string;
+  deviceIdHash: string;
+  fcmToken: string;
+  topic: string;
+  isActive: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AdminUserRecord {
+  id: string;
+  username: string;
+  passwordHash: string;
+  role: string;
+  active: boolean;
+  lastLoginAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AdminSessionRecord {
+  id: string;
+  adminId: string;
+  tokenHash: string;
+  expiresAt: number;
+  revokedAt: number | null;
+  lastSeenAt: number;
+  ipHash: string;
+  userAgent: string;
+}
+
+export interface AdminPasswordResetRecord {
+  id: string;
+  adminId: string;
+  pinHash: string;
+  attempts: number;
+  verifiedAt: number | null;
+  expiresAt: number;
+  createdAt: number;
+}
+
 export interface CrashReportItem {
   id: string;
   appVersion: string;
@@ -76,7 +121,10 @@ export interface FeedbackItem {
 
 export interface AuditLogItem {
   id: string;
+  adminId?: string | null;
   action: string;
+  resourceType?: string;
+  resourceId?: string;
   summary: string;
   createdAt: number;
 }

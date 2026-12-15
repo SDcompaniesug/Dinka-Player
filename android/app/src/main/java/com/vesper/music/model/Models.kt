@@ -124,6 +124,8 @@ data class UpdateGateInfo(
     val apkDownloadUrl: String = "",
     val apkSha256: String = "",
     val changelog: String = "",
+    val updateDialogTitle: String = "A new release of Vesper Music is ready to download & install.",
+    val updateDialogMessage: String = "An updated version is available. Download it to get the latest improvements.",
     val updatedAt: Long = 0L
 )
 
@@ -136,6 +138,18 @@ data class ServerAnnouncement(
     val ctaUrl: String = "",
     val dismissible: Boolean = true,
     val updatedAt: Long = 0L
+)
+
+data class VesperNotificationItem(
+    val id: String,
+    val title: String,
+    val message: String,
+    val severity: String = "info",
+    val ctaLabel: String = "",
+    val ctaUrl: String = "",
+    val type: String = "announcement",
+    val receivedAt: Long = System.currentTimeMillis(),
+    val isRead: Boolean = false
 )
 
 data class RemoteLinksConfig(
@@ -158,4 +172,3 @@ data class ServerBootstrapResult(
     val announcements: List<ServerAnnouncement>,
     val links: RemoteLinksConfig
 )
-

@@ -25,6 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -56,10 +57,12 @@ fun NoticesAndLinksTab(
     links: AdminLinksConfig,
     busy: Boolean,
     onSaveAnnouncement: (AdminAnnouncement) -> Unit,
+    onSendTopicPush: (title: String, message: String, severity: String, ctaLabel: String, ctaUrl: String) -> Unit,
     onDeleteAnnouncement: (String) -> Unit,
     onSaveLinks: (AdminLinksConfig) -> Unit
 ) {
     var editingNotice by remember { mutableStateOf<AdminAnnouncement?>(null) }
+    var showQuickPushDialog by remember { mutableStateOf(false) }
 
     var rateUrl by remember(links) { mutableStateOf(links.rateAppUrl) }
     var shareText by remember(links) { mutableStateOf(links.shareAppText) }
@@ -73,41 +76,64 @@ fun NoticesAndLinksTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Announcements (${announcements.size})",
-                        color = AdminColors.TextPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Live banners shown on Vesper Music Home",
-                        color = AdminColors.TextSecondary,
-                        fontSize = 12.sp
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Notifications & Notices (${announcements.size})",
+                            color = AdminColors.TextPrimary,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Synced to Vesper Music + pushed via FCM topic vesper_all",
+                            color = AdminColors.TextSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    Button(
+                        enabled = !busy,
+                        onClick = { editingNotice = AdminAnnouncement() },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AdminColors.CopperAccent,
+                            contentColor = Color(0xFF09090B)
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_add),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("New", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
                 }
 
-                Button(
+                OutlinedButton(
                     enabled = !busy,
-                    onClick = { editingNotice = AdminAnnouncement() },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AdminColors.CopperAccent,
-                        contentColor = Color(0xFF09090B)
-                    ),
-                    shape = RoundedCornerShape(12.dp)
+                    onClick = { showQuickPushDialog = true },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
-                        painter = painterResource(id = R.drawable.ic_add),
+                        painter = painterResource(id = R.drawable.ic_campaign),
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        tint = AdminColors.SkyAccent,
+                        modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("New Notice", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Send Direct Push Notification (FCM vesper_all)",
+                        color = AdminColors.SkyAccent,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    )
                 }
             }
         }
@@ -121,7 +147,7 @@ fun NoticesAndLinksTab(
                         .padding(18.dp)
                 ) {
                     Text(
-                        text = "No announcements yet. Tap New Notice to broadcast a banner.",
+                        text = "No announcements yet. Tap New to publish an announcement and trigger an FCM notification.",
                         color = AdminColors.TextSecondary,
                         fontSize = 13.sp
                     )
@@ -145,17 +171,25 @@ fun NoticesAndLinksTab(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = ann.title,
-                            color = AdminColors.TextPrimary,
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = ann.title,
+                                color = AdminColors.TextPrimary,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (ann.active) "Published" else "Draft",
+                                color = if (ann.active) AdminColors.MintSuccess else AdminColors.TextSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                         Switch(
                             checked = ann.active,
+                            enabled = !busy,
                             onCheckedChange = { active ->
                                 onSaveAnnouncement(ann.copy(active = active))
                             },
@@ -270,6 +304,88 @@ fun NoticesAndLinksTab(
         }
     }
 
+    if (showQuickPushDialog) {
+        var pushTitle by remember { mutableStateOf("") }
+        var pushMessage by remember { mutableStateOf("") }
+        var pushSeverity by remember { mutableStateOf("info") }
+        var pushCtaLabel by remember { mutableStateOf("") }
+        var pushCtaUrl by remember { mutableStateOf("") }
+
+        AlertDialog(
+            onDismissRequest = { showQuickPushDialog = false },
+            containerColor = AdminColors.CardSurface,
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = "Send Push Notification",
+                    color = AdminColors.TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 400.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Delivers immediately to all Vesper Music devices subscribed to FCM topic vesper_all.",
+                        color = AdminColors.TextSecondary,
+                        fontSize = 12.sp
+                    )
+                    OutlinedTextField(
+                        value = pushTitle, onValueChange = { pushTitle = it },
+                        label = { Text("Notification Title") }, singleLine = true,
+                        colors = adminTextFieldColors(), modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = pushMessage, onValueChange = { pushMessage = it },
+                        label = { Text("Notification Message") }, minLines = 3, maxLines = 4,
+                        colors = adminTextFieldColors(), modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = pushCtaLabel, onValueChange = { pushCtaLabel = it },
+                        label = { Text("Action Button Label (optional)") }, singleLine = true,
+                        colors = adminTextFieldColors(), modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = pushCtaUrl, onValueChange = { pushCtaUrl = it },
+                        label = { Text("Action URL (optional)") }, singleLine = true,
+                        colors = adminTextFieldColors(), modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = pushTitle.trim().isNotEmpty() && pushMessage.trim().isNotEmpty() && !busy,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AdminColors.SkyAccent,
+                        contentColor = Color(0xFF09090B)
+                    ),
+                    onClick = {
+                        onSendTopicPush(
+                            pushTitle.trim(),
+                            pushMessage.trim(),
+                            pushSeverity,
+                            pushCtaLabel.trim(),
+                            pushCtaUrl.trim()
+                        )
+                        showQuickPushDialog = false
+                    }
+                ) {
+                    Text("Send Push", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showQuickPushDialog = false }) {
+                    Text("Cancel", color = AdminColors.TextSecondary)
+                }
+            }
+        )
+    }
+
     val draft = editingNotice
     if (draft != null) {
         var title by remember(draft) { mutableStateOf(draft.title) }
@@ -365,7 +481,7 @@ fun NoticesAndLinksTab(
             },
             confirmButton = {
                 Button(
-                    enabled = title.trim().isNotEmpty() && message.trim().isNotEmpty(),
+                    enabled = title.trim().isNotEmpty() && message.trim().isNotEmpty() && !busy,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = AdminColors.CopperAccent,
                         contentColor = Color(0xFF09090B)
@@ -385,7 +501,7 @@ fun NoticesAndLinksTab(
                         editingNotice = null
                     }
                 ) {
-                    Text("Publish", fontWeight = FontWeight.Bold)
+                    Text("Publish & Push", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {

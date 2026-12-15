@@ -1,6 +1,7 @@
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
+    id 'com.google.gms.google-services'
 }
 
 android {
@@ -14,10 +15,6 @@ android {
         versionCode 2
         versionName '2.0.0'
 
-        def backendUrl = project.findProperty('VESPER_BACKEND_URL') ?: 'https://ais-pre-axwtwpq6kl765rizmp3uib-591786903349.us-east1.run.app'
-        def rtdbUrl = project.findProperty('VESPER_RTDB_URL') ?: ''
-        buildConfigField 'String', 'BACKEND_BASE_URL', "\"${backendUrl}\""
-        buildConfigField 'String', 'FIREBASE_RTDB_URL', "\"${rtdbUrl}\""
         buildConfigField 'int', 'APP_VERSION_CODE', "${versionCode}"
         buildConfigField 'String', 'APP_VERSION_NAME', "\"${versionName}\""
 
@@ -82,4 +79,10 @@ dependencies {
     implementation 'androidx.media3:media3-exoplayer:1.3.1'
     implementation 'androidx.media3:media3-session:1.3.1'
     implementation 'androidx.media3:media3-common:1.3.1'
+
+    // Firebase Realtime Database & Cloud Messaging via google-services.json
+    implementation platform('com.google.firebase:firebase-bom:33.1.2')
+    implementation 'com.google.firebase:firebase-database-ktx'
+    implementation 'com.google.firebase:firebase-messaging-ktx'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1'
 }

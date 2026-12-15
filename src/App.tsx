@@ -8,7 +8,6 @@ import {
   SkipForward,
   X,
 } from 'lucide-react';
-import {AdminConsoleModal} from './components/AdminConsoleModal';
 import {FirstLaunchPermissionDialog} from './components/FirstLaunchPermissionDialog';
 import {LibraryPanel} from './components/LibraryPanel';
 import {NowPlayingView} from './components/NowPlayingView';
@@ -158,13 +157,6 @@ export default function App() {
     }
   });
   const [optionalDismissedVersion, setOptionalDismissedVersion] = useState<number>(0);
-  const [adminModalOpen, setAdminModalOpen] = useState<boolean>(() => {
-    try {
-      return new URLSearchParams(window.location.search).get('admin') === '1';
-    } catch {
-      return false;
-    }
-  });
 
   const queueRef = useRef<Track[]>(queue);
   const currentTrackIdRef = useRef<string | null>(currentTrackId);
@@ -986,7 +978,6 @@ export default function App() {
             onClearWallpaper={() => void handleClearWallpaper()}
             onRescanLibrary={() => void handleRescanLibrary()}
             onShowToast={showToast}
-            onOpenAdminConsole={() => setAdminModalOpen(true)}
             onBack={() => setScreen('library')}
           />
         )}
@@ -1322,16 +1313,13 @@ export default function App() {
       />
 
       <UpdateGateModal
-        visible={
-          !adminModalOpen &&
-          Boolean(
-            updateConfig &&
-              (serverBlocked ||
-                (updateConfig.updateEnabled &&
-                  WEB_APP_VERSION_CODE < updateConfig.latestVersionCode &&
-                  optionalDismissedVersion !== updateConfig.latestVersionCode)),
-          )
-        }
+        visible={Boolean(
+          updateConfig &&
+            (serverBlocked ||
+              (updateConfig.updateEnabled &&
+                WEB_APP_VERSION_CODE < updateConfig.latestVersionCode &&
+                optionalDismissedVersion !== updateConfig.latestVersionCode)),
+        )}
         updateConfig={
           serverBlocked && !updateConfig
             ? {
@@ -1354,13 +1342,6 @@ export default function App() {
             setOptionalDismissedVersion(updateConfig.latestVersionCode);
           }
         }}
-      />
-
-      <AdminConsoleModal
-        visible={adminModalOpen}
-        accentColor={themeTokens.accent}
-        onClose={() => setAdminModalOpen(false)}
-        onShowToast={showToast}
       />
 
       {toastMessage && (

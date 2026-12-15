@@ -27,10 +27,14 @@ object VesperRemoteClient {
     suspend fun bootstrap(
         context: Context,
         deviceId: String,
-        baseUrl: String = BuildConfig.BACKEND_BASE_URL
+        baseUrl: String
     ): Result<ServerBootstrapResult> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanBase = baseUrl.trim().trimEnd('/')
+            if (!BackendUrlResolver.isValidHttpsUrl(cleanBase)) {
+                throw IllegalStateException("Backend URL not configured yet")
+            }
+
             val url = URL("$cleanBase/api/v1/client/bootstrap")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -73,6 +77,10 @@ object VesperRemoteClient {
                 apkDownloadUrl = updObj.optString("apkDownloadUrl", ""),
                 apkSha256 = updObj.optString("apkSha256", ""),
                 changelog = updObj.optString("changelog", ""),
+                updateDialogTitle = updObj.optString("updateDialogTitle")
+                    .ifBlank { "A new release of Vesper Music is ready to download & install." },
+                updateDialogMessage = updObj.optString("updateDialogMessage")
+                    .ifBlank { "An updated version is available. Download it to get the latest improvements." },
                 updatedAt = updObj.optLong("updatedAt", 0L)
             )
 
@@ -162,17 +170,55 @@ object VesperRemoteClient {
         }
     }
 
+    suspend fun registerDeviceToken(
+        deviceId: String,
+        fcmToken: String,
+        baseUrl: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanBase = baseUrl.trim().trimEnd('/')
+            if (!BackendUrlResolver.isValidHttpsUrl(cleanBase) || fcmToken.isBlank()) {
+                return@runCatching
+            }
+            val url = URL("$cleanBase/api/app/devices/register")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 10_000
+                readTimeout = 10_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Accept", "application/json")
+            }
+            val payload = JSONObject().apply {
+                put("deviceId", deviceId)
+                put("fcmToken", fcmToken.trim())
+                put("topic", VesperNotificationHelper.TOPIC_ALL)
+                put("appVersion", BuildConfig.APP_VERSION_NAME)
+                put("versionCode", BuildConfig.APP_VERSION_CODE)
+            }
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use {
+                it.write(payload.toString())
+                it.flush()
+            }
+            val code = conn.responseCode
+            conn.disconnect()
+            if (code !in 200..299) {
+                throw IllegalStateException("Token registration returned HTTP $code")
+            }
+        }
+    }
+
     suspend fun observeRealtimeSignals(
-        baseUrl: String = BuildConfig.BACKEND_BASE_URL,
+        baseUrl: String,
         rtdbUrl: String,
         onSignal: () -> Unit
     ) = withContext(Dispatchers.IO) {
         val cleanBase = baseUrl.trim().trimEnd('/')
         val cleanRtdb = rtdbUrl.trim().trimEnd('/')
-        val targetStream = if (cleanRtdb.startsWith("https://")) {
-            "$cleanRtdb/vesper/public.json"
-        } else {
-            "$cleanBase/api/v1/client/stream"
+        val targetStream = when {
+            BackendUrlResolver.isValidHttpsUrl(cleanRtdb) -> "$cleanRtdb/vesper/public.json"
+            BackendUrlResolver.isValidHttpsUrl(cleanBase) -> "$cleanBase/api/v1/client/stream"
+            else -> return@withContext
         }
 
         while (currentCoroutineContext().isActive) {
@@ -216,11 +262,12 @@ object VesperRemoteClient {
 
     suspend fun uploadPendingCrashIfAny(
         context: Context,
-        baseUrl: String = BuildConfig.BACKEND_BASE_URL
+        baseUrl: String
     ) = withContext(Dispatchers.IO) {
+        val cleanBase = baseUrl.trim().trimEnd('/')
+        if (!BackendUrlResolver.isValidHttpsUrl(cleanBase)) return@withContext
         val pending = CrashHandler.getPendingCrashLog(context) ?: return@withContext
         runCatching {
-            val cleanBase = baseUrl.trim().trimEnd('/')
             val url = URL("$cleanBase/api/v1/client/crashes")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -253,10 +300,13 @@ object VesperRemoteClient {
         contact: String,
         category: String,
         message: String,
-        baseUrl: String = BuildConfig.BACKEND_BASE_URL
+        baseUrl: String
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanBase = baseUrl.trim().trimEnd('/')
+            if (!BackendUrlResolver.isValidHttpsUrl(cleanBase)) {
+                throw IllegalStateException("Backend service unavailable. Check internet connection.")
+            }
             val url = URL("$cleanBase/api/v1/client/feedback")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"

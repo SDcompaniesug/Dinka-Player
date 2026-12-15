@@ -43,17 +43,20 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
 import com.vesper.music.data.ApkDownloadState
 import com.vesper.music.data.ApkUpdater
+import com.vesper.music.data.BackendUrlResolver
 import com.vesper.music.data.MediaStoreScanner
 import com.vesper.music.data.PaletteExtractor
 import com.vesper.music.data.PreferencesRepository
+import com.vesper.music.data.VesperNotificationHelper
 import com.vesper.music.data.VesperRemoteClient
 import com.vesper.music.model.AudioTrack
 import com.vesper.music.model.DynamicColors
 import com.vesper.music.model.HomeTab
 import com.vesper.music.model.LyricLine
-import com.vesper.music.model.ServerAnnouncement
 import com.vesper.music.model.SongMetadataOverride
 import com.vesper.music.model.SortOrder
 import com.vesper.music.model.UpdateGateInfo
@@ -70,6 +73,7 @@ import com.vesper.music.ui.components.VesperSplashOverlay
 import com.vesper.music.ui.components.formatDurationMs
 import com.vesper.music.ui.screens.GroupedLibraryScreen
 import com.vesper.music.ui.screens.HomeScreen
+import com.vesper.music.ui.screens.NotificationsScreen
 import com.vesper.music.ui.screens.NowPlayingScreen
 import com.vesper.music.ui.screens.PlaylistsScreen
 import com.vesper.music.ui.screens.SettingsScreen
@@ -77,25 +81,41 @@ import com.vesper.music.ui.screens.SongsScreen
 import com.vesper.music.ui.theme.VesperBackdrop
 import com.vesper.music.ui.theme.VesperMusicTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val latestIntentFlow = MutableStateFlow<Intent?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         runCatching { installSplashScreen() }
         super.onCreate(savedInstanceState)
+        latestIntentFlow.value = intent
         enableEdgeToEdge()
         setContent {
-            VesperMusicAppRoot(lifecycleOwner = this)
+            VesperMusicAppRoot(
+                lifecycleOwner = this,
+                latestIntentFlow = latestIntentFlow
+            )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        latestIntentFlow.value = intent
     }
 }
 
 private enum class ActiveScreen {
-    LIBRARY, NOW_PLAYING, SETTINGS
+    LIBRARY, NOW_PLAYING, SETTINGS, NOTIFICATIONS
 }
 
 @Composable
-private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
+private fun VesperMusicAppRoot(
+    lifecycleOwner: LifecycleOwner,
+    latestIntentFlow: MutableStateFlow<Intent?>
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = remember { PreferencesRepository(context) }
@@ -128,18 +148,22 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
     var editTargetTrack by remember { mutableStateOf<AudioTrack?>(null) }
     var detailsTargetTrack by remember { mutableStateOf<AudioTrack?>(null) }
 
-    // Server-enforced update gate + remote config state (Neon is source of truth; RTDB syncs in real time)
+    // Dynamic backend resolution from Firebase RTDB app_config/backend_base_url + cached fallback
     val deviceId = remember { repo.getOrCreateDeviceId() }
+    var backendBaseUrl by remember { mutableStateOf(repo.loadCachedBackendUrl()) }
     var rtdbUrl by remember { mutableStateOf(repo.loadCachedRtdbUrl()) }
     var isUpdateBlocked by remember { mutableStateOf(repo.isServerGateLockedOffline()) }
     var serverUpdateInfo by remember { mutableStateOf(repo.loadCachedUpdateGateInfo()) }
     var optionalUpdateDismissed by remember { mutableStateOf(false) }
     var remoteThemes by remember { mutableStateOf(repo.loadRemoteThemes()) }
     var remoteLinks by remember { mutableStateOf(repo.loadRemoteLinks()) }
-    var announcements by remember { mutableStateOf<List<ServerAnnouncement>>(emptyList()) }
-    var dismissedAnnouncementIds by remember { mutableStateOf(repo.loadDismissedAnnouncementIds()) }
+
+    val historyRevision by VesperNotificationHelper.historyRevision.collectAsState()
+    var notificationItems by remember(historyRevision) { mutableStateOf(repo.loadNotificationItems()) }
+    var hasUnreadNotifications by remember(historyRevision) { mutableStateOf(repo.hasUnreadNotifications()) }
 
     val apkDownloadState by ApkUpdater.state.collectAsState()
+    val pendingIntent by latestIntentFlow.collectAsState()
 
     val currentTrack by playerController.currentTrack.collectAsState()
     val isPlaying by playerController.isPlaying.collectAsState()
@@ -150,10 +174,22 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
     val spectrumBars by playerController.spectrumBars.collectAsState()
     val sleepRemaining by playerController.sleepRemainingMinutes.collectAsState()
 
-    fun syncWithServer() {
+    fun syncWithServer(overrideBaseUrl: String? = null) {
         scope.launch {
-            VesperRemoteClient.uploadPendingCrashIfAny(context)
-            VesperRemoteClient.bootstrap(context, deviceId).onSuccess { result ->
+            val activeUrl = (overrideBaseUrl ?: backendBaseUrl)
+                .ifBlank { BackendUrlResolver.resolveBackendUrl(context).orEmpty() }
+            if (activeUrl.isNotBlank() && activeUrl != backendBaseUrl) {
+                backendBaseUrl = activeUrl
+            }
+            if (!BackendUrlResolver.isValidHttpsUrl(activeUrl)) return@launch
+
+            val savedToken = repo.loadFcmToken()
+            if (savedToken.isNotBlank()) {
+                VesperRemoteClient.registerDeviceToken(deviceId, savedToken, activeUrl)
+            }
+
+            VesperRemoteClient.uploadPendingCrashIfAny(context, activeUrl)
+            VesperRemoteClient.bootstrap(context, deviceId, activeUrl).onSuccess { result ->
                 if (result.rtdbUrl.isNotBlank()) {
                     rtdbUrl = result.rtdbUrl
                 }
@@ -173,11 +209,15 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
                     repo.saveRemoteThemes(result.remoteThemes)
                     remoteLinks = result.links
                     repo.saveRemoteLinks(result.links)
-                    announcements = result.announcements
+
+                    VesperNotificationHelper.syncAnnouncementsToNotifications(context, result.announcements)
+                    VesperNotificationHelper.syncUpdateAndThemesToNotifications(context, result.updateConfig, result.remoteThemes)
+                    notificationItems = repo.loadNotificationItems()
+                    hasUnreadNotifications = repo.hasUnreadNotifications()
+
                     if (!result.updateAvailable) {
                         optionalUpdateDismissed = false
                     }
-                    // If currently selected remote theme was removed/disabled by admin, cleanly revert
                     if (settings.remoteThemeId != null &&
                         result.remoteThemes.none { it.id == settings.remoteThemeId || it.slug == settings.remoteThemeId }
                     ) {
@@ -262,14 +302,54 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
         }
     }
 
-    // Connect Media3 controller & check audio + notification permissions + initial server bootstrap
+    // Handle notification tap intents (foreground & cold start)
+    LaunchedEffect(pendingIntent) {
+        val intent = pendingIntent ?: return@LaunchedEffect
+        val openNotifs = intent.getBooleanExtra(VesperNotificationHelper.EXTRA_OPEN_NOTIFICATIONS, false)
+        val checkUpdate = intent.getBooleanExtra(VesperNotificationHelper.EXTRA_CHECK_UPDATE, false)
+        if (openNotifs) {
+            repo.markAllNotificationsRead()
+            VesperNotificationHelper.notifyHistoryChanged()
+            activeScreen = ActiveScreen.NOTIFICATIONS
+            intent.removeExtra(VesperNotificationHelper.EXTRA_OPEN_NOTIFICATIONS)
+        }
+        if (checkUpdate) {
+            optionalUpdateDismissed = false
+            syncWithServer()
+            intent.removeExtra(VesperNotificationHelper.EXTRA_CHECK_UPDATE)
+        }
+    }
+
+    // Initialize Firebase, FCM topic, Media3 controller, permissions, and backend URL resolution
     LaunchedEffect(Unit) {
+        VesperNotificationHelper.ensureChannel(context)
+        runCatching {
+            FirebaseApp.initializeApp(context)
+            FirebaseMessaging.getInstance().subscribeToTopic(VesperNotificationHelper.TOPIC_ALL)
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                if (!token.isNullOrBlank()) {
+                    repo.saveFcmToken(token)
+                    scope.launch {
+                        val url = BackendUrlResolver.resolveBackendUrl(context)
+                        if (!url.isNullOrBlank()) {
+                            VesperRemoteClient.registerDeviceToken(deviceId, token, url)
+                        }
+                    }
+                }
+            }
+        }
+
         playerController.connect { newTrack ->
             repo.pushRecentTrackId(newTrack.id)
             recentIds = repo.loadRecentTrackIds()
         }
         playerController.setCrossfadeSeconds(settings.crossfadeSeconds)
-        syncWithServer()
+
+        val resolved = BackendUrlResolver.resolveBackendUrl(context)
+        if (!resolved.isNullOrBlank()) {
+            backendBaseUrl = resolved
+            syncWithServer(resolved)
+        }
 
         delay(1000L)
         showSplash = false
@@ -288,10 +368,28 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
         }
     }
 
+    // Observe Firebase RTDB app_config/backend_base_url live updates
+    DisposableEffect(Unit) {
+        val unregisterUrlListener = BackendUrlResolver.observeBackendUrlChanges(context) { newUrl ->
+            if (newUrl != backendBaseUrl) {
+                backendBaseUrl = newUrl
+                syncWithServer(newUrl)
+            }
+        }
+        onDispose {
+            unregisterUrlListener()
+        }
+    }
+
     // Real-time Firebase RTDB / Backend SSE connection so Force Update or Cancel Update reflects immediately
-    LaunchedEffect(rtdbUrl) {
-        VesperRemoteClient.observeRealtimeSignals(rtdbUrl = rtdbUrl) {
-            syncWithServer()
+    LaunchedEffect(backendBaseUrl, rtdbUrl) {
+        if (backendBaseUrl.isNotBlank() || rtdbUrl.isNotBlank()) {
+            VesperRemoteClient.observeRealtimeSignals(
+                baseUrl = backendBaseUrl,
+                rtdbUrl = rtdbUrl
+            ) {
+                syncWithServer()
+            }
         }
     }
 
@@ -323,7 +421,6 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
         }
     }
 
-    // Load custom wallpaper bitmap & extract dynamic colors live
     LaunchedEffect(settings.customWallpaperPath, currentTrack?.id, settings.dynamicColorsEnabled) {
         val wpBmp = PaletteExtractor.loadWallpaperBitmap(context, settings.customWallpaperPath)
         wallpaperBitmap = wpBmp
@@ -335,7 +432,6 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
         }
     }
 
-    // Load synced lyrics for current track
     LaunchedEffect(currentTrack?.id) {
         val track = currentTrack
         activeLyrics = if (track != null) {
@@ -373,10 +469,6 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
         sortedAndFilteredTracks.filter { it.id in favoriteIds }
     }
 
-    val visibleAnnouncements = remember(announcements, dismissedAnnouncementIds) {
-        announcements.filterNot { it.dismissible && it.id in dismissedAnnouncementIds }
-    }
-
     VesperMusicTheme(
         settings = settings,
         dynamicColors = dynamicColors,
@@ -384,6 +476,18 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
     ) {
         VesperBackdrop(settings = settings, wallpaperBitmap = wallpaperBitmap) {
             when (activeScreen) {
+                ActiveScreen.NOTIFICATIONS -> {
+                    NotificationsScreen(
+                        notifications = notificationItems,
+                        onOpenUrl = { urlStr ->
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(urlStr)))
+                            }
+                        },
+                        onBack = { activeScreen = ActiveScreen.LIBRARY }
+                    )
+                }
+
                 ActiveScreen.SETTINGS -> {
                     SettingsScreen(
                         settings = settings,
@@ -409,7 +513,10 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
                         },
                         onSubmitFeedback = { sender, contact, cat, msg, cb ->
                             scope.launch {
-                                val res = VesperRemoteClient.submitFeedback(sender, contact, cat, msg)
+                                val resolved = backendBaseUrl.ifBlank {
+                                    BackendUrlResolver.resolveBackendUrl(context).orEmpty()
+                                }
+                                val res = VesperRemoteClient.submitFeedback(sender, contact, cat, msg, resolved)
                                 cb(res.isSuccess, res.exceptionOrNull()?.message)
                             }
                         },
@@ -462,11 +569,17 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
                             TopBarHeader(
                                 searchActive = searchActive,
                                 searchQuery = searchQuery,
+                                hasUnreadNotifications = hasUnreadNotifications,
                                 onToggleSearch = {
                                     searchActive = !searchActive
                                     if (!searchActive) searchQuery = ""
                                 },
                                 onSearchQueryChange = { searchQuery = it },
+                                onOpenNotifications = {
+                                    repo.markAllNotificationsRead()
+                                    VesperNotificationHelper.notifyHistoryChanged()
+                                    activeScreen = ActiveScreen.NOTIFICATIONS
+                                },
                                 onOpenSettings = { activeScreen = ActiveScreen.SETTINGS }
                             )
 
@@ -486,16 +599,6 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
                                         visualizerEnabled = settings.visualizerEnabled,
                                         isPlaying = isPlaying,
                                         sortOrder = settings.librarySort,
-                                        announcements = visibleAnnouncements,
-                                        onDismissAnnouncement = { annId ->
-                                            repo.dismissAnnouncement(annId)
-                                            dismissedAnnouncementIds = repo.loadDismissedAnnouncementIds()
-                                        },
-                                        onOpenAnnouncementUrl = { urlStr ->
-                                            runCatching {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(urlStr)))
-                                            }
-                                        },
                                         onSortChange = { order ->
                                             val next = settings.copy(librarySort = order)
                                             settings = next
@@ -614,7 +717,6 @@ private fun VesperMusicAppRoot(lifecycleOwner: LifecycleOwner) {
                             }
                         }
 
-                        // Bottom Mini Player (no bottom navigation bar; can be disabled in Settings)
                         val active = currentTrack
                         if (active != null && settings.miniPlayerEnabled) {
                             Box(modifier = Modifier.align(Alignment.BottomCenter)) {

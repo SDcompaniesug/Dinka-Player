@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.admin.vesper.R
 import com.admin.vesper.model.AdminAuditLogItem
+import com.admin.vesper.model.BackendConfigState
 import com.admin.vesper.ui.theme.AdminColors
 import com.admin.vesper.ui.theme.adminCard
 import java.text.SimpleDateFormat
@@ -43,14 +44,21 @@ import java.util.Locale
 fun SecurityTab(
     storage: String,
     firebaseRtdbConfigured: Boolean,
+    adminEmail: String,
     serverUrl: String,
-    rtdbUrl: String,
+    backendConfig: BackendConfigState?,
     auditLogs: List<AdminAuditLogItem>,
-    onSaveEndpoints: (String, String) -> Unit,
+    busy: Boolean,
+    onSaveFirebaseBackendUrl: (String) -> Unit,
+    onSaveLocalServerUrl: (String) -> Unit,
     onSignOut: () -> Unit
 ) {
-    var editServerUrl by remember(serverUrl) { mutableStateOf(serverUrl) }
-    var editRtdbUrl by remember(rtdbUrl) { mutableStateOf(rtdbUrl) }
+    val activeRemoteUrl = backendConfig?.backendBaseUrl?.ifBlank { serverUrl } ?: serverUrl
+    var editFirebaseBackendUrl by remember(activeRemoteUrl) { mutableStateOf(activeRemoteUrl) }
+    var editLocalServerUrl by remember(serverUrl) { mutableStateOf(serverUrl) }
+
+    val validFirebaseHttps = editFirebaseBackendUrl.trim().startsWith("https://", ignoreCase = true)
+    val validLocalHttps = editLocalServerUrl.trim().startsWith("https://", ignoreCase = true)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -66,11 +74,24 @@ fun SecurityTab(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Backend & Sync Connection",
+                    text = "Backend Configuration",
                     color = AdminColors.TextPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
+                Text(
+                    text = "Updates Firebase RTDB app_config/backend_base_url through your authenticated backend API so all Vesper Music clients discover the live API endpoint.",
+                    color = AdminColors.TextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Admin Account", color = AdminColors.TextSecondary, fontSize = 13.sp)
+                    Text(adminEmail, color = AdminColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -96,36 +117,56 @@ fun SecurityTab(
                     )
                 }
 
+                if (!backendConfig?.firebaseError.isNullOrBlank()) {
+                    Text(
+                        text = "Firebase status: ${backendConfig?.firebaseError}",
+                        color = AdminColors.AmberWarn,
+                        fontSize = 12.sp
+                    )
+                }
+
                 OutlinedTextField(
-                    value = editServerUrl,
-                    onValueChange = { editServerUrl = it },
-                    label = { Text("Neon Backend API URL") },
-                    singleLine = true,
-                    colors = adminTextFieldColors(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = editRtdbUrl,
-                    onValueChange = { editRtdbUrl = it },
-                    label = { Text("Firebase RTDB URL") },
+                    value = editFirebaseBackendUrl,
+                    onValueChange = { editFirebaseBackendUrl = it },
+                    label = { Text("Published Backend URL (app_config/backend_base_url)") },
                     singleLine = true,
                     colors = adminTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Button(
-                    onClick = { onSaveEndpoints(editServerUrl, editRtdbUrl) },
+                    enabled = !busy && validFirebaseHttps,
+                    onClick = { onSaveFirebaseBackendUrl(editFirebaseBackendUrl) },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = AdminColors.ElevatedSurface,
-                        contentColor = AdminColors.TextPrimary
+                        containerColor = AdminColors.CopperAccent,
+                        contentColor = Color(0xFF09090B)
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Apply & Sync Endpoints", fontWeight = FontWeight.SemiBold)
+                    Text("Update Firebase Backend URL", fontWeight = FontWeight.Bold)
+                }
+
+                OutlinedTextField(
+                    value = editLocalServerUrl,
+                    onValueChange = { editLocalServerUrl = it },
+                    label = { Text("Local Admin API Endpoint Override") },
+                    singleLine = true,
+                    colors = adminTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedButton(
+                    enabled = !busy && validLocalHttps,
+                    onClick = { onSaveLocalServerUrl(editLocalServerUrl) },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Reconnect Admin Endpoint", color = AdminColors.SkyAccent, fontWeight = FontWeight.SemiBold)
                 }
 
                 OutlinedButton(
+                    enabled = !busy,
                     onClick = onSignOut,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()

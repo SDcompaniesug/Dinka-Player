@@ -725,7 +725,7 @@ fun SettingsScreen(
                             color = Color.White
                         )
                         Text(
-                            text = "Version 2.0.0 · Developer: AndroidCus",
+                            text = "Version ${BuildConfig.APP_VERSION_NAME} · Developer: AndroidCus",
                             fontSize = 12.sp,
                             color = palette.accent,
                             fontWeight = FontWeight.Medium

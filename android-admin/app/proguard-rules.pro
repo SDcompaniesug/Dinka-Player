@@ -11,3 +11,4 @@
 -keep class com.admin.vesper.BuildConfig { *; }
 -keep class com.admin.vesper.model.** { *; }
 -keep class androidx.core.splashscreen.** { *; }
+-keep class com.google.firebase.** { *; }

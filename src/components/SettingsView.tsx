@@ -16,7 +16,6 @@ import {
   Palette,
   Share2,
   ShieldCheck,
-  SlidersHorizontal,
   Star,
   Waves,
 } from 'lucide-react';
@@ -43,7 +42,6 @@ interface SettingsViewProps {
   onClearWallpaper: () => void;
   onRescanLibrary: () => void;
   onShowToast: (msg: string) => void;
-  onOpenAdminConsole?: () => void;
   onBack: () => void;
 }
 
@@ -177,7 +175,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onClearWallpaper,
   onRescanLibrary,
   onShowToast,
-  onOpenAdminConsole,
   onBack,
 }) => {
   const wallpaperInputRef = useRef<HTMLInputElement | null>(null);
@@ -683,17 +680,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               icon: MessageSquare,
               onClick: () => setFeedbackOpen(true),
             },
-            ...(onOpenAdminConsole
-              ? [
-                  {
-                    id: 'admin',
-                    label: 'Vesper Admin Console',
-                    subtitle: 'Manage updates, themes, notices & inbox',
-                    icon: SlidersHorizontal,
-                    onClick: onOpenAdminConsole,
-                  },
-                ]
-              : []),
           ].map((item) => {
             const IconComp = item.icon;
             return (

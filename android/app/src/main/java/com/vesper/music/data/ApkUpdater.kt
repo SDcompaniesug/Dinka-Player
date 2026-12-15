@@ -39,13 +39,26 @@ object ApkUpdater {
         _state.value = ApkDownloadState.Idle
     }
 
+    fun normalizeDownloadUrl(rawUrl: String): String {
+        val trimmed = rawUrl.trim()
+        // Support pasted GitHub "blob" UI URLs by transparently translating to raw.githubusercontent.com
+        val githubBlobRegex = Regex("^https?://(?:www\\.)?github\\.com/([^/]+)/([^/]+)/blob/(.+)$", RegexOption.IGNORE_CASE)
+        githubBlobRegex.matchEntire(trimmed)?.let { match ->
+            val owner = match.groupValues[1]
+            val repo = match.groupValues[2]
+            val path = match.groupValues[3]
+            return "https://raw.githubusercontent.com/$owner/$repo/$path"
+        }
+        return trimmed
+    }
+
     suspend fun downloadAndAutoInstall(
         context: Context,
         downloadUrl: String,
         expectedSha256: String = ""
     ) = withContext(Dispatchers.IO) {
-        val cleanUrl = downloadUrl.trim()
-        if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
+        val cleanUrl = normalizeDownloadUrl(downloadUrl)
+        if (!cleanUrl.startsWith("https://", ignoreCase = true) && !cleanUrl.startsWith("http://", ignoreCase = true)) {
             _state.value = ApkDownloadState.Failed("Invalid APK download link configured by admin.")
             return@withContext
         }
@@ -61,7 +74,19 @@ object ApkUpdater {
             val status = conn.responseCode
             if (status !in 200..299) {
                 conn.disconnect()
-                _state.value = ApkDownloadState.Failed("Download failed (HTTP $status)")
+                val msg = when (status) {
+                    404 -> "APK file not found at download URL (HTTP 404). Verify the release link in Vesper Admin."
+                    403 -> "Download host denied access (HTTP 403)."
+                    else -> "Download failed (HTTP $status)"
+                }
+                _state.value = ApkDownloadState.Failed(msg)
+                return@withContext
+            }
+
+            val contentType = conn.contentType?.lowercase().orEmpty()
+            if (contentType.contains("text/html") || contentType.contains("application/xhtml") || contentType.contains("application/json")) {
+                conn.disconnect()
+                _state.value = ApkDownloadState.Failed("Download URL returned a web page instead of an APK file.")
                 return@withContext
             }
 
@@ -72,6 +97,8 @@ object ApkUpdater {
             val digest = if (expectedSha256.isNotBlank()) MessageDigest.getInstance("SHA-256") else null
             var downloaded = 0L
             var lastEmit = 0L
+            val headerProbe = ByteArray(4)
+            var headerBytesRead = 0
 
             conn.inputStream.use { input ->
                 FileOutputStream(outFile).use { output ->
@@ -79,6 +106,23 @@ object ApkUpdater {
                     while (true) {
                         val read = input.read(buffer)
                         if (read == -1) break
+
+                        if (headerBytesRead < 4) {
+                            val toCopy = minOf(read, 4 - headerBytesRead)
+                            System.arraycopy(buffer, 0, headerProbe, headerBytesRead, toCopy)
+                            headerBytesRead += toCopy
+                            if (headerBytesRead == 4) {
+                                // Android APK packages are ZIP archives starting with PK\x03\x04
+                                val isZipMagic = headerProbe[0] == 0x50.toByte() &&
+                                    headerProbe[1] == 0x4B.toByte() &&
+                                    headerProbe[2] == 0x03.toByte() &&
+                                    headerProbe[3] == 0x04.toByte()
+                                if (!isZipMagic) {
+                                    throw IllegalStateException("Downloaded file is not a valid Android APK package.")
+                                }
+                            }
+                        }
+
                         output.write(buffer, 0, read)
                         digest?.update(buffer, 0, read)
                         downloaded += read
@@ -99,7 +143,8 @@ object ApkUpdater {
             }
             conn.disconnect()
 
-            if (!outFile.exists() || outFile.length() < 1024L) {
+            if (!outFile.exists() || outFile.length() < 1024L || headerBytesRead < 4) {
+                outFile.delete()
                 _state.value = ApkDownloadState.Failed("Downloaded package appears incomplete.")
                 return@withContext
             }
@@ -170,15 +215,16 @@ object ApkUpdater {
 
     private fun openFollowingRedirects(startUrl: String): HttpURLConnection {
         var current = startUrl
-        repeat(6) {
+        repeat(8) {
             val conn = (URL(current).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 connectTimeout = 15_000
-                readTimeout = 30_000
-                setRequestProperty("User-Agent", "VesperMusicUpdater/2.0")
+                readTimeout = 45_000
+                setRequestProperty("User-Agent", "VesperMusicUpdater/2.0 (Android)")
+                setRequestProperty("Accept", "application/vnd.android.package-archive, application/octet-stream, */*")
             }
             val code = conn.responseCode
-            if (code in 300..399) {
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                 val next = conn.getHeaderField("Location")
                 conn.disconnect()
                 if (next.isNullOrBlank()) throw IllegalStateException("Redirect missing target URL")

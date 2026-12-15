@@ -1,0 +1,1131 @@
+VESPER MUSIC — COMPLETE ECOSYSTEM MASTER PROMPT
+
+Two Android Applications + Vercel Backend + Firebase + Neon PostgreSQL
+
+I want to build, maintain, improve and manage a complete professional music application ecosystem called Vesper Music.
+
+The ecosystem consists of THREE main projects:
+
+1. Vesper Music: Android application for music listeners.
+2. Vesper Admin: Separate Android application for administrators.
+3. Vesper Backend: Server-side API hosted on Vercel.
+
+IMPORTANT: Vesper Admin is an ANDROID APPLICATION, NOT a website, NOT a web dashboard and NOT a browser-based administration panel.
+
+Both Vesper Music and Vesper Admin are Android applications.
+
+The backend is responsible for connecting both applications to Firebase Realtime Database, Firebase Cloud Messaging and Neon PostgreSQL.
+
+All functionality must be real and production-ready.
+
+When starting development, inspect all existing repositories, project files, dependencies, configurations and implementations before making changes.
+
+Preserve existing working functionality and the established UI designs. Do not unnecessarily redesign, remove or rewrite unrelated features.
+
+---
+
+1. PROJECT ARCHITECTURE
+
+The architecture consists of:
+
+Project A: Vesper Music
+
+- Android application.
+- Used by ordinary listeners.
+- Retrieves configuration from Firebase.
+- Communicates with the Vercel backend.
+- Receives announcements and notifications.
+- Retrieves published themes.
+- Checks application updates.
+- Downloads and installs APK updates.
+
+Project B: Vesper Admin
+
+- Separate Android application.
+- Used by authorized administrators.
+- Provides the administration interface.
+- Authenticates through the Vercel backend.
+- Manages application updates.
+- Manages announcements and notifications.
+- Manages themes.
+- Manages backend configuration.
+- Communicates with Firebase and Neon through the backend.
+
+Project C: Vesper Backend
+
+- Hosted on Vercel.
+- Provides REST API endpoints.
+- Handles administrator authentication.
+- Handles authorization.
+- Connects to Neon PostgreSQL.
+- Uses Firebase Admin SDK.
+- Reads and writes Firebase Realtime Database.
+- Sends Firebase Cloud Messaging notifications.
+- Handles password recovery.
+- Provides application configuration and update information.
+
+Architecture overview
+
+Vesper Music Android App ─┐
+
+Vesper Admin Android App ─┼── Vercel Backend API
+
+                       ├── Neon PostgreSQL
+
+                       └── Firebase Realtime Database / FCM
+
+There must be no web-based administrator dashboard.
+
+---
+
+2. EXISTING PROJECT CONFIGURATION
+
+Preserve the following known configuration where applicable:
+
+Item| Value
+Music application| Vesper Music
+Admin application| Vesper Admin
+Android framework| Flutter 3.29.1
+Java| 17
+Known Music package| com.vesper.music
+Backend hosting| Vercel
+Backend URL| https://vesper-api-gamma.vercel.app
+Database| Neon PostgreSQL
+Firebase configuration| Firebase Realtime Database
+Push notifications| Firebase Cloud Messaging
+Primary administrator email| shakda256@gmail.com
+
+Inspect the actual Admin application package name, framework, dependencies and signing configuration. Do not invent or replace them.
+
+Both Android applications must retain their existing package names, signing configurations, application identifiers and build settings.
+
+Existing Music application version history
+
+The user application previously had:
+
+- Version 2.0.0, version code 2.
+- Subsequently updated to version 2.1.0, version code 3.
+
+Inspect the actual current version before making changes.
+
+Never change the version unless explicitly instructed.
+
+---
+
+3. VESPER MUSIC ANDROID APPLICATION
+
+Vesper Music is a free music application.
+
+Core functionality
+
+- No mandatory login.
+- No account verification.
+- No subscription verification.
+- No unnecessary verification dialogs.
+- Preserve existing music playback functionality.
+- Preserve existing navigation.
+- Preserve existing settings.
+- Preserve existing music-related features.
+- Support the existing theme system.
+- Synchronize announcements.
+- Receive push notifications.
+- Check for new application versions.
+- Download and install APK updates.
+
+Do not introduce restrictions that interfere with ordinary music listening.
+
+UI and design
+
+Maintain the existing Vesper Music branding and design.
+
+Requirements:
+
+- Modern and professional interface.
+- Consistent typography.
+- Consistent icons.
+- Proper spacing.
+- Clean navigation.
+- Consistent dialogs.
+- Smooth interactions.
+- Proper loading states.
+- Useful empty states.
+- Clear error messages.
+- Preserve the existing color scheme and theme behavior.
+
+Do not redesign the entire application when only one screen needs improvement.
+
+---
+
+4. VESPER MUSIC — NOTIFICATIONS UI
+
+The notification page was previously redesigned.
+
+Preserve the following specific design requirements:
+
+1. Use a back arrow, not a chevron.
+2. Display a notification icon on the right side of each notification item.
+3. Do not display subtitle text underneath the page title.
+4. Do not display a notification counter beside the page title.
+5. Maintain a clean professional layout.
+6. Keep consistent item spacing.
+7. Use appropriate notification icons.
+8. Support empty states.
+9. Maintain the existing application design language.
+
+Do not introduce the removed subtitle or counter again.
+
+Notification functionality
+
+The application must support:
+
+- Published announcements.
+- Foreground notifications.
+- Background notifications.
+- Notifications when the application is closed.
+- Notification tap navigation.
+- Notification synchronization.
+- Notification history.
+
+Use Firebase Cloud Messaging for push delivery.
+
+Previously introduced components include:
+
+- VesperMessagingService.
+- Firebase Messaging integration.
+- Topic subscription: vesper_all.
+- Notification navigation.
+
+Inspect and preserve these implementations if present.
+
+---
+
+5. VESPER MUSIC — APP UPDATE SYSTEM
+
+Implement a complete application update mechanism.
+
+Admin-controlled update settings
+
+Vesper Admin must allow administrators to configure:
+
+- Latest version name.
+- Latest version code.
+- APK download URL.
+- Release changelog.
+- Update-dialog title.
+- Update availability.
+- Force Update.
+- Cancel Update.
+- Whether users can skip or cancel an update.
+
+All settings must be saved through the backend.
+
+APK URL support
+
+The administrator must be able to provide any valid HTTPS APK download URL.
+
+Example:
+
+https://github.com/SDcompaniesug/App-Vesper-Updates/raw/refs/heads/main/Vesper_Music_release.apk
+
+Support:
+
+- GitHub direct-download links.
+- GitHub raw links.
+- Other HTTPS download providers.
+- Redirecting download URLs.
+- Direct APK links.
+
+Do not restrict downloads to GitHub or any particular hosting provider.
+
+Android download functionality
+
+Vesper Music must:
+
+1. Retrieve update configuration from the backend.
+2. Compare installed and available version codes.
+3. Determine whether an update is available.
+4. Display the administrator-defined update title.
+5. Display the changelog.
+6. Respect Force Update.
+7. Respect Cancel Update.
+8. Download from the supplied URL.
+9. Display download progress.
+10. Handle redirects.
+11. Handle HTTP 404 errors.
+12. Handle other HTTP errors.
+13. Handle network interruptions.
+14. Verify the downloaded APK.
+15. Save the APK correctly.
+16. Launch the Android package installer.
+17. Handle installation permissions.
+18. Provide useful error messages.
+
+Previously the application displayed:
+
+Download failed (HTTP 404).
+
+Investigate and fix the actual underlying download implementation.
+
+Do not merely change the error message.
+
+Verify that different APK hosting providers work.
+
+---
+
+6. VESPER ADMIN ANDROID APPLICATION
+
+Vesper Admin is a separate Android application.
+
+It is the administration interface for managing Vesper Music.
+
+Do not convert it into a web application.
+
+Do not build a browser-based dashboard as a replacement.
+
+Preserve the existing Admin application's framework, UI, navigation and design.
+
+6.1 Admin authentication
+
+Implement secure administrator authentication through the Vercel backend.
+
+Requirements:
+
+- Email and password login.
+- Authorized administrator accounts.
+- Secure session management.
+- Protected administration screens.
+- Logout.
+- Password recovery.
+- Six-digit password-reset PIN.
+- Email PIN delivery.
+- PIN verification.
+- PIN expiration.
+- Secure password changes.
+
+Primary administrator:
+
+shakda256@gmail.com
+
+After successful login, navigate directly to the existing Admin dashboard.
+
+Do not add unnecessary intermediate screens.
+
+Do not rely on frontend-only authorization.
+
+6.2 Admin dashboard
+
+Preserve the existing Android Admin dashboard.
+
+It should provide access to:
+
+- Dashboard.
+- App Management.
+- App Updates.
+- Notifications.
+- Themes.
+- Security.
+- Backend Configuration.
+
+Use the existing design and navigation wherever available.
+
+Provide proper loading, success and failure states.
+
+Do not add fake statistics or demo data.
+
+6.3 App Updates management screen
+
+Create or maintain an existing update-management screen.
+
+Administrators must be able to:
+
+- View current published version.
+- Edit version name.
+- Edit version code.
+- Enter APK download URL.
+- Edit release changelog.
+- Edit update-dialog title.
+- Enable or disable updates.
+- Enable or disable Force Update.
+- Configure Cancel Update.
+
+All controls must perform actual backend operations.
+
+The APK URL field must accept any valid HTTPS download link.
+
+The Admin application must not download the APK itself as a substitute for configuring the user's update system.
+
+6.4 Notifications management screen
+
+Allow administrators to:
+
+- View announcements.
+- Create announcements.
+- Edit announcements.
+- Delete announcements.
+- Publish announcements.
+- Send push notifications.
+- View publication status.
+- Handle notification delivery failures.
+
+Publishing an announcement must save it to the backend.
+
+Sending a push notification must trigger Firebase Cloud Messaging through the backend.
+
+6.5 Theme management screen
+
+Allow administrators to:
+
+- View themes.
+- Create themes.
+- Edit themes.
+- Publish themes.
+- Unpublish themes where supported.
+- Delete themes where appropriate.
+- Manage theme information.
+
+Theme publishing must update actual backend data.
+
+Vesper Music must retrieve published themes correctly.
+
+Fix any existing theme-publishing issues.
+
+6.6 Security and Backend Configuration
+
+Preserve the existing Security section.
+
+Provide:
+
+Security → Backend Configuration.
+
+Allow authorized administrators to:
+
+- View the current backend URL.
+- Edit the backend URL.
+- Validate the URL.
+- Save configuration.
+- Receive success/error feedback.
+
+The configuration must be stored in Firebase Realtime Database through the Vercel backend.
+
+Firebase path:
+
+app_config/backend_base_url
+
+Example:
+
+{
+"app_config": {
+"backend_base_url": "https://vesper-api-gamma.vercel.app"
+}
+}
+
+Do not let the Admin application directly use Firebase service-account credentials.
+
+---
+
+7. FIREBASE SETUP
+
+Firebase must be properly configured for both Android applications.
+
+7.1 Google Services
+
+Both applications must use their own appropriate:
+
+google-services.json
+
+Use the official Google Services Gradle integration.
+
+Do not hardcode Firebase database URLs into Android BuildConfig.
+
+Do not hardcode the backend URL into Android BuildConfig.
+
+Each application must initialize Firebase using its bundled Google Services configuration.
+
+7.2 Firebase Realtime Database
+
+Use Firebase Realtime Database for application configuration and synchronized data where appropriate.
+
+Required configuration:
+
+{
+"app_config": {
+"backend_base_url": "https://vesper-api-gamma.vercel.app"
+}
+}
+
+Vesper Music must retrieve its backend URL dynamically from this location.
+
+The application must:
+
+1. Initialize Firebase.
+2. Retrieve app_config/backend_base_url.
+3. Validate the URL.
+4. Use it for backend communication.
+5. Handle unavailable configuration.
+6. Cache a valid configuration when appropriate.
+
+Vesper Admin must update this value through the authenticated backend.
+
+7.3 Firebase Cloud Messaging
+
+Configure:
+
+- Firebase Admin SDK.
+- FCM token registration.
+- Token refresh.
+- Topic subscription.
+- Topic notifications.
+- Device-targeted notifications.
+- Foreground delivery.
+- Background delivery.
+- Closed-app delivery.
+- Notification tap navigation.
+
+Existing topic:
+
+vesper_all
+
+The backend must handle push delivery securely.
+
+7.4 Firebase security rules
+
+Implement proper Realtime Database rules.
+
+- Do not make privileged data publicly writable.
+- Protect configuration data.
+- Protect administrator-only operations.
+- Restrict public access to necessary application data.
+- Use backend service credentials for privileged writes.
+
+---
+
+8. VERCEL BACKEND
+
+Build or maintain a complete production backend.
+
+Production URL:
+
+https://vesper-api-gamma.vercel.app
+
+The backend must connect both Android applications to Firebase and Neon.
+
+It must implement:
+
+- Administrator authentication.
+- Authorization middleware.
+- Session handling.
+- Password recovery.
+- Email PIN delivery.
+- App update management.
+- Announcements.
+- FCM push delivery.
+- Theme management.
+- Backend configuration.
+- Device registration.
+- Database operations.
+- Logging.
+- Error handling.
+- Input validation.
+- Rate limiting.
+
+Use the existing backend framework if available.
+
+Do not create a second unnecessary backend.
+
+---
+
+9. COMPLETE API ENDPOINTS
+
+Inspect existing API routes first.
+
+Preserve working routes and compatibility.
+
+Implement the following API functionality.
+
+9.1 Health and configuration
+
+Method| Endpoint| Purpose
+GET| /api/health| Backend health check
+GET| /api/status| Service status
+GET| /api/app/config| Public application configuration
+GET| /api/admin/config| Retrieve admin configuration
+PUT| /api/admin/config/backend-url| Update backend URL
+
+9.2 Administrator authentication
+
+Method| Endpoint| Purpose
+POST| /api/admin/login| Admin login
+POST| /api/admin/logout| Admin logout
+GET| /api/admin/me| Current admin session
+POST| /api/admin/forgot-password| Request reset PIN
+POST| /api/admin/verify-pin| Verify reset PIN
+POST| /api/admin/reset-password| Reset password
+
+9.3 Application updates
+
+Method| Endpoint| Purpose
+GET| /api/app/update| User app checks updates
+GET| /api/admin/updates| List update records
+POST| /api/admin/updates| Create update
+PUT| /api/admin/updates/:id| Edit update
+DELETE| /api/admin/updates/:id| Delete update
+POST| /api/admin/updates/:id/publish| Publish update
+
+Public update response must contain:
+
+- Version name.
+- Version code.
+- APK URL.
+- Changelog.
+- Update-dialog title.
+- Force Update.
+- Cancel Update.
+- Update availability.
+
+9.4 Announcements and notifications
+
+Method| Endpoint| Purpose
+GET| /api/app/announcements| Retrieve announcements
+GET| /api/admin/announcements| List announcements
+POST| /api/admin/announcements| Create announcement
+PUT| /api/admin/announcements/:id| Edit announcement
+DELETE| /api/admin/announcements/:id| Delete announcement
+POST| /api/admin/announcements/:id/publish| Publish announcement
+POST| /api/admin/notifications/send| Send FCM notification
+POST| /api/admin/notifications/topic| Send topic notification
+
+9.5 Themes
+
+Method| Endpoint| Purpose
+GET| /api/app/themes| Retrieve published themes
+GET| /api/admin/themes| List all themes
+POST| /api/admin/themes| Create theme
+PUT| /api/admin/themes/:id| Edit theme
+DELETE| /api/admin/themes/:id| Delete theme
+POST| /api/admin/themes/:id/publish| Publish theme
+POST| /api/admin/themes/:id/unpublish| Unpublish theme
+
+9.6 Device management
+
+Method| Endpoint| Purpose
+POST| /api/app/devices/register| Register FCM token
+PUT| /api/app/devices/token| Refresh FCM token
+DELETE| /api/app/devices/token| Remove FCM token
+
+All administrator endpoints must require valid administrator authentication and authorization.
+
+Public application endpoints must expose only the information required by Vesper Music.
+
+Do not expose administrator credentials, database connection strings, service-account information or private records.
+
+9.7 API documentation
+
+Create complete API documentation.
+
+Document every endpoint with:
+
+- Method.
+- URL.
+- Purpose.
+- Authentication requirement.
+- Required headers.
+- Request body.
+- Response body.
+- Status codes.
+- Error codes.
+- Example requests.
+
+Use a consistent JSON response structure.
+
+Success:
+
+{
+"success": true,
+"data": {},
+"message": "Operation completed successfully"
+}
+
+Error:
+
+{
+"success": false,
+"error": {
+"code": "VALIDATION_ERROR",
+"message": "Invalid request"
+}
+}
+
+Do not create endpoints that exist only on paper. Implement and test them.
+
+---
+
+10. NEON POSTGRESQL DATABASE
+
+Use Neon PostgreSQL for server-side persistent records.
+
+The Vercel backend must connect to Neon securely.
+
+Inspect existing tables and migrations before changing the schema.
+
+Create migrations for any missing tables.
+
+Required database structures
+
+Admin users
+
+- id.
+- email.
+- password_hash.
+- role.
+- is_active.
+- created_at.
+- updated_at.
+
+Password reset records
+
+- id.
+- admin_id.
+- pin_hash.
+- expires_at.
+- verified_at.
+- created_at.
+
+Application updates
+
+- id.
+- version_name.
+- version_code.
+- apk_url.
+- changelog.
+- dialog_title.
+- force_update.
+- cancel_update.
+- is_available.
+- is_published.
+- created_at.
+- updated_at.
+
+Announcements
+
+- id.
+- title.
+- message.
+- notification_type.
+- is_published.
+- published_at.
+- created_at.
+- updated_at.
+
+Themes
+
+- id.
+- name.
+- description.
+- theme_data.
+- is_published.
+- created_at.
+- updated_at.
+
+Device tokens
+
+- id.
+- device_id.
+- fcm_token.
+- topic.
+- is_active.
+- created_at.
+- updated_at.
+
+Audit logs
+
+- id.
+- admin_id.
+- action.
+- resource_type.
+- resource_id.
+- created_at.
+
+Adjust the schema to match the actual application data models.
+
+Use proper foreign keys, indexes, unique constraints and timestamps.
+
+Do not duplicate existing tables unnecessarily.
+
+Use transactions where appropriate.
+
+Database migrations
+
+Provide:
+
+- Migration files.
+- Database initialization.
+- Migration execution instructions.
+- Required indexes.
+- Database connection validation.
+- Rollback strategy where practical.
+
+Use DATABASE_URL or the existing project's actual Neon connection variable.
+
+Never expose Neon credentials to either Android application.
+
+---
+
+11. VERCEL ENVIRONMENT VARIABLES
+
+Inspect the actual backend implementation and configure all required environment variables.
+
+Expected configuration includes:
+
+FIREBASE_WEB_API_KEY
+
+FIREBASE_PROJECT_ID
+
+FIREBASE_ADMIN_UIDS
+
+FIREBASE_DATABASE_URL
+
+FIREBASE_SERVICE_ACCOUNT_JSON
+
+DATABASE_URL
+
+RESEND_API_KEY
+
+RESEND_FROM_EMAIL
+
+Also configure any required session, token-signing or encryption secrets.
+
+Important:
+
+- Use actual variable names required by the source code.
+- Do not invent substitute environment variables without implementing them.
+- Keep secrets server-side.
+- Do not commit secrets to GitHub.
+- Do not expose secrets in Android APKs.
+- Redeploy Vercel after changing production environment variables.
+
+Use Firebase Admin SDK on the backend.
+
+Use an appropriate email provider for six-digit password-reset PIN delivery.
+
+---
+
+12. PASSWORD RESET SECURITY
+
+Implement secure six-digit PIN password recovery.
+
+Flow:
+
+1. Admin enters email.
+2. Backend validates the request.
+3. Backend generates a cryptographically secure six-digit PIN.
+4. Backend stores a hashed PIN in Neon.
+5. Backend sends the PIN through email.
+6. Admin submits the PIN.
+7. Backend validates the PIN.
+8. Backend checks expiration and attempt limits.
+9. Admin submits a new password.
+10. Backend updates the password hash.
+11. The reset PIN becomes invalid.
+12. Previous sessions can be revoked where appropriate.
+
+Add rate limiting and prevent PIN brute-force attempts.
+
+Do not store plain-text PINs or passwords.
+
+Do not reveal whether arbitrary email addresses belong to administrator accounts.
+
+---
+
+13. COMPLETE DATA FLOW
+
+Application configuration
+
+Vesper Music → Firebase Realtime Database → backend_base_url → Vercel API.
+
+Administrator management
+
+Vesper Admin → Admin login → Vercel authentication → Neon/Firebase operations.
+
+App updates
+
+Vesper Admin → Update management → Vercel API → Neon.
+
+Vesper Music → Update endpoint → Published update details → APK download URL → Android package installer.
+
+Notifications
+
+Vesper Admin → Create announcement → Vercel API → Neon.
+
+When publishing with push delivery:
+
+Vercel → Firebase Admin SDK → Firebase Cloud Messaging → Vesper Music.
+
+Themes
+
+Vesper Admin → Theme management → Vercel API → Neon.
+
+Vesper Music → Published themes endpoint → Theme synchronization.
+
+All operations must be synchronized correctly.
+
+---
+
+14. SECURITY REQUIREMENTS
+
+Implement:
+
+- Server-side authentication.
+- Administrator role verification.
+- Protected API endpoints.
+- Secure sessions.
+- Password hashing.
+- PIN hashing.
+- Rate limiting.
+- Input validation.
+- SQL injection protection.
+- CORS configuration where relevant.
+- Secure Firebase rules.
+- Secure database credentials.
+- Proper error handling.
+- Audit logging.
+
+Never trust administrator permissions supplied by the Android client.
+
+Never place Firebase service-account credentials or Neon connection strings inside either APK.
+
+Never expose sensitive backend information through public endpoints.
+
+---
+
+15. BUILD AND RELEASE REQUIREMENTS
+
+Vesper Music
+
+- Preserve package name.
+- Preserve signing configuration.
+- Preserve existing build setup.
+- Ensure Firebase initialization.
+- Ensure notifications work.
+- Ensure update checking works.
+- Ensure APK downloads work.
+- Ensure installation works.
+- Build release APK.
+
+Vesper Admin
+
+- Preserve its actual package name.
+- Preserve its existing framework.
+- Preserve its UI.
+- Preserve its signing configuration.
+- Ensure administrator authentication works.
+- Ensure all management screens work.
+- Ensure backend integration works.
+- Build release APK.
+
+Vercel backend
+
+- Install required dependencies.
+- Configure environment variables.
+- Run database migrations.
+- Validate Firebase connectivity.
+- Validate Neon connectivity.
+- Test all API endpoints.
+- Deploy production backend.
+- Verify production endpoints.
+
+---
+
+16. EXISTING UI CHANGES TO PRESERVE
+
+The following changes were previously requested or introduced and must be retained where they exist.
+
+Vesper Music
+
+- What's New section.
+- About-page version display.
+- CHANGELOG.md.
+- Notification page redesign.
+- Back arrow instead of chevron.
+- Notification icon on the right side of notification items.
+- No subtitle under notification page title.
+- No counter beside notification page title.
+- Firebase notification integration.
+- Notification navigation.
+- Existing music player and theme system.
+
+Vesper Admin
+
+Preserve the existing Android administration interface.
+
+Maintain its existing:
+
+- Navigation.
+- Dashboard.
+- Login interface.
+- Management screens.
+- Security section.
+- Backend Configuration screen.
+- App Update management.
+- Notifications management.
+- Theme management.
+- Existing design language.
+
+Do not replace the Android Admin application with a web interface.
+
+Do not invent a new Admin design without first inspecting the existing project.
+
+Update UI
+
+Preserve the administrator-controlled update settings:
+
+- Editable update title.
+- APK URL field.
+- Version.
+- Version code.
+- Changelog.
+- Force Update.
+- Cancel Update.
+- Update availability.
+
+---
+
+17. OUTSTANDING WORK TO VERIFY
+
+Inspect the projects and verify these issues.
+
+1. Fix APK download HTTP 404 errors.
+2. Support arbitrary HTTPS download links.
+3. Support GitHub direct-download links.
+4. Verify APK installation.
+5. Verify update-dialog title editing.
+6. Verify Force Update.
+7. Verify Cancel Update.
+8. Verify update publishing.
+9. Verify FCM background delivery.
+10. Verify closed-app notifications.
+11. Verify announcement publishing.
+12. Verify theme publishing.
+13. Verify admin authentication.
+14. Verify email PIN delivery.
+15. Verify PIN verification.
+16. Verify Neon database operations.
+17. Verify Firebase Realtime Database operations.
+18. Verify backend URL configuration.
+19. Verify all API endpoints.
+20. Build both Android applications successfully.
+
+Do not assume that an existing feature is complete simply because its interface exists.
+
+---
+
+18. DEVELOPMENT RULES
+
+These rules must be followed throughout development.
+
+1. Inspect all three projects before making changes.
+2. Confirm that Vesper Admin is an Android application.
+3. Never convert Vesper Admin into a website.
+4. Preserve existing working functionality.
+5. Preserve existing UI designs unless changes are requested.
+6. Do not redesign unrelated screens.
+7. Do not introduce fake or demo functionality.
+8. Do not hardcode backend URLs into Android BuildConfig.
+9. Do not expose secrets.
+10. Use Firebase through the proper Google Services configuration.
+11. Perform privileged Firebase operations through the backend.
+12. Use Neon securely through Vercel.
+13. Implement actual API endpoints.
+14. Test database operations.
+15. Test authentication.
+16. Test notification delivery.
+17. Test update downloads.
+18. Test theme publishing.
+19. Test both Android applications.
+20. Fix actual errors instead of hiding them.
+21. Maintain compatibility between both apps and the backend.
+22. Do not change application versions unless requested.
+23. Do not replace existing features with mock implementations.
+24. Provide complete updated source projects.
+25. Document deployment and configuration requirements.
+
+---
+
+19. REQUIRED PROJECT DELIVERABLES
+
+Deliver all three complete projects.
+
+A. Vesper Music
+
+- Complete Android source code.
+- Existing music functionality.
+- Notification functionality.
+- Theme synchronization.
+- Update checking.
+- APK downloading and installation.
+- Firebase integration.
+
+B. Vesper Admin
+
+- Complete Android source code.
+- Existing administration UI.
+- Secure login.
+- Password recovery.
+- Update management.
+- Notifications management.
+- Theme management.
+- Backend Configuration.
+- Firebase/backend integration.
+
+C. Vesper Backend
+
+- Complete Vercel source code.
+- All implemented API endpoints.
+- Firebase Admin SDK integration.
+- Neon PostgreSQL integration.
+- Authentication middleware.
+- Password recovery.
+- FCM notification delivery.
+- Database migrations.
+- Environment-variable documentation.
+- API documentation.
+- Deployment instructions.
+
+Also provide:
+
+- Required Firebase configuration instructions.
+- Required Neon setup instructions.
+- Required Vercel configuration instructions.
+- GitHub repository configuration where needed.
+- Production testing results.
+
+---
+
+20. FINAL DEVELOPMENT OBJECTIVE
+
+Build a complete, reliable and production-ready Vesper Music ecosystem.
+
+The final architecture must contain exactly the intended three components:
+
+1. Vesper Music — Android user application.
+2. Vesper Admin — Android administration application.
+3. Vesper Backend — Vercel server-side API.
+
+Both Android applications must communicate with the same backend while maintaining their separate responsibilities and permissions.
+
+Firebase must provide configuration and push notification services.
+
+Neon must provide persistent relational database storage.
+
+Vercel must handle authentication, authorization, API operations, database access and Firebase privileged operations.
+
+Do not build a web-based Admin Panel.
+
+Do not create demo endpoints.
+
+Do not implement fake buttons.
+
+Do not assume backend operations are complete without testing them.
+
+Start by inspecting all existing project files and repositories, understanding their current implementation, and identifying what needs to be fixed, completed or preserved.
+
+Then implement, test and deliver the complete working ecosystem without breaking existing functionality.

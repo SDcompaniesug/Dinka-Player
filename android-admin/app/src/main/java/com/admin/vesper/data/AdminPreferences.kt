@@ -1,7 +1,6 @@
 package com.admin.vesper.data
 
 import android.content.Context
-import com.admin.vesper.BuildConfig
 
 class AdminPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("vesper_admin_prefs", Context.MODE_PRIVATE)
@@ -16,20 +15,26 @@ class AdminPreferences(context: Context) {
         }
     }
 
-    fun loadServerUrl(): String {
-        val saved = prefs.getString("admin_server_url", null)?.trim()
-        return if (!saved.isNullOrBlank()) saved else BuildConfig.BACKEND_BASE_URL
+    fun loadAdminEmail(): String =
+        prefs.getString("admin_email", "shakda256@gmail.com")?.trim().orEmpty().ifBlank { "shakda256@gmail.com" }
+
+    fun saveAdminEmail(email: String) {
+        val clean = email.trim().lowercase()
+        if (clean.isNotBlank()) {
+            prefs.edit().putString("admin_email", clean).apply()
+        }
     }
+
+    fun loadServerUrl(): String =
+        prefs.getString("admin_server_url", "")?.trim()?.trimEnd('/').orEmpty()
 
     fun saveServerUrl(url: String) {
         val clean = url.trim().trimEnd('/')
         prefs.edit().putString("admin_server_url", clean).apply()
     }
 
-    fun loadRtdbUrl(): String {
-        val saved = prefs.getString("admin_rtdb_url", null)?.trim()
-        return if (!saved.isNullOrBlank()) saved else BuildConfig.FIREBASE_RTDB_URL
-    }
+    fun loadRtdbUrl(): String =
+        prefs.getString("admin_rtdb_url", "")?.trim()?.trimEnd('/').orEmpty()
 
     fun saveRtdbUrl(url: String) {
         val clean = url.trim().trimEnd('/')

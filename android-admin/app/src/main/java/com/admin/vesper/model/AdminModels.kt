@@ -1,11 +1,12 @@
 package com.admin.vesper.model
 
 enum class AdminTab(val label: String) {
+    DASHBOARD("Home"),
     UPDATES("Updates"),
     THEMES("Themes"),
     NOTICES("Notices"),
     INBOX("Inbox"),
-    SECURITY("Security")
+    SECURITY("Settings")
 }
 
 data class AdminAuthStatus(
@@ -13,7 +14,8 @@ data class AdminAuthStatus(
     val configured: Boolean,
     val storage: String, // "neon" | "local-preview"
     val firebaseRtdbConfigured: Boolean,
-    val rtdbUrl: String
+    val rtdbUrl: String,
+    val resendConfigured: Boolean = false
 )
 
 data class AdminUpdateConfig(
@@ -21,10 +23,12 @@ data class AdminUpdateConfig(
     val forceUpdate: Boolean = false,
     val latestVersionCode: Int = 2,
     val latestVersionName: String = "2.0.0",
-    val minSupportedVersionCode: Int = 2,
+    val minSupportedVersionCode: Int = 1,
     val apkDownloadUrl: String = "",
     val apkSha256: String = "",
     val changelog: String = "",
+    val updateDialogTitle: String = "A new release of Vesper Music is ready to download & install.",
+    val updateDialogMessage: String = "An updated version is available. Download it to get the latest improvements.",
     val updatedAt: Long = 0L
 )
 
@@ -102,8 +106,10 @@ data class AdminAuditLogItem(
 data class AdminOverview(
     val revision: Long,
     val storage: String,
+    val firebaseAdminConfigured: Boolean = false,
     val firebaseRtdbConfigured: Boolean,
     val rtdbUrl: String,
+    val resendConfigured: Boolean = false,
     val updateConfig: AdminUpdateConfig,
     val remoteThemes: List<AdminRemoteTheme>,
     val announcements: List<AdminAnnouncement>,
@@ -111,4 +117,19 @@ data class AdminOverview(
     val crashes: List<AdminCrashReport>,
     val feedback: List<AdminFeedbackItem>,
     val auditLogs: List<AdminAuditLogItem>
+)
+
+data class BackendConfigState(
+    val backendBaseUrl: String = "",
+    val firebaseDatabaseUrl: String = "",
+    val firebaseAdminConfigured: Boolean = false,
+    val firebaseRtdbConfigured: Boolean = false,
+    val firebaseError: String = "",
+    val storage: String = "local-preview"
+)
+
+data class MutationOutcome(
+    val synced: Boolean = false,
+    val pushSent: Boolean = false,
+    val pushStatus: String = ""
 )

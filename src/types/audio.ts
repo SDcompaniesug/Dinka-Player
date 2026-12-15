@@ -131,6 +131,8 @@ export interface UpdateConfig {
   apkDownloadUrl: string;
   apkSha256: string;
   changelog: string;
+  updateDialogTitle?: string;
+  updateDialogMessage?: string;
   updatedAt: number;
 }
 
@@ -174,37 +176,6 @@ export interface AppLinksConfig {
   updatedAt: number;
 }
 
-export interface CrashReportItem {
-  id: string;
-  appVersion: string;
-  versionCode: number;
-  deviceModel: string;
-  androidVersion: string;
-  sdkInt: number;
-  stackTrace: string;
-  resolved: boolean;
-  createdAt: number;
-}
-
-export interface FeedbackItem {
-  id: string;
-  senderName: string;
-  contact: string;
-  category: 'bug' | 'feature' | 'general';
-  message: string;
-  appVersion: string;
-  deviceModel: string;
-  status: 'new' | 'reviewed' | 'resolved';
-  createdAt: number;
-}
-
-export interface AuditLogItem {
-  id: string;
-  action: string;
-  summary: string;
-  createdAt: number;
-}
-
 export interface PublicRuntimeSnapshot {
   revision: number;
   updateConfig: UpdateConfig;
@@ -223,26 +194,4 @@ export interface ClientBootstrapResult {
   remoteThemes: RemoteTheme[];
   announcements: Announcement[];
   links: AppLinksConfig;
-}
-
-export interface AdminAuthStatus {
-  mode: 'env' | 'claimed' | 'unclaimed';
-  configured: boolean;
-  storage: 'neon' | 'local-preview';
-  firebaseRtdbConfigured: boolean;
-  rtdbUrl: string | null;
-}
-
-export interface AdminOverview {
-  revision: number;
-  storage: 'neon' | 'local-preview';
-  firebaseRtdbConfigured: boolean;
-  rtdbUrl: string | null;
-  updateConfig: UpdateConfig;
-  remoteThemes: RemoteTheme[];
-  announcements: Announcement[];
-  links: AppLinksConfig;
-  crashReports: CrashReportItem[];
-  feedback: FeedbackItem[];
-  auditLogs: AuditLogItem[];
 }

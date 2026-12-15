@@ -1,0 +1,49 @@
+{
+  "project_info": {
+    "project_number": "826810262180",
+    "firebase_url": "https://vesper-project-1eee1-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "vesper-project-1eee1",
+    "storage_bucket": "vesper-project-1eee1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:826810262180:android:a7269a2587bd1d2e2fbc31",
+        "android_client_info": {
+          "package_name": "com.admin.vesper"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBuiWLT0MNj1J09XPyxsCRJUFu7aeXloVU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:826810262180:android:0de46f8b2ea293c82fbc31",
+        "android_client_info": {
+          "package_name": "com.vesper.music"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBuiWLT0MNj1J09XPyxsCRJUFu7aeXloVU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,6 +58,8 @@ fun ThemesTab(
     onDeleteTheme: (String) -> Unit
 ) {
     var editingTheme by remember { mutableStateOf<AdminRemoteTheme?>(null) }
+    var previewTheme by remember { mutableStateOf<AdminRemoteTheme?>(null) }
+    var confirmDeleteTheme by remember { mutableStateOf<AdminRemoteTheme?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -127,6 +130,7 @@ fun ThemesTab(
                     modifier = Modifier
                         .fillMaxWidth()
                         .adminCard(16.dp)
+                        .clickable { previewTheme = theme }
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -147,8 +151,8 @@ fun ThemesTab(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${theme.subtitle} · ${theme.accent}",
-                            color = AdminColors.TextSecondary,
+                            text = "${if (theme.enabled) "Published" else "Draft"} · ${theme.subtitle}",
+                            color = if (theme.enabled) AdminColors.MintSuccess else AdminColors.TextSecondary,
                             fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -156,6 +160,7 @@ fun ThemesTab(
                     }
                     Switch(
                         checked = theme.enabled,
+                        enabled = !busy,
                         onCheckedChange = { enabled ->
                             onSaveTheme(theme.copy(enabled = enabled))
                         },
@@ -172,7 +177,7 @@ fun ThemesTab(
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                    IconButton(onClick = { onDeleteTheme(theme.id) }) {
+                    IconButton(onClick = { confirmDeleteTheme = theme }) {
                         Icon(
                             painter = painterResource(id = R.drawable.ic_delete),
                             contentDescription = "Delete theme",
@@ -183,6 +188,124 @@ fun ThemesTab(
                 }
             }
         }
+    }
+
+    val toDelete = confirmDeleteTheme
+    if (toDelete != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteTheme = null },
+            containerColor = AdminColors.CardSurface,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text("Delete Theme?", color = AdminColors.TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = "Remove \"${toDelete.name}\" from backend and Vesper Music?",
+                    color = AdminColors.TextSecondary,
+                    fontSize = 13.5.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteTheme(toDelete.id)
+                        confirmDeleteTheme = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AdminColors.CrimsonDanger, contentColor = Color.White)
+                ) {
+                    Text("Delete", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteTheme = null }) {
+                    Text("Cancel", color = AdminColors.TextSecondary)
+                }
+            }
+        )
+    }
+
+    val toPreview = previewTheme
+    if (toPreview != null) {
+        val bgBrush = Brush.verticalGradient(
+            colors = listOf(
+                parseHex(toPreview.bgTop, Color(0xFF121829)),
+                parseHex(toPreview.bgMid, Color(0xFF090C14)),
+                parseHex(toPreview.bgBottom, Color(0xFF05060A))
+            )
+        )
+        val cardCol = parseHex(toPreview.cardSurface, Color(0xFF192033))
+        val accCol = parseHex(toPreview.accent, AdminColors.CopperAccent)
+        val secCol = parseHex(toPreview.accentSecondary, AdminColors.SkyAccent)
+
+        AlertDialog(
+            onDismissRequest = { previewTheme = null },
+            containerColor = AdminColors.CardSurface,
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = "Preview: ${toPreview.name}",
+                    color = AdminColors.TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(bgBrush)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(toPreview.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(toPreview.subtitle, color = Color(0xFFD4D4D8), fontSize = 12.sp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(cardCol)
+                            .padding(14.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Now Playing Card Surface", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(accCol)
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    Text("Primary", color = Color(0xFF09090B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(secCol)
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    Text("Secondary", color = Color(0xFF09090B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        editingTheme = toPreview
+                        previewTheme = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AdminColors.CopperAccent, contentColor = Color(0xFF09090B))
+                ) {
+                    Text("Edit Theme", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { previewTheme = null }) {
+                    Text("Close", color = AdminColors.TextSecondary)
+                }
+            }
+        )
     }
 
     val draft = editingTheme
@@ -197,6 +320,7 @@ fun ThemesTab(
         var accent by remember(draft) { mutableStateOf(draft.accent) }
         var accentSecondary by remember(draft) { mutableStateOf(draft.accentSecondary) }
         var isFullSolid by remember(draft) { mutableStateOf(draft.isFullSolid) }
+        var enabled by remember(draft) { mutableStateOf(draft.enabled) }
 
         AlertDialog(
             onDismissRequest = { editingTheme = null },
@@ -296,11 +420,26 @@ fun ThemesTab(
                             )
                         )
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Published to Vesper Music", color = AdminColors.TextSecondary, fontSize = 13.sp)
+                        Switch(
+                            checked = enabled,
+                            onCheckedChange = { enabled = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color(0xFF09090B),
+                                checkedTrackColor = AdminColors.MintSuccess
+                            )
+                        )
+                    }
                 }
             },
             confirmButton = {
                 Button(
-                    enabled = name.trim().isNotEmpty(),
+                    enabled = name.trim().isNotEmpty() && !busy,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = AdminColors.CopperAccent,
                         contentColor = Color(0xFF09090B)
@@ -317,13 +456,14 @@ fun ThemesTab(
                                 solidSurface = solidSurface.trim(),
                                 accent = accent.trim(),
                                 accentSecondary = accentSecondary.trim(),
-                                isFullSolid = isFullSolid
+                                isFullSolid = isFullSolid,
+                                enabled = enabled
                             )
                         )
                         editingTheme = null
                     }
                 ) {
-                    Text("Publish", fontWeight = FontWeight.Bold)
+                    Text(if (enabled) "Publish" else "Save Draft", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {

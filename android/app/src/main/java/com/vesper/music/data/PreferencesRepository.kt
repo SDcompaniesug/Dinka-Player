@@ -11,6 +11,7 @@ import com.vesper.music.model.SortOrder
 import com.vesper.music.model.ThemeStyle
 import com.vesper.music.model.UpdateGateInfo
 import com.vesper.music.model.UserPlaylist
+import com.vesper.music.model.VesperNotificationItem
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -220,6 +221,22 @@ class PreferencesRepository(private val context: Context) {
         return created
     }
 
+    fun saveResolvedBackendUrl(url: String) {
+        if (url.isNotBlank()) {
+            prefs.edit().putString("resolved_backend_base_url", url.trim().trimEnd('/')).apply()
+        }
+    }
+
+    fun loadCachedBackendUrl(): String =
+        prefs.getString("resolved_backend_base_url", "")?.trim().orEmpty()
+
+    fun saveFcmToken(token: String) {
+        prefs.edit().putString("fcm_registration_token", token).apply()
+    }
+
+    fun loadFcmToken(): String =
+        prefs.getString("fcm_registration_token", "")?.trim().orEmpty()
+
     fun saveServerGateState(blocked: Boolean, info: UpdateGateInfo, rtdbUrl: String) {
         val obj = JSONObject().apply {
             put("updateEnabled", info.updateEnabled)
@@ -230,6 +247,8 @@ class PreferencesRepository(private val context: Context) {
             put("apkDownloadUrl", info.apkDownloadUrl)
             put("apkSha256", info.apkSha256)
             put("changelog", info.changelog)
+            put("updateDialogTitle", info.updateDialogTitle)
+            put("updateDialogMessage", info.updateDialogMessage)
             put("updatedAt", info.updatedAt)
         }
         prefs.edit()
@@ -242,10 +261,8 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
-    fun loadCachedRtdbUrl(): String {
-        val stored = prefs.getString("server_rtdb_url", "") ?: ""
-        return stored.ifBlank { BuildConfig.FIREBASE_RTDB_URL }
-    }
+    fun loadCachedRtdbUrl(): String =
+        prefs.getString("server_rtdb_url", "")?.trim().orEmpty()
 
     fun isServerGateLockedOffline(): Boolean {
         val blocked = prefs.getBoolean("server_gate_blocked", false)
@@ -266,6 +283,10 @@ class PreferencesRepository(private val context: Context) {
                 apkDownloadUrl = obj.optString("apkDownloadUrl", ""),
                 apkSha256 = obj.optString("apkSha256", ""),
                 changelog = obj.optString("changelog", ""),
+                updateDialogTitle = obj.optString("updateDialogTitle")
+                    .ifBlank { "A new release of Vesper Music is ready to download & install." },
+                updateDialogMessage = obj.optString("updateDialogMessage")
+                    .ifBlank { "An updated version is available. Download it to get the latest improvements." },
                 updatedAt = obj.optLong("updatedAt", 0L)
             )
         }.getOrNull()
@@ -345,6 +366,84 @@ class PreferencesRepository(private val context: Context) {
                 whatsappUrl = o.optString("whatsappUrl").ifBlank { "https://wa.me/+256708562567" }
             )
         }.getOrDefault(RemoteLinksConfig())
+    }
+
+    fun loadNotificationItems(): List<VesperNotificationItem> {
+        val raw = prefs.getString("notifications_history_json", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        VesperNotificationItem(
+                            id = o.optString("id"),
+                            title = o.optString("title"),
+                            message = o.optString("message"),
+                            severity = o.optString("severity", "info"),
+                            ctaLabel = o.optString("ctaLabel", ""),
+                            ctaUrl = o.optString("ctaUrl", ""),
+                            type = o.optString("type", "announcement"),
+                            receivedAt = o.optLong("receivedAt", System.currentTimeMillis()),
+                            isRead = o.optBoolean("isRead", false)
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList()).sortedByDescending { it.receivedAt }
+    }
+
+    fun saveNotificationItems(items: List<VesperNotificationItem>) {
+        val arr = JSONArray()
+        items.take(80).forEach { n ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", n.id)
+                    put("title", n.title)
+                    put("message", n.message)
+                    put("severity", n.severity)
+                    put("ctaLabel", n.ctaLabel)
+                    put("ctaUrl", n.ctaUrl)
+                    put("type", n.type)
+                    put("receivedAt", n.receivedAt)
+                    put("isRead", n.isRead)
+                }
+            )
+        }
+        prefs.edit().putString("notifications_history_json", arr.toString()).apply()
+    }
+
+    fun upsertNotification(item: VesperNotificationItem): Boolean {
+        val current = loadNotificationItems().toMutableList()
+        val existingIdx = current.indexOfFirst { it.id == item.id }
+        val isNew = existingIdx < 0
+        if (existingIdx >= 0) {
+            val prev = current[existingIdx]
+            current[existingIdx] = item.copy(isRead = prev.isRead && item.isRead)
+        } else {
+            current.add(0, item)
+        }
+        saveNotificationItems(current)
+        return isNew
+    }
+
+    fun markAllNotificationsRead() {
+        val updated = loadNotificationItems().map { if (it.isRead) it else it.copy(isRead = true) }
+        saveNotificationItems(updated)
+    }
+
+    fun hasUnreadNotifications(): Boolean =
+        loadNotificationItems().any { !it.isRead }
+
+    fun loadSeenAnnouncementIds(): Set<String> {
+        val raw = prefs.getString("seen_announcement_ids", "") ?: ""
+        if (raw.isBlank()) return emptySet()
+        return raw.split(",").filter { it.isNotBlank() }.toSet()
+    }
+
+    fun markAnnouncementSeen(id: String) {
+        val next = loadSeenAnnouncementIds() + id
+        prefs.edit().putString("seen_announcement_ids", next.joinToString(",")).apply()
     }
 
     fun loadDismissedAnnouncementIds(): Set<String> {

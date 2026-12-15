@@ -134,12 +134,12 @@ export const UpdateGateModal: React.FC<UpdateGateModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 backdrop-blur-md px-4 pb-8 pt-10"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
       role="dialog"
       aria-modal="true"
       aria-label={isForced ? 'Required App Update' : 'Update Available'}
     >
-      <div className="w-full max-w-md rounded-[28px] bg-[#0D1018] border border-white/12 p-6 shadow-2xl space-y-4">
+      <div className="w-full max-w-md rounded-[28px] bg-[#0D1018] p-6 shadow-2xl space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div

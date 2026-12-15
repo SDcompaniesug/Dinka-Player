@@ -48,13 +48,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.admin.vesper.data.AdminApiClient
+import com.admin.vesper.data.AdminBackendResolver
 import com.admin.vesper.data.AdminPreferences
 import com.admin.vesper.data.UnauthorizedException
 import com.admin.vesper.model.AdminAuthStatus
 import com.admin.vesper.model.AdminOverview
 import com.admin.vesper.model.AdminTab
+import com.admin.vesper.model.BackendConfigState
+import com.admin.vesper.model.MutationOutcome
 import com.admin.vesper.ui.components.VesperAdminSplashOverlay
 import com.admin.vesper.ui.screens.AuthScreen
+import com.admin.vesper.ui.screens.DashboardTab
 import com.admin.vesper.ui.screens.InboxTab
 import com.admin.vesper.ui.screens.NoticesAndLinksTab
 import com.admin.vesper.ui.screens.SecurityTab
@@ -85,19 +89,33 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
     var showSplash by remember { mutableStateOf(true) }
     var serverUrl by remember { mutableStateOf(prefs.loadServerUrl()) }
     var rtdbUrl by remember { mutableStateOf(prefs.loadRtdbUrl()) }
+    var adminEmail by remember { mutableStateOf(prefs.loadAdminEmail()) }
     var authToken by remember { mutableStateOf(prefs.loadToken()) }
     var authStatus by remember { mutableStateOf<AdminAuthStatus?>(null) }
     var overview by remember { mutableStateOf<AdminOverview?>(null) }
-    var selectedTab by remember { mutableStateOf(AdminTab.UPDATES) }
+    var backendConfig by remember { mutableStateOf<BackendConfigState?>(null) }
+    var selectedTab by remember { mutableStateOf(AdminTab.DASHBOARD) }
     var loading by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
+    var authInfoMsg by remember { mutableStateOf<String?>(null) }
 
-    fun loadStatusAndData() {
+    fun loadStatusAndData(overrideUrl: String? = null) {
         scope.launch {
+            val activeUrl = (overrideUrl ?: serverUrl)
+                .ifBlank { AdminBackendResolver.resolveBackendUrl(context).orEmpty() }
+            if (activeUrl.isNotBlank() && activeUrl != serverUrl) {
+                serverUrl = activeUrl
+            }
+            if (!AdminBackendResolver.isValidHttpsUrl(activeUrl)) {
+                authError = "Backend server URL not resolved from Firebase yet. Tap Backend Server URL below to set it."
+                loading = false
+                return@launch
+            }
+
             loading = true
             authError = null
-            AdminApiClient.getAuthStatus(serverUrl)
+            AdminApiClient.getAuthStatus(activeUrl)
                 .onSuccess { st ->
                     authStatus = st
                     if (st.rtdbUrl.isNotBlank() && rtdbUrl.isBlank()) {
@@ -111,7 +129,7 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
 
             val tok = authToken
             if (!tok.isNullOrBlank()) {
-                AdminApiClient.getOverview(serverUrl, tok)
+                AdminApiClient.getOverview(activeUrl, tok)
                     .onSuccess { ov ->
                         overview = ov
                         if (ov.rtdbUrl.isNotBlank() && rtdbUrl.isBlank()) {
@@ -129,19 +147,27 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
                             Toast.makeText(context, err.message ?: "Sync failed", Toast.LENGTH_SHORT).show()
                         }
                     }
+
+                AdminApiClient.getBackendConfig(activeUrl, tok)
+                    .onSuccess { cfg -> backendConfig = cfg }
             }
             loading = false
         }
     }
 
     LaunchedEffect(Unit) {
-        loadStatusAndData()
+        val resolved = AdminBackendResolver.resolveBackendUrl(context)
+        if (!resolved.isNullOrBlank()) {
+            serverUrl = resolved
+        }
+        loadStatusAndData(resolved)
         delay(950L)
         showSplash = false
     }
 
     LaunchedEffect(authToken, serverUrl, rtdbUrl) {
         val tok = authToken ?: return@LaunchedEffect
+        if (serverUrl.isBlank()) return@LaunchedEffect
         AdminApiClient.observeRealtimeSignals(serverUrl = serverUrl, rtdbUrl = rtdbUrl) {
             AdminApiClient.getOverview(serverUrl, tok).onSuccess { ov ->
                 overview = ov
@@ -166,8 +192,13 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
         scope.launch {
             busy = true
             block(tok)
-                .onSuccess {
-                    Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
+                .onSuccess { outcome ->
+                    val extra = if (outcome is MutationOutcome && outcome.pushSent) {
+                        " + FCM Push sent"
+                    } else if (outcome is MutationOutcome && outcome.pushStatus.isNotBlank()) {
+                        " (${outcome.pushStatus})"
+                    } else ""
+                    Toast.makeText(context, "$toastMsg$extra", Toast.LENGTH_SHORT).show()
                     loadStatusAndData()
                 }
                 .onFailure { err ->
@@ -191,43 +222,67 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
             if (authToken.isNullOrBlank()) {
                 AuthScreen(
                     authStatus = authStatus,
+                    initialEmail = adminEmail,
                     serverUrl = serverUrl,
-                    rtdbUrl = rtdbUrl,
                     loading = loading,
                     errorMessage = authError,
-                    onSaveEndpoints = { srv, rtdb ->
-                        serverUrl = srv.trim().trimEnd('/')
-                        rtdbUrl = rtdb.trim().trimEnd('/')
-                        prefs.saveServerUrl(serverUrl)
-                        prefs.saveRtdbUrl(rtdbUrl)
-                        loadStatusAndData()
+                    statusMessage = authInfoMsg,
+                    onSaveServerUrl = { srv ->
+                        val clean = srv.trim().trimEnd('/')
+                        serverUrl = clean
+                        prefs.saveServerUrl(clean)
+                        loadStatusAndData(clean)
                     },
                     onRefreshStatus = { loadStatusAndData() },
-                    onClaimPasscode = { pass ->
+                    onLogin = { emailInput, pass ->
                         scope.launch {
                             loading = true
                             authError = null
-                            AdminApiClient.claimAdminPasscode(serverUrl, pass)
+                            authInfoMsg = null
+                            AdminApiClient.login(serverUrl, emailInput, pass)
                                 .onSuccess { tok ->
+                                    val normalizedEmail = emailInput.trim().lowercase()
+                                    adminEmail = normalizedEmail
+                                    prefs.saveAdminEmail(normalizedEmail)
                                     authToken = tok
                                     prefs.saveToken(tok)
-                                    loadStatusAndData()
-                                }
-                                .onFailure { authError = it.message ?: "Setup failed" }
-                            loading = false
-                        }
-                    },
-                    onLogin = { pass ->
-                        scope.launch {
-                            loading = true
-                            authError = null
-                            AdminApiClient.login(serverUrl, pass)
-                                .onSuccess { tok ->
-                                    authToken = tok
-                                    prefs.saveToken(tok)
+                                    selectedTab = AdminTab.DASHBOARD
                                     loadStatusAndData()
                                 }
                                 .onFailure { authError = it.message ?: "Sign-in failed" }
+                            loading = false
+                        }
+                    },
+                    onRequestResetPin = { emailInput, onSent ->
+                        scope.launch {
+                            loading = true
+                            authError = null
+                            AdminApiClient.requestPasswordReset(serverUrl, emailInput)
+                                .onSuccess { onSent() }
+                                .onFailure { authError = it.message ?: "Could not request reset PIN" }
+                            loading = false
+                        }
+                    },
+                    onVerifyResetPin = { emailInput, pin, onVerified ->
+                        scope.launch {
+                            loading = true
+                            authError = null
+                            AdminApiClient.verifyResetPin(serverUrl, emailInput, pin)
+                                .onSuccess { onVerified() }
+                                .onFailure { authError = it.message ?: "Invalid or expired PIN" }
+                            loading = false
+                        }
+                    },
+                    onConfirmPasswordReset = { emailInput, pin, newPassword, onDone ->
+                        scope.launch {
+                            loading = true
+                            authError = null
+                            AdminApiClient.confirmPasswordReset(serverUrl, emailInput, pin, newPassword)
+                                .onSuccess {
+                                    authInfoMsg = "Password updated. Sign in with your new password."
+                                    onDone()
+                                }
+                                .onFailure { authError = it.message ?: "Password reset failed" }
                             loading = false
                         }
                     }
@@ -240,7 +295,6 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
                         .statusBarsPadding()
                         .navigationBarsPadding()
                 ) {
-                    // Header with Vesper Admin icon + title + refresh
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -262,7 +316,7 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
                             )
                             val subtitle = if (ov != null) {
                                 val db = if (ov.storage == "neon") "Neon DB" else "Preview DB"
-                                val sync = if (ov.firebaseRtdbConfigured) "RTDB Live" else "SSE Live"
+                                val sync = if (ov.firebaseRtdbConfigured) "Firebase Live" else "SSE Live"
                                 "$db · $sync"
                             } else "Connecting…"
                             Text(
@@ -270,6 +324,14 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
                                 color = AdminColors.CopperAccent,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium
+                            )
+                        }
+                        IconButton(onClick = { selectedTab = AdminTab.NOTICES }) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_campaign),
+                                contentDescription = "Notifications",
+                                tint = if (selectedTab == AdminTab.NOTICES) AdminColors.CopperAccent else AdminColors.TextPrimary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                         IconButton(onClick = { loadStatusAndData() }) {
@@ -294,11 +356,18 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
                             }
                         } else {
                             when (selectedTab) {
+                                AdminTab.DASHBOARD -> DashboardTab(
+                                    overview = ov,
+                                    serverUrl = serverUrl,
+                                    adminEmail = adminEmail,
+                                    onNavigateTab = { selectedTab = it }
+                                )
+
                                 AdminTab.UPDATES -> UpdatesTab(
                                     config = ov.updateConfig,
                                     busy = busy,
                                     onSaveUpdate = { cfg ->
-                                        runMutation("Update settings saved & pushed") { tok ->
+                                        runMutation("Update settings saved") { tok ->
                                             AdminApiClient.saveUpdateConfig(serverUrl, tok, cfg)
                                         }
                                     },
@@ -331,6 +400,19 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
                                     onSaveAnnouncement = { ann ->
                                         runMutation("Announcement published") { tok ->
                                             AdminApiClient.saveAnnouncement(serverUrl, tok, ann)
+                                        }
+                                    },
+                                    onSendTopicPush = { title, msg, sev, ctaLabel, ctaUrl ->
+                                        runMutation("Push notification delivered") { tok ->
+                                            AdminApiClient.sendTopicNotification(
+                                                serverUrl = serverUrl,
+                                                token = tok,
+                                                title = title,
+                                                message = msg,
+                                                severity = sev,
+                                                ctaLabel = ctaLabel,
+                                                ctaUrl = ctaUrl
+                                            )
                                         }
                                     },
                                     onDeleteAnnouncement = { id ->
@@ -373,21 +455,38 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
                                 AdminTab.SECURITY -> SecurityTab(
                                     storage = ov.storage,
                                     firebaseRtdbConfigured = ov.firebaseRtdbConfigured,
+                                    adminEmail = adminEmail,
                                     serverUrl = serverUrl,
-                                    rtdbUrl = rtdbUrl,
+                                    backendConfig = backendConfig,
                                     auditLogs = ov.auditLogs,
-                                    onSaveEndpoints = { srv, rtdb ->
-                                        serverUrl = srv.trim().trimEnd('/')
-                                        rtdbUrl = rtdb.trim().trimEnd('/')
-                                        prefs.saveServerUrl(serverUrl)
-                                        prefs.saveRtdbUrl(rtdbUrl)
-                                        loadStatusAndData()
-                                        Toast.makeText(context, "Endpoints updated", Toast.LENGTH_SHORT).show()
+                                    busy = busy,
+                                    onSaveFirebaseBackendUrl = { nextUrl ->
+                                        runMutation("Firebase backend URL updated") { tok ->
+                                            AdminApiClient.updateBackendBaseUrl(serverUrl, tok, nextUrl).map { updated ->
+                                                prefs.saveServerUrl(updated)
+                                                serverUrl = updated
+                                                updated
+                                            }
+                                        }
+                                    },
+                                    onSaveLocalServerUrl = { srv ->
+                                        val clean = srv.trim().trimEnd('/')
+                                        serverUrl = clean
+                                        prefs.saveServerUrl(clean)
+                                        loadStatusAndData(clean)
+                                        Toast.makeText(context, "Admin endpoint reconnected", Toast.LENGTH_SHORT).show()
                                     },
                                     onSignOut = {
-                                        authToken = null
-                                        prefs.saveToken(null)
-                                        overview = null
+                                        val tok = authToken
+                                        scope.launch {
+                                            if (!tok.isNullOrBlank()) {
+                                                AdminApiClient.logout(serverUrl, tok)
+                                            }
+                                            authToken = null
+                                            prefs.saveToken(null)
+                                            overview = null
+                                            backendConfig = null
+                                        }
                                     }
                                 )
                             }
@@ -396,17 +495,17 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
 
                     HorizontalDivider(color = AdminColors.BorderSubtle)
 
-                    // Bottom Tab Bar
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(AdminColors.DeepSurface)
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         AdminTab.entries.forEach { tab ->
                             val selected = selectedTab == tab
                             val iconRes = when (tab) {
+                                AdminTab.DASHBOARD -> R.drawable.ic_dashboard
                                 AdminTab.UPDATES -> R.drawable.ic_update
                                 AdminTab.THEMES -> R.drawable.ic_palette
                                 AdminTab.NOTICES -> R.drawable.ic_campaign
@@ -416,7 +515,7 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(10.dp))
                                     .background(
                                         if (selected) AdminColors.CopperAccent.copy(alpha = 0.14f)
                                         else Color.Transparent
@@ -430,13 +529,14 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
                                     painter = painterResource(id = iconRes),
                                     contentDescription = tab.label,
                                     tint = if (selected) AdminColors.CopperAccent else AdminColors.TextSecondary,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(19.dp)
                                 )
                                 Text(
                                     text = tab.label,
                                     color = if (selected) AdminColors.CopperAccent else AdminColors.TextSecondary,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    fontSize = 10.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1
                                 )
                             }
                         }

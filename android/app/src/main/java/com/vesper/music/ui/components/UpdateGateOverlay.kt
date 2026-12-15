@@ -4,8 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,6 +60,15 @@ fun UpdateGateOverlay(
         // Server-enforced update cannot be bypassed with Back button
     }
 
+    val resolvedTitle = info.updateDialogTitle.trim()
+        .ifBlank { if (isForced) "Update Required" else "Update Available" }
+    val resolvedMessage = if (isForced) {
+        "This version is no longer supported on the server. Download and install the latest official release to continue using Vesper Music."
+    } else {
+        info.updateDialogMessage.trim()
+            .ifBlank { "A new release of Vesper Music is ready to download and install." }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -73,21 +80,17 @@ fun UpdateGateOverlay(
                     }
                 }
             }
+            .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // Positioned adjusted slightly down (bottom-anchored floating sheet with clean margin)
+        val dialogShape = RoundedCornerShape(26.dp)
         Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 22.dp)
+                .align(Alignment.Center)
+                .padding(horizontal = 20.dp, vertical = 24.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(Color(0xF511141E))
-                .border(
-                    width = 1.dp,
-                    color = if (isForced) palette.accent.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(26.dp)
-                )
+                .clip(dialogShape)
+                .background(Color(0xFF11141E))
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -115,9 +118,9 @@ fun UpdateGateOverlay(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isForced) "Update Required" else "Update Available",
+                        text = resolvedTitle,
                         color = Color.White,
-                        fontSize = 19.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
@@ -130,11 +133,7 @@ fun UpdateGateOverlay(
             }
 
             Text(
-                text = if (isForced) {
-                    "This version is no longer supported on the server. Download and install the latest official release to continue using Vesper Music."
-                } else {
-                    "A new release of Vesper Music is ready to download and install."
-                },
+                text = resolvedMessage,
                 color = Color(0xFFD4D4D8),
                 fontSize = 13.5.sp,
                 lineHeight = 19.sp
@@ -166,7 +165,6 @@ fun UpdateGateOverlay(
                 }
             }
 
-            // Progress line with live download percentage & MB counter
             when (downloadState) {
                 is ApkDownloadState.Downloading -> {
                     val hasTotal = downloadState.totalBytes > 0L && downloadState.progress >= 0f
@@ -364,9 +362,9 @@ fun UpdateGateOverlay(
                                 text = if (!canDownload) {
                                     "Waiting for APK Link…"
                                 } else if (downloadState is ApkDownloadState.Failed) {
-                                    "Retry Download"
+                                    "Retry"
                                 } else {
-                                    "Download Update"
+                                    "Update"
                                 },
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
