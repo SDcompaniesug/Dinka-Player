@@ -420,7 +420,7 @@ fun SettingsScreen(
             titleContentColor = Color.White,
             title = {
                 Text(
-                    text = "Themes",
+                    text = "Theme & Appearance",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White
