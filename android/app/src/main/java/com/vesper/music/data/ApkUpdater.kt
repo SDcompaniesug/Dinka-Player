@@ -40,16 +40,59 @@ object ApkUpdater {
     }
 
     fun normalizeDownloadUrl(rawUrl: String): String {
-        val trimmed = rawUrl.trim()
-        // Support pasted GitHub "blob" UI URLs by transparently translating to raw.githubusercontent.com
-        val githubBlobRegex = Regex("^https?://(?:www\\.)?github\\.com/([^/]+)/([^/]+)/blob/(.+)$", RegexOption.IGNORE_CASE)
-        githubBlobRegex.matchEntire(trimmed)?.let { match ->
+        return buildCandidateUrls(rawUrl).firstOrNull() ?: rawUrl.trim()
+    }
+
+    fun buildCandidateUrls(rawUrl: String): List<String> {
+        val cleaned = rawUrl.trim().replace(" ", "%20")
+        if (cleaned.isBlank()) return emptyList()
+        val withoutFragment = cleaned.substringBefore('#')
+        val withoutQuery = withoutFragment.substringBefore('?')
+        val query = if ('?' in withoutFragment) "?" + withoutFragment.substringAfter('?') else ""
+
+        val candidates = linkedSetOf<String>()
+
+        // Case 1: github.com/<owner>/<repo>/(blob|raw)/(refs/heads/)?<branch>/<path>
+        val githubUiRegex = Regex(
+            "^https?://(?:www\\.)?github\\.com/([^/]+)/([^/]+)/(?:blob|raw)/(.+)$",
+            RegexOption.IGNORE_CASE
+        )
+        githubUiRegex.matchEntire(withoutQuery)?.let { match ->
             val owner = match.groupValues[1]
             val repo = match.groupValues[2]
-            val path = match.groupValues[3]
-            return "https://raw.githubusercontent.com/$owner/$repo/$path"
+            val rest = match.groupValues[3]
+            val strippedRefs = rest.removePrefix("refs/heads/").removePrefix("refs/tags/")
+            candidates.add("https://raw.githubusercontent.com/$owner/$repo/$strippedRefs")
+            candidates.add("https://raw.githubusercontent.com/$owner/$repo/$rest")
+            candidates.add("https://media.githubusercontent.com/media/$owner/$repo/$strippedRefs")
+            candidates.add("https://github.com/$owner/$repo/raw/$strippedRefs")
         }
-        return trimmed
+
+        // Case 2: raw.githubusercontent.com/<owner>/<repo>/(refs/heads/)?<branch>/<path>
+        val rawGithubRegex = Regex(
+            "^https?://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/(.+)$",
+            RegexOption.IGNORE_CASE
+        )
+        rawGithubRegex.matchEntire(withoutQuery)?.let { match ->
+            val owner = match.groupValues[1]
+            val repo = match.groupValues[2]
+            val rest = match.groupValues[3]
+            val strippedRefs = rest.removePrefix("refs/heads/").removePrefix("refs/tags/")
+            candidates.add("https://raw.githubusercontent.com/$owner/$repo/$strippedRefs")
+            candidates.add("https://raw.githubusercontent.com/$owner/$repo/$rest")
+            candidates.add("https://media.githubusercontent.com/media/$owner/$repo/$strippedRefs")
+        }
+
+        // Always keep clean URL variants in case CDN / releases link uses query token
+        candidates.add(withoutFragment)
+        if (query.isNotBlank() && (query.contains("raw=1", true) || query.contains("raw=true", true))) {
+            candidates.add(withoutQuery)
+        }
+        candidates.add(cleaned)
+
+        return candidates.filter {
+            it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
+        }
     }
 
     suspend fun downloadAndAutoInstall(
@@ -57,8 +100,8 @@ object ApkUpdater {
         downloadUrl: String,
         expectedSha256: String = ""
     ) = withContext(Dispatchers.IO) {
-        val cleanUrl = normalizeDownloadUrl(downloadUrl)
-        if (!cleanUrl.startsWith("https://", ignoreCase = true) && !cleanUrl.startsWith("http://", ignoreCase = true)) {
+        val candidates = buildCandidateUrls(downloadUrl)
+        if (candidates.isEmpty()) {
             _state.value = ApkDownloadState.Failed("Invalid APK download link configured by admin.")
             return@withContext
         }
@@ -68,113 +111,149 @@ object ApkUpdater {
         try {
             val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
             val outFile = File(updatesDir, "vesper-update.apk")
-            if (outFile.exists()) outFile.delete()
 
-            val conn = openFollowingRedirects(cleanUrl)
-            val status = conn.responseCode
-            if (status !in 200..299) {
-                conn.disconnect()
-                val msg = when (status) {
-                    404 -> "APK file not found at download URL (HTTP 404). Verify the release link in Vesper Admin."
-                    403 -> "Download host denied access (HTTP 403)."
-                    else -> "Download failed (HTTP $status)"
+            var lastStatus = 0
+            var lastErrorMsg: String? = null
+            var downloadedSuccessfully = false
+
+            for (candidateUrl in candidates) {
+                if (outFile.exists()) outFile.delete()
+                val conn = try {
+                    openFollowingRedirects(candidateUrl)
+                } catch (e: Throwable) {
+                    lastErrorMsg = e.message
+                    continue
                 }
-                _state.value = ApkDownloadState.Failed(msg)
-                return@withContext
-            }
 
-            val contentType = conn.contentType?.lowercase().orEmpty()
-            if (contentType.contains("text/html") || contentType.contains("application/xhtml") || contentType.contains("application/json")) {
-                conn.disconnect()
-                _state.value = ApkDownloadState.Failed("Download URL returned a web page instead of an APK file.")
-                return@withContext
-            }
+                val status = conn.responseCode
+                lastStatus = status
+                if (status !in 200..299) {
+                    conn.disconnect()
+                    if (status == 404 || status == 400 || status == 403) {
+                        continue
+                    }
+                    lastErrorMsg = "Download failed (HTTP $status)"
+                    continue
+                }
 
-            val totalBytes = conn.contentLengthLong.takeIf { it > 0L }
-                ?: conn.getHeaderField("Content-Length")?.toLongOrNull()
-                ?: -1L
+                val contentType = conn.contentType?.lowercase().orEmpty()
+                if (contentType.contains("text/html") || contentType.contains("application/xhtml") || contentType.contains("application/json")) {
+                    conn.disconnect()
+                    lastErrorMsg = "Download URL returned a web page instead of an APK file."
+                    continue
+                }
 
-            val digest = if (expectedSha256.isNotBlank()) MessageDigest.getInstance("SHA-256") else null
-            var downloaded = 0L
-            var lastEmit = 0L
-            val headerProbe = ByteArray(4)
-            var headerBytesRead = 0
+                val totalBytes = conn.contentLengthLong.takeIf { it > 0L }
+                    ?: conn.getHeaderField("Content-Length")?.toLongOrNull()
+                    ?: -1L
 
-            conn.inputStream.use { input ->
-                FileOutputStream(outFile).use { output ->
-                    val buffer = ByteArray(16 * 1024)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read == -1) break
+                val digest = if (expectedSha256.isNotBlank()) MessageDigest.getInstance("SHA-256") else null
+                var downloaded = 0L
+                var lastEmit = 0L
+                val headerProbe = ByteArray(16)
+                var headerBytesRead = 0
+                var isLfsPointer = false
 
-                        if (headerBytesRead < 4) {
-                            val toCopy = minOf(read, 4 - headerBytesRead)
-                            System.arraycopy(buffer, 0, headerProbe, headerBytesRead, toCopy)
-                            headerBytesRead += toCopy
-                            if (headerBytesRead == 4) {
-                                // Android APK packages are ZIP archives starting with PK\x03\x04
-                                val isZipMagic = headerProbe[0] == 0x50.toByte() &&
-                                    headerProbe[1] == 0x4B.toByte() &&
-                                    headerProbe[2] == 0x03.toByte() &&
-                                    headerProbe[3] == 0x04.toByte()
-                                if (!isZipMagic) {
-                                    throw IllegalStateException("Downloaded file is not a valid Android APK package.")
+                try {
+                    conn.inputStream.use { input ->
+                        FileOutputStream(outFile).use { output ->
+                            val buffer = ByteArray(16 * 1024)
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read == -1) break
+
+                                if (headerBytesRead < 16) {
+                                    val toCopy = minOf(read, 16 - headerBytesRead)
+                                    System.arraycopy(buffer, 0, headerProbe, headerBytesRead, toCopy)
+                                    headerBytesRead += toCopy
+                                    if (headerBytesRead >= 4) {
+                                        val isZipMagic = headerProbe[0] == 0x50.toByte() &&
+                                            headerProbe[1] == 0x4B.toByte() &&
+                                            headerProbe[2] == 0x03.toByte() &&
+                                            headerProbe[3] == 0x04.toByte()
+                                        if (!isZipMagic) {
+                                            val prefix = String(headerProbe, 0, headerBytesRead, Charsets.UTF_8)
+                                            if (prefix.startsWith("version ")) {
+                                                isLfsPointer = true
+                                                break
+                                            }
+                                            throw IllegalStateException("Downloaded file is not a valid Android APK package.")
+                                        }
+                                    }
+                                }
+
+                                output.write(buffer, 0, read)
+                                digest?.update(buffer, 0, read)
+                                downloaded += read
+
+                                val now = System.currentTimeMillis()
+                                if (now - lastEmit >= 75L || (totalBytes > 0 && downloaded >= totalBytes)) {
+                                    lastEmit = now
+                                    val frac = if (totalBytes > 0L) {
+                                        (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                                    } else {
+                                        -1f
+                                    }
+                                    _state.value = ApkDownloadState.Downloading(frac, downloaded, totalBytes)
                                 }
                             }
-                        }
-
-                        output.write(buffer, 0, read)
-                        digest?.update(buffer, 0, read)
-                        downloaded += read
-
-                        val now = System.currentTimeMillis()
-                        if (now - lastEmit >= 75L || (totalBytes > 0 && downloaded >= totalBytes)) {
-                            lastEmit = now
-                            val frac = if (totalBytes > 0L) {
-                                (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
-                            } else {
-                                -1f
-                            }
-                            _state.value = ApkDownloadState.Downloading(frac, downloaded, totalBytes)
+                            output.flush()
                         }
                     }
-                    output.flush()
+                } finally {
+                    conn.disconnect()
                 }
-            }
-            conn.disconnect()
 
-            if (!outFile.exists() || outFile.length() < 1024L || headerBytesRead < 4) {
-                outFile.delete()
-                _state.value = ApkDownloadState.Failed("Downloaded package appears incomplete.")
-                return@withContext
-            }
-
-            if (digest != null) {
-                val actualHex = digest.digest().joinToString("") { "%02x".format(it) }
-                if (!actualHex.equals(expectedSha256.trim(), ignoreCase = true)) {
+                if (isLfsPointer) {
                     outFile.delete()
-                    _state.value = ApkDownloadState.Failed("Security check failed: APK SHA-256 mismatch.")
-                    return@withContext
+                    lastErrorMsg = "GitHub returned a Git LFS pointer; retrying media download…"
+                    continue
                 }
+
+                if (!outFile.exists() || outFile.length() < 1024L || headerBytesRead < 4) {
+                    outFile.delete()
+                    lastErrorMsg = "Downloaded package appears incomplete."
+                    continue
+                }
+
+                if (digest != null) {
+                    val actualHex = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (!actualHex.equals(expectedSha256.trim(), ignoreCase = true)) {
+                        outFile.delete()
+                        _state.value = ApkDownloadState.Failed("Security check failed: APK SHA-256 mismatch.")
+                        return@withContext
+                    }
+                }
+
+                _state.value = ApkDownloadState.Downloading(1f, downloaded, downloaded)
+                downloadedSuccessfully = true
+                withContext(Dispatchers.Main) {
+                    val canInstall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        context.packageManager.canRequestPackageInstalls()
+                    } else {
+                        true
+                    }
+                    _state.value = ApkDownloadState.ReadyToInstall(
+                        apkFile = outFile,
+                        needsUnknownSourcesPermission = !canInstall
+                    )
+                    if (canInstall) {
+                        launchPackageInstaller(context, outFile)
+                    } else {
+                        openUnknownSourcesSettings(context)
+                    }
+                }
+                break
             }
 
-            _state.value = ApkDownloadState.Downloading(1f, downloaded, downloaded)
-
-            withContext(Dispatchers.Main) {
-                val canInstall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.packageManager.canRequestPackageInstalls()
-                } else {
-                    true
+            if (!downloadedSuccessfully) {
+                val msg = when {
+                    lastStatus == 404 -> "APK file not found at download URL (HTTP 404). Verify the release link in Vesper Admin."
+                    lastStatus == 403 -> "Download host denied access (HTTP 403)."
+                    !lastErrorMsg.isNullOrBlank() -> lastErrorMsg
+                    else -> "Unable to download update package."
                 }
-                _state.value = ApkDownloadState.ReadyToInstall(
-                    apkFile = outFile,
-                    needsUnknownSourcesPermission = !canInstall
-                )
-                if (canInstall) {
-                    launchPackageInstaller(context, outFile)
-                } else {
-                    openUnknownSourcesSettings(context)
-                }
+                _state.value = ApkDownloadState.Failed(msg)
             }
         } catch (t: Throwable) {
             _state.value = ApkDownloadState.Failed(

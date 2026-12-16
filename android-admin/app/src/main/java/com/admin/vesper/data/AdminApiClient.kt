@@ -321,6 +321,9 @@ object AdminApiClient {
             put("accent", theme.accent)
             put("accentSecondary", theme.accentSecondary)
             put("isFullSolid", theme.isFullSolid)
+            put("isGlass", theme.isGlass)
+            put("showTopSheen", theme.showTopSheen)
+            put("isDynamic", theme.isDynamic)
             put("enabled", theme.enabled)
             put("sortOrder", theme.sortOrder)
         }
@@ -346,6 +349,7 @@ object AdminApiClient {
             put("title", ann.title)
             put("message", ann.message)
             put("severity", ann.severity)
+            put("type", ann.type.ifBlank { "announcement" })
             put("ctaLabel", ann.ctaLabel)
             put("ctaUrl", ann.ctaUrl)
             put("dismissible", ann.dismissible)
@@ -456,7 +460,7 @@ object AdminApiClient {
     suspend fun observeRealtimeSignals(
         serverUrl: String,
         rtdbUrl: String,
-        onSignal: () -> Unit
+        onSignal: suspend () -> Unit
     ) = withContext(Dispatchers.IO) {
         val cleanBase = cleanBase(serverUrl)
         val cleanRtdb = rtdbUrl.trim().trimEnd('/')
@@ -520,6 +524,9 @@ object AdminApiClient {
                     accent = t.optString("accent", "#E5A478"),
                     accentSecondary = t.optString("accentSecondary", "#60A5FA"),
                     isFullSolid = t.optBoolean("isFullSolid", false),
+                    isGlass = t.optBoolean("isGlass", false),
+                    showTopSheen = t.optBoolean("showTopSheen", true),
+                    isDynamic = t.optBoolean("isDynamic", false),
                     enabled = t.optBoolean("enabled", true),
                     sortOrder = t.optInt("sortOrder", 0),
                     updatedAt = t.optLong("updatedAt", 0L)
@@ -537,6 +544,7 @@ object AdminApiClient {
                     title = a.optString("title"),
                     message = a.optString("message"),
                     severity = a.optString("severity", "info"),
+                    type = a.optString("type", "announcement"),
                     ctaLabel = a.optString("ctaLabel", ""),
                     ctaUrl = a.optString("ctaUrl", ""),
                     dismissible = a.optBoolean("dismissible", true),

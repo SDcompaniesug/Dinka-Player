@@ -68,20 +68,25 @@ object VesperNotificationHelper {
         context: Context,
         announcements: List<ServerAnnouncement>
     ) {
-        if (announcements.isEmpty()) return
         val repo = PreferencesRepository(context)
         val seenIds = repo.loadSeenAnnouncementIds()
-        var addedAny = false
+        var changedAny = false
+        val activeIds = LinkedHashSet<String>()
 
         announcements.forEach { ann ->
+            activeIds.add(ann.id)
+            val resolvedTitle = when (ann.type) {
+                "update" -> "New Update"
+                else -> ann.title.ifBlank { "Announcement" }
+            }
             val item = VesperNotificationItem(
                 id = ann.id,
-                title = ann.title,
+                title = resolvedTitle,
                 message = ann.message,
                 severity = ann.severity,
-                ctaLabel = ann.ctaLabel,
+                ctaLabel = if (ann.type == "update") "Download" else ann.ctaLabel,
                 ctaUrl = ann.ctaUrl,
-                type = "announcement",
+                type = ann.type.ifBlank { "announcement" },
                 receivedAt = if (ann.updatedAt > 0L) ann.updatedAt else System.currentTimeMillis(),
                 isRead = ann.id in seenIds
             )
@@ -91,17 +96,21 @@ object VesperNotificationHelper {
                 postSystemNotification(
                     context = context,
                     notificationId = ann.id.hashCode(),
-                    title = ann.title,
+                    title = resolvedTitle,
                     message = ann.message,
-                    openUpdates = false
+                    openUpdates = ann.type == "update"
                 )
-                addedAny = true
+                changedAny = true
             } else if (isNew) {
-                addedAny = true
+                changedAny = true
             }
         }
 
-        if (addedAny) {
+        if (repo.pruneNotificationsNotIn(activeIds)) {
+            changedAny = true
+        }
+
+        if (changedAny) {
             notifyHistoryChanged()
         }
     }
@@ -116,7 +125,10 @@ object VesperNotificationHelper {
         ctaLabel: String = "",
         ctaUrl: String = ""
     ) {
-        val cleanTitle = title.ifBlank { "Vesper Music" }
+        val cleanTitle = when (type) {
+            "update" -> "New Update"
+            else -> title.ifBlank { "Announcement" }
+        }
         val cleanMessage = message.ifBlank { "Tap to view details." }
         val repo = PreferencesRepository(context)
         repo.markAnnouncementSeen(id)
@@ -126,7 +138,7 @@ object VesperNotificationHelper {
                 title = cleanTitle,
                 message = cleanMessage,
                 severity = severity,
-                ctaLabel = ctaLabel,
+                ctaLabel = if (type == "update") "Download" else ctaLabel,
                 ctaUrl = ctaUrl,
                 type = type,
                 receivedAt = System.currentTimeMillis(),
@@ -186,73 +198,12 @@ object VesperNotificationHelper {
         }
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun syncUpdateAndThemesToNotifications(
         context: Context,
         update: UpdateGateInfo,
         themes: List<RemoteThemeConfig>
     ) {
-        val repo = PreferencesRepository(context)
-        val seenIds = repo.loadSeenAnnouncementIds()
-        var addedAny = false
-
-        if (update.updateEnabled && update.latestVersionCode > BuildConfig.APP_VERSION_CODE) {
-            val updateId = "update_ver_${update.latestVersionCode}_${update.updatedAt}"
-            if (updateId !in seenIds) {
-                val item = VesperNotificationItem(
-                    id = updateId,
-                    title = update.updateDialogTitle.ifBlank { "Vesper Music Update Available" },
-                    message = update.updateDialogMessage.ifBlank { "Version ${update.latestVersionName} is available to download." },
-                    severity = "release",
-                    ctaLabel = "Download",
-                    ctaUrl = update.apkDownloadUrl,
-                    type = "update",
-                    receivedAt = if (update.updatedAt > 0L) update.updatedAt else System.currentTimeMillis(),
-                    isRead = false
-                )
-                if (repo.upsertNotification(item)) {
-                    repo.markAnnouncementSeen(updateId)
-                    postSystemNotification(
-                        context = context,
-                        notificationId = updateId.hashCode(),
-                        title = item.title,
-                        message = item.message,
-                        openUpdates = true
-                    )
-                    addedAny = true
-                }
-            }
-        }
-
-        themes.forEach { theme ->
-            val themeId = "theme_add_${theme.id}_${theme.slug}"
-            if (themeId !in seenIds) {
-                val item = VesperNotificationItem(
-                    id = themeId,
-                    title = "New Theme: ${theme.name}",
-                    message = theme.subtitle.ifBlank { "Experience the new ${theme.name} horizon theme in Vesper Music." },
-                    severity = "release",
-                    ctaLabel = "",
-                    ctaUrl = "",
-                    type = "theme",
-                    receivedAt = System.currentTimeMillis(),
-                    isRead = false
-                )
-                if (repo.upsertNotification(item)) {
-                    repo.markAnnouncementSeen(themeId)
-                    postSystemNotification(
-                        context = context,
-                        notificationId = themeId.hashCode(),
-                        title = item.title,
-                        message = item.message,
-                        openUpdates = false
-                    )
-                    addedAny = true
-                }
-            }
-        }
-
-        if (addedAny) {
-            notifyHistoryChanged()
-        }
+        // Server announcements are now the single source of truth so deletions in Admin Panel propagate reliably.
     }
 }

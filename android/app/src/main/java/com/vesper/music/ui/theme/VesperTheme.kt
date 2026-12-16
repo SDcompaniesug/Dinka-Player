@@ -81,6 +81,22 @@ private fun parseHexColorOr(hex: String, fallback: Color): Color {
     }
 }
 
+private fun legacyStyleSlug(style: ThemeStyle): String {
+    return when (style) {
+        ThemeStyle.OBSIDIAN -> "obsidian-dark"
+        ThemeStyle.GLASSIC -> "pure-glassic"
+        ThemeStyle.MIDNIGHT_AURORA -> "midnight-aurora"
+        ThemeStyle.SUNSET_EMBER -> "sunset-ember"
+        ThemeStyle.EMERALD_ABYSS -> "emerald-abyss"
+        ThemeStyle.CRIMSON_HORIZON -> "crimson-horizon"
+        ThemeStyle.COBALT_HORIZON -> "cobalt-horizon"
+        ThemeStyle.SOLID_PITCH -> "pitch-black"
+        ThemeStyle.SOLID_SLATE -> "graphite-slate"
+        ThemeStyle.SOLID_ESPRESSO -> "espresso-cocoa"
+        ThemeStyle.DYNAMIC_ARTWORK -> "dynamic-colors"
+    }
+}
+
 @Composable
 fun VesperMusicTheme(
     settings: AppSettings,
@@ -94,23 +110,53 @@ fun VesperMusicTheme(
 
     val matchedRemote = settings.remoteThemeId?.let { rid ->
         remoteThemes.firstOrNull { it.id == rid || it.slug == rid }
-    }
+    } ?: remoteThemes.firstOrNull { it.slug == legacyStyleSlug(settings.themeStyle) }
 
-    // Strictly ONLY 1 Glassic theme (ThemeStyle.GLASSIC). All other themes are solid/gradient or backend-defined themes.
     val target = if (matchedRemote != null) {
-        VesperPalette(
-            backgroundTop = parseHexColorOr(matchedRemote.bgTopHex, Color(0xFF121829)),
-            backgroundMid = parseHexColorOr(matchedRemote.bgMidHex, Color(0xFF090C14)),
-            backgroundBottom = parseHexColorOr(matchedRemote.bgBottomHex, Color(0xFF05060A)),
-            cardSurface = parseHexColorOr(matchedRemote.cardSurfaceHex, Color(0xFF192033)),
-            solidSurface = parseHexColorOr(matchedRemote.solidSurfaceHex, Color(0xFF161C2C)),
-            accent = parseHexColorOr(matchedRemote.accentHex, Color(0xFFE5A478)),
-            accentSecondary = parseHexColorOr(matchedRemote.accentSecondaryHex, Color(0xFF60A5FA)),
-            textPrimary = Color(0xFFF8FAFC),
-            textSecondary = Color(0xFFCBD5E1),
-            isGlass = false,
-            isFullSolid = matchedRemote.isFullSolid
-        )
+        when {
+            matchedRemote.isDynamic -> VesperPalette(
+                backgroundTop = dynSurface,
+                backgroundMid = parseHexColorOr(matchedRemote.bgMidHex, Color(0xFF0C0E16)),
+                backgroundBottom = parseHexColorOr(matchedRemote.bgBottomHex, Color(0xFF07080C)),
+                cardSurface = parseHexColorOr(matchedRemote.cardSurfaceHex, Color(0xFF151822)),
+                solidSurface = parseHexColorOr(matchedRemote.solidSurfaceHex, Color(0xFF151822)),
+                accent = dynPrimary,
+                accentSecondary = dynSecondary,
+                textPrimary = Color(0xFFF8FAFC),
+                textSecondary = Color(0xFFCBD5E1),
+                isGlass = matchedRemote.isGlass,
+                isFullSolid = matchedRemote.isFullSolid,
+                showTopSheen = matchedRemote.showTopSheen
+            )
+            matchedRemote.isGlass -> VesperPalette(
+                backgroundTop = if (settings.dynamicColorsEnabled) dynSurface else parseHexColorOr(matchedRemote.bgTopHex, Color(0xFF101930)),
+                backgroundMid = parseHexColorOr(matchedRemote.bgMidHex, Color(0xFF0A1022)),
+                backgroundBottom = parseHexColorOr(matchedRemote.bgBottomHex, Color(0xFF050812)),
+                cardSurface = parseHexColorOr(matchedRemote.cardSurfaceHex, Color(0x28FFFFFF)),
+                solidSurface = parseHexColorOr(matchedRemote.solidSurfaceHex, Color(0xCC131B30)),
+                accent = if (settings.dynamicColorsEnabled) dynPrimary else parseHexColorOr(matchedRemote.accentHex, Color(0xFFF0B48A)),
+                accentSecondary = if (settings.dynamicColorsEnabled) dynSecondary else parseHexColorOr(matchedRemote.accentSecondaryHex, Color(0xFF7DD3FC)),
+                textPrimary = Color(0xFFFFFFFF),
+                textSecondary = Color(0xFFE2E8F0),
+                isGlass = true,
+                isFullSolid = matchedRemote.isFullSolid,
+                showTopSheen = matchedRemote.showTopSheen
+            )
+            else -> VesperPalette(
+                backgroundTop = parseHexColorOr(matchedRemote.bgTopHex, Color(0xFF121829)),
+                backgroundMid = parseHexColorOr(matchedRemote.bgMidHex, Color(0xFF090C14)),
+                backgroundBottom = parseHexColorOr(matchedRemote.bgBottomHex, Color(0xFF05060A)),
+                cardSurface = parseHexColorOr(matchedRemote.cardSurfaceHex, Color(0xFF192033)),
+                solidSurface = parseHexColorOr(matchedRemote.solidSurfaceHex, Color(0xFF161C2C)),
+                accent = parseHexColorOr(matchedRemote.accentHex, Color(0xFFE5A478)),
+                accentSecondary = parseHexColorOr(matchedRemote.accentSecondaryHex, Color(0xFF60A5FA)),
+                textPrimary = Color(0xFFF8FAFC),
+                textSecondary = Color(0xFFCBD5E1),
+                isGlass = false,
+                isFullSolid = matchedRemote.isFullSolid,
+                showTopSheen = matchedRemote.showTopSheen
+            )
+        }
     } else when (settings.themeStyle) {
         ThemeStyle.OBSIDIAN -> VesperPalette(
             backgroundTop = Color(0xFF0E111A),

@@ -171,6 +171,7 @@ fun AuthScreen(
                         onValueChange = { email = it },
                         label = { Text("Administrator Email") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         colors = adminTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
@@ -181,6 +182,7 @@ fun AuthScreen(
                         onValueChange = { password = it },
                         label = { Text("Password") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         visualTransformation = PasswordVisualTransformation(),
                         colors = adminTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
@@ -256,6 +258,7 @@ fun AuthScreen(
                         onValueChange = { email = it },
                         label = { Text("Administrator Email") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         colors = adminTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
@@ -307,6 +310,7 @@ fun AuthScreen(
                         },
                         label = { Text("6-Digit PIN") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = adminTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
@@ -357,6 +361,7 @@ fun AuthScreen(
                         onValueChange = { newPassword = it },
                         label = { Text("New Password") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         visualTransformation = PasswordVisualTransformation(),
                         colors = adminTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
@@ -366,6 +371,7 @@ fun AuthScreen(
                         onValueChange = { confirmPassword = it },
                         label = { Text("Confirm Password") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         visualTransformation = PasswordVisualTransformation(),
                         colors = adminTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
@@ -433,6 +439,7 @@ fun AuthScreen(
                     onValueChange = { editServerUrl = it },
                     label = { Text("HTTPS Backend API URL") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     colors = adminTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -455,8 +462,12 @@ fun AuthScreen(
 
 @Composable
 fun adminTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = AdminColors.CopperAccent,
-    unfocusedBorderColor = Color.White.copy(alpha = 0.16f),
+    focusedBorderColor = Color.Transparent,
+    unfocusedBorderColor = Color.Transparent,
+    disabledBorderColor = Color.Transparent,
+    focusedContainerColor = AdminColors.InputSurface,
+    unfocusedContainerColor = AdminColors.InputSurface,
+    disabledContainerColor = AdminColors.InputSurface.copy(alpha = 0.6f),
     focusedTextColor = AdminColors.TextPrimary,
     unfocusedTextColor = AdminColors.TextPrimary,
     focusedLabelColor = AdminColors.CopperAccent,

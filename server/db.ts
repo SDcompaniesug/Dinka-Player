@@ -7,6 +7,7 @@ import type {
   AdminSessionRecord,
   AdminUserRecord,
   Announcement,
+  AnnouncementType,
   AppLinksConfig,
   AuditLogItem,
   CrashReportItem,
@@ -19,6 +20,7 @@ import type {
 
 interface LocalStoreData {
   revision: number;
+  themesSeeded?: boolean;
   adminUsers: AdminUserRecord[];
   adminSessions: AdminSessionRecord[];
   passwordResets: AdminPasswordResetRecord[];
@@ -67,6 +69,218 @@ const DEFAULT_LINKS: AppLinksConfig = {
   whatsappUrl: 'https://wa.me/+256708562567',
   updatedAt: Date.now(),
 };
+
+export const DEFAULT_VESPER_THEMES: Array<Omit<RemoteTheme, 'updatedAt'>> = [
+  {
+    id: 'builtin_obsidian_dark',
+    slug: 'obsidian-dark',
+    name: 'Obsidian Dark',
+    subtitle: 'Deep midnight gradient',
+    bgTop: '#0E111A',
+    bgMid: '#090B11',
+    bgBottom: '#06070B',
+    cardSurface: '#161924',
+    solidSurface: '#161924',
+    accent: '#E5A478',
+    accentSecondary: '#C9785C',
+    isFullSolid: false,
+    isGlass: false,
+    showTopSheen: true,
+    isDynamic: false,
+    enabled: true,
+    sortOrder: 1,
+  },
+  {
+    id: 'builtin_pure_glassic',
+    slug: 'pure-glassic',
+    name: 'Pure Glassic',
+    subtitle: 'Real frosted glass blur',
+    bgTop: '#101930',
+    bgMid: '#0A1022',
+    bgBottom: '#050812',
+    cardSurface: '#28FFFFFF',
+    solidSurface: '#CC131B30',
+    accent: '#F0B48A',
+    accentSecondary: '#7DD3FC',
+    isFullSolid: false,
+    isGlass: true,
+    showTopSheen: true,
+    isDynamic: false,
+    enabled: true,
+    sortOrder: 2,
+  },
+  {
+    id: 'builtin_midnight_aurora',
+    slug: 'midnight-aurora',
+    name: 'Midnight Aurora',
+    subtitle: 'Violet nebula glow',
+    bgTop: '#21184B',
+    bgMid: '#101124',
+    bgBottom: '#06070D',
+    cardSurface: '#181730',
+    solidSurface: '#181730',
+    accent: '#A78BFA',
+    accentSecondary: '#60A5FA',
+    isFullSolid: false,
+    isGlass: false,
+    showTopSheen: true,
+    isDynamic: false,
+    enabled: true,
+    sortOrder: 3,
+  },
+  {
+    id: 'builtin_sunset_ember',
+    slug: 'sunset-ember',
+    name: 'Sunset Ember',
+    subtitle: 'Warm copper dusk',
+    bgTop: '#3E1720',
+    bgMid: '#190E15',
+    bgBottom: '#070609',
+    cardSurface: '#1F141A',
+    solidSurface: '#1F141A',
+    accent: '#F59E0B',
+    accentSecondary: '#FB7185',
+    isFullSolid: false,
+    isGlass: false,
+    showTopSheen: true,
+    isDynamic: false,
+    enabled: true,
+    sortOrder: 4,
+  },
+  {
+    id: 'builtin_emerald_abyss',
+    slug: 'emerald-abyss',
+    name: 'Emerald Abyss',
+    subtitle: 'Bioluminescent teal',
+    bgTop: '#0E3431',
+    bgMid: '#091A1D',
+    bgBottom: '#05090B',
+    cardSurface: '#102223',
+    solidSurface: '#102223',
+    accent: '#34D399',
+    accentSecondary: '#2DD4BF',
+    isFullSolid: false,
+    isGlass: false,
+    showTopSheen: true,
+    isDynamic: false,
+    enabled: true,
+    sortOrder: 5,
+  },
+  {
+    id: 'builtin_crimson_horizon',
+    slug: 'crimson-horizon',
+    name: 'Crimson Horizon',
+    subtitle: 'Coral horizon gradient',
+    bgTop: '#0A070A',
+    bgMid: '#0A070A',
+    bgBottom: '#070609',
+    cardSurface: '#181116',
+    solidSurface: '#181116',
+    accent: '#FB7185',
+    accentSecondary: '#F97316',
+    isFullSolid: false,
+    isGlass: false,
+    showTopSheen: false,
+    isDynamic: false,
+    enabled: true,
+    sortOrder: 6,
+  },
+  {
+    id: 'builtin_cobalt_horizon',
+    slug: 'cobalt-horizon',
+    name: 'Cobalt Horizon',
+    subtitle: 'Azure horizon gradient',
+    bgTop: '#070910',
+    bgMid: '#070910',
+    bgBottom: '#06080D',
+    cardSurface: '#101724',
+    solidSurface: '#101724',
+    accent: '#38BDF8',
+    accentSecondary: '#818CF8',
+    isFullSolid: false,
+    isGlass: false,
+    showTopSheen: false,
+    isDynamic: false,
+    enabled: true,
+    sortOrder: 7,
+  },
+  {
+    id: 'builtin_pitch_black',
+    slug: 'pitch-black',
+    name: 'Pitch Black',
+    subtitle: 'True OLED solid black',
+    bgTop: '#050507',
+    bgMid: '#050507',
+    bgBottom: '#050507',
+    cardSurface: '#121318',
+    solidSurface: '#121318',
+    accent: '#E5A478',
+    accentSecondary: '#9CA3AF',
+    isFullSolid: true,
+    isGlass: false,
+    showTopSheen: false,
+    isDynamic: false,
+    enabled: true,
+    sortOrder: 8,
+  },
+  {
+    id: 'builtin_graphite_slate',
+    slug: 'graphite-slate',
+    name: 'Graphite Slate',
+    subtitle: 'Pure matte dark slate',
+    bgTop: '#141821',
+    bgMid: '#141821',
+    bgBottom: '#141821',
+    cardSurface: '#1E2430',
+    solidSurface: '#1E2430',
+    accent: '#60A5FA',
+    accentSecondary: '#818CF8',
+    isFullSolid: true,
+    isGlass: false,
+    showTopSheen: false,
+    isDynamic: false,
+    enabled: true,
+    sortOrder: 9,
+  },
+  {
+    id: 'builtin_espresso_cocoa',
+    slug: 'espresso-cocoa',
+    name: 'Espresso Cocoa',
+    subtitle: 'Pure matte warm dark',
+    bgTop: '#16100E',
+    bgMid: '#16100E',
+    bgBottom: '#16100E',
+    cardSurface: '#221916',
+    solidSurface: '#221916',
+    accent: '#F59E0B',
+    accentSecondary: '#FB7185',
+    isFullSolid: true,
+    isGlass: false,
+    showTopSheen: false,
+    isDynamic: false,
+    enabled: true,
+    sortOrder: 10,
+  },
+  {
+    id: 'builtin_dynamic_colors',
+    slug: 'dynamic-colors',
+    name: 'Dynamic Colors',
+    subtitle: 'Matches system wallpaper',
+    bgTop: '#121829',
+    bgMid: '#0C0E16',
+    bgBottom: '#07080C',
+    cardSurface: '#151822',
+    solidSurface: '#151822',
+    accent: '#E5A478',
+    accentSecondary: '#60A5FA',
+    isFullSolid: false,
+    isGlass: false,
+    showTopSheen: true,
+    isDynamic: true,
+    enabled: true,
+    sortOrder: 11,
+  },
+];
 
 export function sha256Hex(value: string): string {
   return crypto.createHash('sha256').update(String(value)).digest('hex');
@@ -180,6 +394,7 @@ export class VesperBackendStore {
       CREATE TABLE IF NOT EXISTS app_state (
         id INTEGER PRIMARY KEY,
         revision BIGINT NOT NULL DEFAULT 1,
+        themes_seeded BOOLEAN NOT NULL DEFAULT FALSE,
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
       );
 
@@ -212,6 +427,9 @@ export class VesperBackendStore {
         accent TEXT NOT NULL,
         accent_secondary TEXT NOT NULL,
         is_full_solid BOOLEAN NOT NULL DEFAULT FALSE,
+        is_glass BOOLEAN NOT NULL DEFAULT FALSE,
+        show_top_sheen BOOLEAN NOT NULL DEFAULT TRUE,
+        is_dynamic BOOLEAN NOT NULL DEFAULT FALSE,
         enabled BOOLEAN NOT NULL DEFAULT TRUE,
         sort_order INTEGER NOT NULL DEFAULT 0,
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -222,6 +440,7 @@ export class VesperBackendStore {
         title TEXT NOT NULL,
         message TEXT NOT NULL,
         severity TEXT NOT NULL DEFAULT 'info',
+        notification_type TEXT NOT NULL DEFAULT 'announcement',
         cta_label TEXT NOT NULL DEFAULT '',
         cta_url TEXT NOT NULL DEFAULT '',
         dismissible BOOLEAN NOT NULL DEFAULT TRUE,
@@ -308,6 +527,16 @@ export class VesperBackendStore {
         ADD COLUMN IF NOT EXISTS resource_type TEXT NOT NULL DEFAULT '';
       ALTER TABLE audit_logs
         ADD COLUMN IF NOT EXISTS resource_id TEXT NOT NULL DEFAULT '';
+      ALTER TABLE app_state
+        ADD COLUMN IF NOT EXISTS themes_seeded BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE remote_themes
+        ADD COLUMN IF NOT EXISTS is_glass BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE remote_themes
+        ADD COLUMN IF NOT EXISTS show_top_sheen BOOLEAN NOT NULL DEFAULT TRUE;
+      ALTER TABLE remote_themes
+        ADD COLUMN IF NOT EXISTS is_dynamic BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE announcements
+        ADD COLUMN IF NOT EXISTS notification_type TEXT NOT NULL DEFAULT 'announcement';
 
       CREATE INDEX IF NOT EXISTS idx_admin_sessions_token_hash ON admin_sessions (token_hash);
       CREATE INDEX IF NOT EXISTS idx_admin_password_resets_admin_id ON admin_password_resets (admin_id);
@@ -318,7 +547,7 @@ export class VesperBackendStore {
     `);
 
     await pool.query(
-      `INSERT INTO app_state (id, revision) VALUES (1, 1) ON CONFLICT (id) DO NOTHING`,
+      `INSERT INTO app_state (id, revision, themes_seeded) VALUES (1, 1, FALSE) ON CONFLICT (id) DO NOTHING`,
     );
     await pool.query(
       `INSERT INTO update_config (
@@ -353,6 +582,41 @@ export class VesperBackendStore {
         DEFAULT_LINKS.whatsappUrl,
       ],
     );
+
+    const stateRes = await pool.query(`SELECT themes_seeded FROM app_state WHERE id = 1`);
+    const alreadySeeded = Boolean(stateRes.rows[0]?.themes_seeded);
+    if (!alreadySeeded) {
+      for (const theme of DEFAULT_VESPER_THEMES) {
+        await pool.query(
+          `INSERT INTO remote_themes (
+             id, slug, name, subtitle, bg_top, bg_mid, bg_bottom,
+             card_surface, solid_surface, accent, accent_secondary,
+             is_full_solid, is_glass, show_top_sheen, is_dynamic, enabled, sort_order
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+           ON CONFLICT (slug) DO NOTHING`,
+          [
+            theme.id,
+            theme.slug,
+            theme.name,
+            theme.subtitle,
+            theme.bgTop,
+            theme.bgMid,
+            theme.bgBottom,
+            theme.cardSurface,
+            theme.solidSurface,
+            theme.accent,
+            theme.accentSecondary,
+            theme.isFullSolid,
+            theme.isGlass,
+            theme.showTopSheen,
+            theme.isDynamic,
+            theme.enabled,
+            theme.sortOrder,
+          ],
+        );
+      }
+      await pool.query(`UPDATE app_state SET themes_seeded = TRUE WHERE id = 1`);
+    }
   }
 
   private loadFallbackStore(): LocalStoreData {
@@ -366,8 +630,28 @@ export class VesperBackendStore {
         const parsed = JSON.parse(
           fs.readFileSync(this.fallbackPath, 'utf8'),
         ) as Partial<LocalStoreData>;
+        let themesSeeded = Boolean(parsed.themesSeeded);
+        const rawThemes: RemoteTheme[] = Array.isArray(parsed.remoteThemes)
+          ? parsed.remoteThemes.map((t) => ({
+              ...t,
+              isGlass: Boolean((t as Partial<RemoteTheme>).isGlass),
+              showTopSheen: (t as Partial<RemoteTheme>).showTopSheen !== false,
+              isDynamic: Boolean((t as Partial<RemoteTheme>).isDynamic),
+            }))
+          : [];
+        if (!themesSeeded) {
+          const existingSlugs = new Set(rawThemes.map((t) => t.slug));
+          const now = Date.now();
+          for (const dt of DEFAULT_VESPER_THEMES) {
+            if (!existingSlugs.has(dt.slug)) {
+              rawThemes.push({...dt, updatedAt: now});
+            }
+          }
+          themesSeeded = true;
+        }
         const normalized: LocalStoreData = {
           revision: Number(parsed.revision || 1),
+          themesSeeded,
           adminUsers: Array.isArray(parsed.adminUsers) ? parsed.adminUsers : [],
           adminSessions: Array.isArray(parsed.adminSessions) ? parsed.adminSessions : [],
           passwordResets: Array.isArray(parsed.passwordResets) ? parsed.passwordResets : [],
@@ -380,27 +664,41 @@ export class VesperBackendStore {
             updateDialogMessage:
               parsed.updateConfig?.updateDialogMessage || DEFAULT_UPDATE_MESSAGE,
           },
-          remoteThemes: Array.isArray(parsed.remoteThemes) ? parsed.remoteThemes : [],
-          announcements: Array.isArray(parsed.announcements) ? parsed.announcements : [],
+          remoteThemes: rawThemes,
+          announcements: Array.isArray(parsed.announcements)
+            ? parsed.announcements.map((a) => ({
+                ...a,
+                type:
+                  (a as Partial<Announcement>).type === 'update' ||
+                  (a as Partial<Announcement>).type === 'theme'
+                    ? (a as Announcement).type
+                    : 'announcement',
+              }))
+            : [],
           links: {...DEFAULT_LINKS, ...(parsed.links || {})},
           crashes: Array.isArray(parsed.crashes) ? parsed.crashes : [],
           feedback: Array.isArray(parsed.feedback) ? parsed.feedback : [],
           auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
         };
         this.fallbackData = normalized;
+        if (!parsed.themesSeeded) {
+          this.saveFallbackStore();
+        }
         return normalized;
       } catch {
         // Reinitialize corrupted store cleanly
       }
     }
+    const now = Date.now();
     const fresh: LocalStoreData = {
       revision: 1,
+      themesSeeded: true,
       adminUsers: [],
       adminSessions: [],
       passwordResets: [],
       deviceTokens: [],
       updateConfig: {...DEFAULT_UPDATE_CONFIG},
-      remoteThemes: [],
+      remoteThemes: DEFAULT_VESPER_THEMES.map((t) => ({...t, updatedAt: now})),
       announcements: [],
       links: {...DEFAULT_LINKS},
       crashes: [],
@@ -1258,6 +1556,14 @@ export class VesperBackendStore {
     );
   }
 
+  async getRemoteThemeById(id: string): Promise<RemoteTheme | null> {
+    if (this.pool) {
+      const r = await this.pool.query(`SELECT * FROM remote_themes WHERE id = $1 LIMIT 1`, [id]);
+      return r.rowCount ? mapThemeRow(r.rows[0]) : null;
+    }
+    return this.loadFallbackStore().remoteThemes.find((t) => t.id === id) ?? null;
+  }
+
   async upsertRemoteTheme(
     input: Omit<RemoteTheme, 'id' | 'updatedAt'> & {id?: string},
   ): Promise<{theme: RemoteTheme; revision: number}> {
@@ -1276,14 +1582,18 @@ export class VesperBackendStore {
         `INSERT INTO remote_themes (
            id, slug, name, subtitle, bg_top, bg_mid, bg_bottom,
            card_surface, solid_surface, accent, accent_secondary,
-           is_full_solid, enabled, sort_order, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,now())
+           is_full_solid, is_glass, show_top_sheen, is_dynamic, enabled, sort_order, updated_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,now())
          ON CONFLICT (id) DO UPDATE SET
            slug = EXCLUDED.slug, name = EXCLUDED.name, subtitle = EXCLUDED.subtitle,
            bg_top = EXCLUDED.bg_top, bg_mid = EXCLUDED.bg_mid, bg_bottom = EXCLUDED.bg_bottom,
            card_surface = EXCLUDED.card_surface, solid_surface = EXCLUDED.solid_surface,
            accent = EXCLUDED.accent, accent_secondary = EXCLUDED.accent_secondary,
-           is_full_solid = EXCLUDED.is_full_solid, enabled = EXCLUDED.enabled,
+           is_full_solid = EXCLUDED.is_full_solid,
+           is_glass = EXCLUDED.is_glass,
+           show_top_sheen = EXCLUDED.show_top_sheen,
+           is_dynamic = EXCLUDED.is_dynamic,
+           enabled = EXCLUDED.enabled,
            sort_order = EXCLUDED.sort_order, updated_at = now()
          RETURNING *`,
         [
@@ -1299,6 +1609,9 @@ export class VesperBackendStore {
           item.accent,
           item.accentSecondary,
           item.isFullSolid,
+          item.isGlass,
+          item.showTopSheen,
+          item.isDynamic,
           item.enabled,
           item.sortOrder,
         ],
@@ -1372,17 +1685,23 @@ export class VesperBackendStore {
   }
 
   async upsertAnnouncement(
-    input: Omit<Announcement, 'id' | 'createdAt' | 'updatedAt'> & {id?: string},
+    input: Omit<Announcement, 'id' | 'type' | 'createdAt' | 'updatedAt'> & {
+      id?: string;
+      type?: AnnouncementType;
+    },
   ): Promise<Announcement> {
     const id = input.id?.trim() || crypto.randomUUID();
+    const type: AnnouncementType =
+      input.type === 'update' || input.type === 'theme' ? input.type : 'announcement';
     const now = Date.now();
     if (this.pool) {
       const r = await this.pool.query(
         `INSERT INTO announcements (
-           id, title, message, severity, cta_label, cta_url, dismissible, active, created_at, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now(),now())
+           id, title, message, severity, notification_type, cta_label, cta_url, dismissible, active, created_at, updated_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now(),now())
          ON CONFLICT (id) DO UPDATE SET
            title = EXCLUDED.title, message = EXCLUDED.message, severity = EXCLUDED.severity,
+           notification_type = EXCLUDED.notification_type,
            cta_label = EXCLUDED.cta_label, cta_url = EXCLUDED.cta_url,
            dismissible = EXCLUDED.dismissible, active = EXCLUDED.active, updated_at = now()
          RETURNING *`,
@@ -1391,6 +1710,7 @@ export class VesperBackendStore {
           input.title,
           input.message,
           input.severity,
+          type,
           input.ctaLabel,
           input.ctaUrl,
           input.dismissible,
@@ -1406,6 +1726,7 @@ export class VesperBackendStore {
     const item: Announcement = {
       ...input,
       id,
+      type,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     };
@@ -1661,6 +1982,9 @@ function mapThemeRow(r: Record<string, unknown>): RemoteTheme {
     accent: String(r.accent),
     accentSecondary: String(r.accent_secondary),
     isFullSolid: Boolean(r.is_full_solid),
+    isGlass: Boolean(r.is_glass),
+    showTopSheen: r.show_top_sheen === undefined ? true : Boolean(r.show_top_sheen),
+    isDynamic: Boolean(r.is_dynamic),
     enabled: Boolean(r.enabled),
     sortOrder: Number(r.sort_order),
     updatedAt: toTimestampMs(r.updated_at),
@@ -1669,11 +1993,15 @@ function mapThemeRow(r: Record<string, unknown>): RemoteTheme {
 
 function mapAnnouncementRow(r: Record<string, unknown>): Announcement {
   const sev = String(r.severity);
+  const rawType = String(r.notification_type || 'announcement');
+  const type: AnnouncementType =
+    rawType === 'update' || rawType === 'theme' ? rawType : 'announcement';
   return {
     id: String(r.id),
     title: String(r.title),
     message: String(r.message),
     severity: sev === 'warning' || sev === 'release' ? sev : 'info',
+    type,
     ctaLabel: String(r.cta_label || ''),
     ctaUrl: String(r.cta_url || ''),
     dismissible: Boolean(r.dismissible),

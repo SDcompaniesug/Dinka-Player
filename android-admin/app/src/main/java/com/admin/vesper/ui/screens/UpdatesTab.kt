@@ -1,7 +1,6 @@
 package com.admin.vesper.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,12 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -33,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,13 +62,14 @@ fun UpdatesTab(
     var dialogMessage by remember(config) { mutableStateOf(config.updateDialogMessage) }
     var changelog by remember(config) { mutableStateOf(config.changelog) }
 
+    val effectiveMin = maxOf(config.minSupportedVersionCode, config.latestVersionCode)
     val statusText = when {
         config.updateEnabled && config.forceUpdate ->
-            "FORCE UPDATE ACTIVE (Blocks builds below ${config.minSupportedVersionCode})"
+            "Force Update Active · Blocks builds below $effectiveMin"
         config.updateEnabled ->
-            "OPTIONAL UPDATE ACTIVE (Latest v${config.latestVersionName} · Cancel allowed)"
+            "Cancel Update Active · Optional prompt for v${config.latestVersionName}"
         else ->
-            "NO UPDATE GATE ACTIVE (All versions allowed)"
+            "All Versions Unlocked · Prompt Disabled"
     }
     val statusColor = when {
         config.updateEnabled && config.forceUpdate -> AdminColors.CrimsonDanger
@@ -78,27 +79,47 @@ fun UpdatesTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .adminCard(18.dp, borderColor = statusColor.copy(alpha = 0.45f))
-                    .padding(16.dp),
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                statusColor.copy(alpha = 0.16f),
+                                AdminColors.CardSurface
+                            )
+                        )
+                    )
+                    .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    text = "Server Update Gate Status",
-                    color = AdminColors.TextSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(statusColor)
+                    )
+                    Text(
+                        text = "SERVER GATE STATUS",
+                        color = AdminColors.TextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
+                    )
+                }
                 Text(
                     text = statusText,
                     color = statusColor,
-                    fontSize = 13.5.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -108,79 +129,71 @@ fun UpdatesTab(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .adminCard(18.dp)
-                    .padding(16.dp),
+                    .adminCard(22.dp)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = "Update Behavior",
+                    color = AdminColors.TextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                ToggleControlRow(
+                    title = "Enable Update Prompt",
+                    subtitle = "Display release dialog & create New Update notification",
+                    checked = updateEnabled,
+                    accentColor = AdminColors.CopperAccent,
+                    onCheckedChange = { updateEnabled = it }
+                )
+
+                ToggleControlRow(
+                    title = "Force Update",
+                    subtitle = "Require users to install update (hides Cancel button)",
+                    checked = updateEnabled && forceUpdate,
+                    accentColor = AdminColors.CrimsonDanger,
+                    onCheckedChange = { checked ->
+                        if (checked) {
+                            forceUpdate = true
+                            updateEnabled = true
+                        } else {
+                            forceUpdate = false
+                        }
+                    }
+                )
+
+                ToggleControlRow(
+                    title = "Cancel Update (Optional)",
+                    subtitle = "Allow users to dismiss update dialog with Cancel",
+                    checked = updateEnabled && !forceUpdate,
+                    accentColor = AdminColors.SkyAccent,
+                    onCheckedChange = { checked ->
+                        if (checked) {
+                            forceUpdate = false
+                            updateEnabled = true
+                        } else {
+                            forceUpdate = true
+                        }
+                    }
+                )
+            }
+        }
+
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .adminCard(22.dp)
+                    .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Release Controls",
+                    text = "Release Build & APK",
                     color = AdminColors.TextPrimary,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Enable Update Prompt",
-                            color = AdminColors.TextPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = "Show update dialog & push FCM alert to Vesper Music",
-                            color = AdminColors.TextSecondary,
-                            fontSize = 12.sp
-                        )
-                    }
-                    Switch(
-                        checked = updateEnabled,
-                        onCheckedChange = { updateEnabled = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color(0xFF09090B),
-                            checkedTrackColor = AdminColors.CopperAccent
-                        )
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(
-                        false to "Optional (Allow Cancel)",
-                        true to "Force Update"
-                    ).forEach { (isForce, label) ->
-                        val selected = forceUpdate == isForce
-                        val chipColor = if (isForce) AdminColors.CrimsonDanger else AdminColors.CopperAccent
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (selected) chipColor.copy(alpha = 0.22f)
-                                    else Color.White.copy(alpha = 0.05f)
-                                )
-                                .clickable {
-                                    forceUpdate = isForce
-                                    updateEnabled = true
-                                }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                color = if (selected) chipColor else AdminColors.TextSecondary,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -191,6 +204,7 @@ fun UpdatesTab(
                         onValueChange = { latestCode = it.filter { ch -> ch.isDigit() } },
                         label = { Text("Latest Build") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = adminTextFieldColors(),
                         modifier = Modifier.weight(1f)
@@ -200,6 +214,7 @@ fun UpdatesTab(
                         onValueChange = { minCode = it.filter { ch -> ch.isDigit() } },
                         label = { Text("Min Supported") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = adminTextFieldColors(),
                         modifier = Modifier.weight(1f)
@@ -209,8 +224,9 @@ fun UpdatesTab(
                 OutlinedTextField(
                     value = latestName,
                     onValueChange = { latestName = it },
-                    label = { Text("Version Name (e.g. 2.1.0)") },
+                    label = { Text("Version Name (e.g. 2.1.7)") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     colors = adminTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -220,6 +236,7 @@ fun UpdatesTab(
                     onValueChange = { apkUrl = it },
                     label = { Text("APK HTTPS URL (GitHub Raw, Releases, or CDN)") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     colors = adminTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -229,6 +246,7 @@ fun UpdatesTab(
                     onValueChange = { dialogTitle = it },
                     label = { Text("Update Dialog Title") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     colors = adminTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -236,9 +254,10 @@ fun UpdatesTab(
                 OutlinedTextField(
                     value = dialogMessage,
                     onValueChange = { dialogMessage = it },
-                    label = { Text("Update Dialog Subtitle") },
+                    label = { Text("Update Dialog Message") },
                     minLines = 2,
                     maxLines = 3,
+                    shape = RoundedCornerShape(14.dp),
                     colors = adminTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -248,6 +267,7 @@ fun UpdatesTab(
                     onValueChange = { sha256 = it },
                     label = { Text("APK SHA-256 Checksum (optional)") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     colors = adminTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -258,15 +278,19 @@ fun UpdatesTab(
                     label = { Text("Release Changelog") },
                     minLines = 3,
                     maxLines = 5,
+                    shape = RoundedCornerShape(14.dp),
                     colors = adminTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Spacer(modifier = Modifier.height(4.dp))
 
                 Button(
                     enabled = !busy,
                     onClick = {
                         val lCode = latestCode.toIntOrNull()?.coerceAtLeast(1) ?: 2
-                        val mCode = minCode.toIntOrNull()?.coerceIn(1, lCode) ?: lCode
+                        val rawMin = minCode.toIntOrNull()?.coerceIn(1, lCode) ?: lCode
+                        val mCode = if (updateEnabled && forceUpdate) lCode else rawMin
                         onSaveUpdate(
                             AdminUpdateConfig(
                                 updateEnabled = updateEnabled,
@@ -278,9 +302,9 @@ fun UpdatesTab(
                                 apkSha256 = sha256.trim(),
                                 changelog = changelog.trim(),
                                 updateDialogTitle = dialogTitle.trim()
-                                    .ifBlank { "A new release of Vesper Music is ready to download & install." },
+                                    .ifBlank { "New Update" },
                                 updateDialogMessage = dialogMessage.trim()
-                                    .ifBlank { "An updated version is available. Download it to get the latest improvements." }
+                                    .ifBlank { "A new release of Vesper Music is ready to download and install." }
                             )
                         )
                     },
@@ -291,7 +315,7 @@ fun UpdatesTab(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(50.dp)
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_update),
@@ -303,34 +327,80 @@ fun UpdatesTab(
                         text = when {
                             !updateEnabled -> "Save Disabled State"
                             forceUpdate -> "Publish Force Update"
-                            else -> "Publish Optional Update"
+                            else -> "Publish Cancel Update"
                         },
                         fontWeight = FontWeight.Bold
                     )
                 }
 
-                OutlinedButton(
+                Button(
                     enabled = !busy,
                     onClick = onCancelUpdate,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AdminColors.MintSuccess.copy(alpha = 0.14f),
+                        contentColor = AdminColors.MintSuccess
+                    ),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp)
+                        .height(48.dp)
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_cancel),
                         contentDescription = null,
-                        tint = AdminColors.MintSuccess,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Cancel Active Update (Unlock All Versions)",
-                        color = AdminColors.MintSuccess,
+                        text = "Unlock All Versions (Disable Gate)",
                         fontWeight = FontWeight.SemiBold
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ToggleControlRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    accentColor: Color,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(AdminColors.ElevatedSurface.copy(alpha = 0.65f))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = title,
+                color = AdminColors.TextPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = subtitle,
+                color = AdminColors.TextSecondary,
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color(0xFF09090B),
+                checkedTrackColor = accentColor,
+                uncheckedThumbColor = AdminColors.TextSecondary,
+                uncheckedTrackColor = AdminColors.CardSurface
+            )
+        )
     }
 }

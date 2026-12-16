@@ -84,7 +84,20 @@ object VesperRemoteClient {
                 updatedAt = updObj.optLong("updatedAt", 0L)
             )
 
-            val blocked = code == 426 || root.optBoolean("blocked", false) || !root.optBoolean("allowed", true)
+            val effectiveMin = if (updateInfo.forceUpdate) {
+                maxOf(updateInfo.minSupportedVersionCode, updateInfo.latestVersionCode)
+            } else {
+                updateInfo.minSupportedVersionCode
+            }
+            val normalizedUpdateInfo = updateInfo.copy(minSupportedVersionCode = effectiveMin)
+
+            val blocked = code == 426 ||
+                root.optBoolean("blocked", false) ||
+                !root.optBoolean("allowed", true) ||
+                (normalizedUpdateInfo.updateEnabled &&
+                    normalizedUpdateInfo.forceUpdate &&
+                    normalizedUpdateInfo.apkDownloadUrl.isNotBlank() &&
+                    BuildConfig.APP_VERSION_CODE < effectiveMin)
             val rtdbUrl = root.optString("rtdbUrl", "")
 
             if (blocked) {
@@ -95,7 +108,7 @@ object VesperRemoteClient {
                     sessionGrant = null,
                     revision = root.optLong("revision", 0L),
                     rtdbUrl = rtdbUrl,
-                    updateConfig = updateInfo,
+                    updateConfig = normalizedUpdateInfo,
                     remoteThemes = emptyList(),
                     announcements = emptyList(),
                     links = RemoteLinksConfig()
@@ -119,7 +132,11 @@ object VesperRemoteClient {
                             solidSurfaceHex = t.optString("solidSurface", "#161C2C"),
                             accentHex = t.optString("accent", "#E5A478"),
                             accentSecondaryHex = t.optString("accentSecondary", "#60A5FA"),
-                            isFullSolid = t.optBoolean("isFullSolid", false)
+                            isFullSolid = t.optBoolean("isFullSolid", false),
+                            isGlass = t.optBoolean("isGlass", false),
+                            showTopSheen = t.optBoolean("showTopSheen", true),
+                            isDynamic = t.optBoolean("isDynamic", false),
+                            enabled = t.optBoolean("enabled", true)
                         )
                     )
                 }
@@ -135,6 +152,7 @@ object VesperRemoteClient {
                             title = a.optString("title"),
                             message = a.optString("message"),
                             severity = a.optString("severity", "info"),
+                            type = a.optString("type", "announcement").ifBlank { "announcement" },
                             ctaLabel = a.optString("ctaLabel", ""),
                             ctaUrl = a.optString("ctaUrl", ""),
                             dismissible = a.optBoolean("dismissible", true),

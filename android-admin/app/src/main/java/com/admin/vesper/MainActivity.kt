@@ -3,6 +3,7 @@ package com.admin.vesper
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -328,25 +328,58 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
                                 fontWeight = FontWeight.Medium
                             )
                         }
-                        IconButton(onClick = { selectedTab = AdminTab.NOTICES }) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_campaign),
-                                contentDescription = "Notifications",
-                                tint = if (selectedTab == AdminTab.NOTICES) AdminColors.CopperAccent else AdminColors.TextPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        IconButton(onClick = { loadStatusAndData() }) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_refresh),
-                                contentDescription = "Refresh",
-                                tint = AdminColors.TextPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = { loadStatusAndData() }) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_refresh),
+                                    contentDescription = "Refresh",
+                                    tint = AdminColors.TextSecondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { selectedTab = AdminTab.NOTICES },
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (selectedTab == AdminTab.NOTICES) AdminColors.CopperAccent.copy(alpha = 0.16f)
+                                        else Color.Transparent
+                                    )
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_campaign),
+                                    contentDescription = "Notices",
+                                    tint = if (selectedTab == AdminTab.NOTICES) AdminColors.CopperAccent else AdminColors.TextPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { selectedTab = AdminTab.SECURITY },
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (selectedTab == AdminTab.SECURITY) AdminColors.CopperAccent.copy(alpha = 0.16f)
+                                        else Color.Transparent
+                                    )
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_settings),
+                                    contentDescription = "Settings",
+                                    tint = if (selectedTab == AdminTab.SECURITY) AdminColors.CopperAccent else AdminColors.TextPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
 
-                    HorizontalDivider(color = AdminColors.BorderSubtle)
+                    BackHandler(enabled = selectedTab == AdminTab.NOTICES || selectedTab == AdminTab.SECURITY) {
+                        selectedTab = AdminTab.DASHBOARD
+                    }
 
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         if (ov == null) {
@@ -495,49 +528,55 @@ private fun VesperAdminRoot(lifecycleOwner: LifecycleOwner) {
                         }
                     }
 
-                    HorizontalDivider(color = AdminColors.BorderSubtle)
-
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(AdminColors.DeepSurface)
-                            .padding(horizontal = 4.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
+                            .padding(horizontal = 8.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        AdminTab.entries.forEach { tab ->
+                        AdminTab.bottomNavTabs.forEach { tab ->
                             val selected = selectedTab == tab
                             val iconRes = when (tab) {
                                 AdminTab.DASHBOARD -> R.drawable.ic_dashboard
                                 AdminTab.UPDATES -> R.drawable.ic_update
                                 AdminTab.THEMES -> R.drawable.ic_palette
-                                AdminTab.NOTICES -> R.drawable.ic_campaign
                                 AdminTab.INBOX -> R.drawable.ic_feedback
-                                AdminTab.SECURITY -> R.drawable.ic_shield
+                                AdminTab.NOTICES -> R.drawable.ic_campaign
+                                AdminTab.SECURITY -> R.drawable.ic_settings
                             }
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (selected) AdminColors.CopperAccent.copy(alpha = 0.14f)
-                                        else Color.Transparent
-                                    )
+                                    .clip(RoundedCornerShape(12.dp))
                                     .clickable { selectedTab = tab }
-                                    .padding(vertical = 8.dp),
+                                    .padding(vertical = 4.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(
-                                    painter = painterResource(id = iconRes),
-                                    contentDescription = tab.label,
-                                    tint = if (selected) AdminColors.CopperAccent else AdminColors.TextSecondary,
-                                    modifier = Modifier.size(19.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(
+                                            if (selected) AdminColors.CopperAccent.copy(alpha = 0.14f)
+                                            else Color.Transparent
+                                        )
+                                        .padding(horizontal = 16.dp, vertical = 5.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = iconRes),
+                                        contentDescription = tab.label,
+                                        tint = if (selected) AdminColors.CopperAccent else AdminColors.TextSecondary,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
                                 Text(
                                     text = tab.label,
                                     color = if (selected) AdminColors.CopperAccent else AdminColors.TextSecondary,
-                                    fontSize = 10.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                     maxLines = 1
                                 )
                             }

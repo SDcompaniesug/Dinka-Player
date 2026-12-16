@@ -46,9 +46,13 @@ import java.util.Locale
 fun NotificationsScreen(
     notifications: List<VesperNotificationItem>,
     onOpenUrl: (String) -> Unit,
+    onMarkRead: (String) -> Unit = {},
+    onMarkAllRead: () -> Unit = {},
+    onOpenUpdateDialog: (VesperNotificationItem) -> Unit = {},
     onBack: () -> Unit
 ) {
     val palette = LocalVesperPalette.current
+    val hasUnread = notifications.any { !it.isRead }
 
     Column(
         modifier = Modifier
@@ -56,7 +60,6 @@ fun NotificationsScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // Strict Section 4 header: Back arrow (NOT chevron), title ONLY (no subtitle, no counter)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -74,8 +77,22 @@ fun NotificationsScreen(
                 text = "Notifications",
                 color = palette.textPrimary,
                 fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
             )
+            if (hasUnread) {
+                Text(
+                    text = "Mark all read",
+                    color = palette.accent,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(palette.accent.copy(alpha = 0.14f))
+                        .clickable { onMarkAllRead() }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
         }
 
         if (notifications.isEmpty()) {
@@ -119,71 +136,42 @@ fun NotificationsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(notifications, key = { it.id }) { item ->
-                    val accentTint = when (item.severity) {
-                        "warning" -> Color(0xFFF59E0B)
-                        "release" -> Color(0xFF4ADE80)
+                    val isUpdate = item.type.equals("update", ignoreCase = true)
+                    val accentTint = when {
+                        isUpdate || item.severity == "release" -> Color(0xFF4ADE80)
+                        item.severity == "warning" -> Color(0xFFF59E0B)
                         else -> palette.accent
                     }
                     val itemIconRes = when {
-                        item.type == "update" -> R.drawable.ic_download
+                        isUpdate -> R.drawable.ic_download
+                        item.type.equals("theme", ignoreCase = true) -> R.drawable.ic_palette
                         item.severity == "release" -> R.drawable.ic_campaign
                         else -> R.drawable.ic_notifications
+                    }
+                    val resolvedTitle = if (isUpdate) {
+                        "New Update"
+                    } else {
+                        item.title.ifBlank { "Announcement" }
                     }
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .vesperGlassCard(18.dp)
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text(
-                                text = item.title,
-                                color = palette.textPrimary,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = item.message,
-                                color = palette.textSecondary,
-                                fontSize = 13.sp,
-                                lineHeight = 19.sp
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.padding(top = 2.dp)
-                            ) {
-                                Text(
-                                    text = formatNotificationTime(item.receivedAt),
-                                    color = palette.textSecondary.copy(alpha = 0.72f),
-                                    fontSize = 11.5.sp
-                                )
-                                if (item.ctaLabel.isNotBlank() && item.ctaUrl.isNotBlank()) {
-                                    Text(
-                                        text = item.ctaLabel,
-                                        color = accentTint,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(accentTint.copy(alpha = 0.14f))
-                                            .clickable { onOpenUrl(item.ctaUrl) }
-                                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
+                            .then(
+                                if (!item.isRead) {
+                                    Modifier.background(accentTint.copy(alpha = 0.05f))
+                                } else {
+                                    Modifier
                                 }
+                            )
+                            .clickable {
+                                if (!item.isRead) onMarkRead(item.id)
                             }
-                        }
-
-                        Spacer(modifier = Modifier.width(14.dp))
-
-                        // Notification icon on the RIGHT side per Section 4 specification
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        // Notification icon on the LEFT side
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
@@ -197,6 +185,104 @@ fun NotificationsScreen(
                                 tint = accentTint,
                                 modifier = Modifier.size(20.dp)
                             )
+                        }
+
+                        Spacer(modifier = Modifier.width(14.dp))
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = resolvedTitle,
+                                    color = palette.textPrimary,
+                                    fontSize = 15.sp,
+                                    fontWeight = if (!item.isRead) FontWeight.Bold else FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (!item.isRead) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(accentTint)
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = item.message,
+                                color = palette.textSecondary,
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp
+                            )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(top = 3.dp)
+                            ) {
+                                Text(
+                                    text = formatNotificationTime(item.receivedAt),
+                                    color = palette.textSecondary.copy(alpha = 0.72f),
+                                    fontSize = 11.5.sp
+                                )
+
+                                Spacer(modifier = Modifier.weight(1f))
+
+                                if (!item.isRead) {
+                                    Text(
+                                        text = "Mark read",
+                                        color = palette.textSecondary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color.White.copy(alpha = 0.08f))
+                                            .clickable { onMarkRead(item.id) }
+                                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
+
+                                if (isUpdate) {
+                                    Text(
+                                        text = item.ctaLabel.ifBlank { "Download" },
+                                        color = accentTint,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(accentTint.copy(alpha = 0.16f))
+                                            .clickable {
+                                                onMarkRead(item.id)
+                                                onOpenUpdateDialog(item)
+                                            }
+                                            .padding(horizontal = 11.dp, vertical = 4.dp)
+                                    )
+                                } else if (item.ctaLabel.isNotBlank() && item.ctaUrl.isNotBlank()) {
+                                    Text(
+                                        text = item.ctaLabel,
+                                        color = accentTint,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(accentTint.copy(alpha = 0.14f))
+                                            .clickable {
+                                                onMarkRead(item.id)
+                                                onOpenUrl(item.ctaUrl)
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

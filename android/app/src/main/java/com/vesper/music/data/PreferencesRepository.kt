@@ -266,8 +266,16 @@ class PreferencesRepository(private val context: Context) {
 
     fun isServerGateLockedOffline(): Boolean {
         val blocked = prefs.getBoolean("server_gate_blocked", false)
+        val cached = loadCachedUpdateGateInfo()
         val minVer = prefs.getInt("server_gate_min_version", 1)
-        return blocked && BuildConfig.APP_VERSION_CODE < minVer
+        val effectiveMin = if (cached?.forceUpdate == true) {
+            maxOf(minVer, cached.latestVersionCode)
+        } else {
+            minVer
+        }
+        val activeForce = blocked ||
+            (cached != null && cached.updateEnabled && cached.forceUpdate && cached.apkDownloadUrl.isNotBlank())
+        return activeForce && BuildConfig.APP_VERSION_CODE < effectiveMin
     }
 
     fun loadCachedUpdateGateInfo(): UpdateGateInfo? {
@@ -309,6 +317,10 @@ class PreferencesRepository(private val context: Context) {
                     put("accent", t.accentHex)
                     put("accentSecondary", t.accentSecondaryHex)
                     put("isFullSolid", t.isFullSolid)
+                    put("isGlass", t.isGlass)
+                    put("showTopSheen", t.showTopSheen)
+                    put("isDynamic", t.isDynamic)
+                    put("enabled", t.enabled)
                 }
             )
         }
@@ -335,7 +347,11 @@ class PreferencesRepository(private val context: Context) {
                             solidSurfaceHex = o.optString("solidSurface", "#161C2C"),
                             accentHex = o.optString("accent", "#E5A478"),
                             accentSecondaryHex = o.optString("accentSecondary", "#60A5FA"),
-                            isFullSolid = o.optBoolean("isFullSolid", false)
+                            isFullSolid = o.optBoolean("isFullSolid", false),
+                            isGlass = o.optBoolean("isGlass", false),
+                            showTopSheen = o.optBoolean("showTopSheen", true),
+                            isDynamic = o.optBoolean("isDynamic", false),
+                            enabled = o.optBoolean("enabled", true)
                         )
                     )
                 }
@@ -427,9 +443,27 @@ class PreferencesRepository(private val context: Context) {
         return isNew
     }
 
+    fun markNotificationRead(id: String) {
+        val current = loadNotificationItems()
+        val updated = current.map { if (it.id == id && !it.isRead) it.copy(isRead = true) else it }
+        if (updated != current) {
+            saveNotificationItems(updated)
+        }
+    }
+
     fun markAllNotificationsRead() {
         val updated = loadNotificationItems().map { if (it.isRead) it else it.copy(isRead = true) }
         saveNotificationItems(updated)
+    }
+
+    fun pruneNotificationsNotIn(activeServerIds: Set<String>): Boolean {
+        val current = loadNotificationItems()
+        val filtered = current.filter { it.id in activeServerIds }
+        if (filtered.size != current.size) {
+            saveNotificationItems(filtered)
+            return true
+        }
+        return false
     }
 
     fun hasUnreadNotifications(): Boolean =

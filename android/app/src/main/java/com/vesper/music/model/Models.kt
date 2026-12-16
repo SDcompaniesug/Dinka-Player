@@ -112,7 +112,11 @@ data class RemoteThemeConfig(
     val solidSurfaceHex: String,
     val accentHex: String,
     val accentSecondaryHex: String,
-    val isFullSolid: Boolean
+    val isFullSolid: Boolean,
+    val isGlass: Boolean = false,
+    val showTopSheen: Boolean = true,
+    val isDynamic: Boolean = false,
+    val enabled: Boolean = true
 )
 
 data class UpdateGateInfo(
@@ -134,6 +138,7 @@ data class ServerAnnouncement(
     val title: String,
     val message: String,
     val severity: String = "info",
+    val type: String = "announcement",
     val ctaLabel: String = "",
     val ctaUrl: String = "",
     val dismissible: Boolean = true,

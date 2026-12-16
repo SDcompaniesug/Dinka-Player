@@ -26,16 +26,22 @@ export interface RemoteTheme {
   accent: string;
   accentSecondary: string;
   isFullSolid: boolean;
+  isGlass: boolean;
+  showTopSheen: boolean;
+  isDynamic: boolean;
   enabled: boolean;
   sortOrder: number;
   updatedAt: number;
 }
+
+export type AnnouncementType = 'announcement' | 'update' | 'theme';
 
 export interface Announcement {
   id: string;
   title: string;
   message: string;
   severity: 'info' | 'release' | 'warning';
+  type: AnnouncementType;
   ctaLabel: string;
   ctaUrl: string;
   dismissible: boolean;

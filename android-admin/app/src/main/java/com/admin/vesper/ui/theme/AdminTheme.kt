@@ -1,7 +1,6 @@
 package com.admin.vesper.ui.theme
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -13,10 +12,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 object AdminColors {
-    val PitchBlack = Color(0xFF050507)
-    val DeepSurface = Color(0xFF0E1017)
-    val CardSurface = Color(0xFF141722)
-    val ElevatedSurface = Color(0xFF1B2030)
+    val PitchBlack = Color(0xFF06070B)
+    val DeepSurface = Color(0xFF0C0E15)
+    val CardSurface = Color(0xFF121520)
+    val ElevatedSurface = Color(0xFF191E2D)
+    val InputSurface = Color(0xFF171B28)
     val CopperAccent = Color(0xFFE5A478)
     val SkyAccent = Color(0xFF38BDF8)
     val MintSuccess = Color(0xFF4ADE80)
@@ -24,7 +24,8 @@ object AdminColors {
     val CrimsonDanger = Color(0xFFFB7185)
     val TextPrimary = Color(0xFFF8FAFC)
     val TextSecondary = Color(0xFF94A3B8)
-    val BorderSubtle = Color(0x1FFFFFFF)
+    val TextMuted = Color(0xFF64748B)
+    val BorderSubtle = Color(0x00000000)
 }
 
 @Composable
@@ -44,12 +45,11 @@ fun VesperAdminTheme(content: @Composable () -> Unit) {
 }
 
 fun Modifier.adminCard(
-    cornerRadius: Dp = 18.dp,
-    borderColor: Color = AdminColors.BorderSubtle
+    cornerRadius: Dp = 20.dp,
+    surfaceColor: Color = AdminColors.CardSurface
 ): Modifier {
     val shape = RoundedCornerShape(cornerRadius)
     return this
         .clip(shape)
-        .background(AdminColors.CardSurface)
-        .border(width = 1.dp, color = borderColor, shape = shape)
+        .background(surfaceColor)
 }

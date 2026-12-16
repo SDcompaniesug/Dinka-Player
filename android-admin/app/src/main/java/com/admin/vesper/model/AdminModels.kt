@@ -4,9 +4,13 @@ enum class AdminTab(val label: String) {
     DASHBOARD("Home"),
     UPDATES("Updates"),
     THEMES("Themes"),
-    NOTICES("Notices"),
     INBOX("Inbox"),
-    SECURITY("Settings")
+    NOTICES("Notices"),
+    SECURITY("Settings");
+
+    companion object {
+        val bottomNavTabs = listOf(DASHBOARD, UPDATES, THEMES, INBOX)
+    }
 }
 
 data class AdminAuthStatus(
@@ -45,6 +49,9 @@ data class AdminRemoteTheme(
     val accent: String = "#E5A478",
     val accentSecondary: String = "#60A5FA",
     val isFullSolid: Boolean = false,
+    val isGlass: Boolean = false,
+    val showTopSheen: Boolean = true,
+    val isDynamic: Boolean = false,
     val enabled: Boolean = true,
     val sortOrder: Int = 0,
     val updatedAt: Long = 0L
@@ -55,6 +62,7 @@ data class AdminAnnouncement(
     val title: String = "",
     val message: String = "",
     val severity: String = "info",
+    val type: String = "announcement",
     val ctaLabel: String = "",
     val ctaUrl: String = "",
     val dismissible: Boolean = true,

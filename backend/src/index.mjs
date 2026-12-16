@@ -246,13 +246,52 @@ async function createAdminSession(c, admin) {
   return raw;
 }
 
+const DEFAULT_VESPER_THEMES = [
+  ['builtin_obsidian_dark', 'obsidian-dark', 'Obsidian Dark', 'Deep midnight gradient', '#0E111A', '#090B11', '#06070B', '#161924', '#161924', '#E5A478', '#C9785C', false, false, true, false, true, 1],
+  ['builtin_pure_glassic', 'pure-glassic', 'Pure Glassic', 'Real frosted glass blur', '#101930', '#0A1022', '#050812', '#28FFFFFF', '#CC131B30', '#F0B48A', '#7DD3FC', false, true, true, false, true, 2],
+  ['builtin_midnight_aurora', 'midnight-aurora', 'Midnight Aurora', 'Violet nebula glow', '#21184B', '#101124', '#06070D', '#181730', '#181730', '#A78BFA', '#60A5FA', false, false, true, false, true, 3],
+  ['builtin_sunset_ember', 'sunset-ember', 'Sunset Ember', 'Warm copper dusk', '#3E1720', '#190E15', '#070609', '#1F141A', '#1F141A', '#F59E0B', '#FB7185', false, false, true, false, true, 4],
+  ['builtin_emerald_abyss', 'emerald-abyss', 'Emerald Abyss', 'Bioluminescent teal', '#0E3431', '#091A1D', '#05090B', '#102223', '#102223', '#34D399', '#2DD4BF', false, false, true, false, true, 5],
+  ['builtin_crimson_horizon', 'crimson-horizon', 'Crimson Horizon', 'Coral horizon gradient', '#0A070A', '#0A070A', '#070609', '#181116', '#181116', '#FB7185', '#F97316', false, false, false, false, true, 6],
+  ['builtin_cobalt_horizon', 'cobalt-horizon', 'Cobalt Horizon', 'Azure horizon gradient', '#070910', '#070910', '#06080D', '#101724', '#101724', '#38BDF8', '#818CF8', false, false, false, false, true, 7],
+  ['builtin_pitch_black', 'pitch-black', 'Pitch Black', 'True OLED solid black', '#050507', '#050507', '#050507', '#121318', '#121318', '#E5A478', '#9CA3AF', true, false, false, false, true, 8],
+  ['builtin_graphite_slate', 'graphite-slate', 'Graphite Slate', 'Pure matte dark slate', '#141821', '#141821', '#141821', '#1E2430', '#1E2430', '#60A5FA', '#818CF8', true, false, false, false, true, 9],
+  ['builtin_espresso_cocoa', 'espresso-cocoa', 'Espresso Cocoa', 'Pure matte warm dark', '#16100E', '#16100E', '#16100E', '#221916', '#221916', '#F59E0B', '#FB7185', true, false, false, false, true, 10],
+  ['builtin_dynamic_colors', 'dynamic-colors', 'Dynamic Colors', 'Matches system wallpaper', '#121829', '#0C0E16', '#07080C', '#151822', '#151822', '#E5A478', '#60A5FA', false, false, true, true, true, 11]
+];
+
+let schemaChecked = false;
+async function ensureExtendedSchemaAndSeed() {
+  if (schemaChecked) return;
+  await pool.query(`
+    ALTER TABLE app_state ADD COLUMN IF NOT EXISTS themes_seeded BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE remote_themes ADD COLUMN IF NOT EXISTS is_glass BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE remote_themes ADD COLUMN IF NOT EXISTS show_top_sheen BOOLEAN NOT NULL DEFAULT TRUE;
+    ALTER TABLE remote_themes ADD COLUMN IF NOT EXISTS is_dynamic BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE announcements ADD COLUMN IF NOT EXISTS notification_type TEXT NOT NULL DEFAULT 'announcement';
+  `);
+  const st = await pool.query('SELECT themes_seeded FROM app_state WHERE id=1');
+  if (!st.rows[0]?.themes_seeded) {
+    for (const row of DEFAULT_VESPER_THEMES) {
+      await pool.query(
+        `INSERT INTO remote_themes(id,slug,name,subtitle,bg_top,bg_mid,bg_bottom,card_surface,solid_surface,accent,accent_secondary,is_full_solid,is_glass,show_top_sheen,is_dynamic,enabled,sort_order)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+         ON CONFLICT(slug) DO NOTHING`,
+        row
+      );
+    }
+    await pool.query('UPDATE app_state SET themes_seeded=true WHERE id=1');
+  }
+  schemaChecked = true;
+}
+
 const updateJson = (r) => ({
   updateEnabled: r.update_enabled,
   forceUpdate: r.force_update,
   cancelUpdate: !r.force_update,
   latestVersionCode: r.latest_version_code,
   latestVersionName: r.latest_version_name,
-  minSupportedVersionCode: r.min_supported_version_code,
+  minSupportedVersionCode: r.force_update ? Math.max(r.min_supported_version_code, r.latest_version_code) : r.min_supported_version_code,
   apkDownloadUrl: r.apk_download_url,
   apkUrl: r.apk_download_url,
   apkSha256: r.apk_sha256,
@@ -275,9 +314,12 @@ const themeJson = (r) => ({
   solidSurface: r.solid_surface,
   accent: r.accent,
   accentSecondary: r.accent_secondary,
-  isFullSolid: r.is_full_solid,
-  enabled: r.enabled,
-  sortOrder: r.sort_order,
+  isFullSolid: Boolean(r.is_full_solid),
+  isGlass: Boolean(r.is_glass),
+  showTopSheen: r.show_top_sheen === undefined ? true : Boolean(r.show_top_sheen),
+  isDynamic: Boolean(r.is_dynamic),
+  enabled: Boolean(r.enabled),
+  sortOrder: Number(r.sort_order),
   updatedAt: new Date(r.updated_at).getTime()
 });
 
@@ -286,6 +328,7 @@ const announcementJson = (r) => ({
   title: r.title,
   message: r.message,
   severity: r.severity,
+  type: r.notification_type === 'update' || r.notification_type === 'theme' ? r.notification_type : 'announcement',
   ctaLabel: r.cta_label,
   ctaUrl: r.cta_url,
   dismissible: r.dismissible,
@@ -340,22 +383,26 @@ app.get('/api/app/config', async (c) => {
 });
 
 app.get('/api/app/update', async (c) => {
+  await ensureExtendedSchemaAndSeed();
   const versionCodeRaw = c.req.query('versionCode');
   const versionCode = versionCodeRaw !== undefined ? Number(versionCodeRaw) : NaN;
   const u = await pool.query('SELECT * FROM update_config WHERE id=1');
   const row = u.rows[0];
   const hasDownload = Boolean(clean(row.apk_download_url, 2048));
+  const effectiveMin = row.force_update ? Math.max(row.min_supported_version_code, row.latest_version_code) : row.min_supported_version_code;
   const isAvailable = Boolean(row.update_enabled && hasDownload && (Number.isFinite(versionCode) ? versionCode < row.latest_version_code : true));
-  const blocked = Boolean(row.update_enabled && row.force_update && hasDownload && Number.isFinite(versionCode) && versionCode < row.min_supported_version_code);
+  const blocked = Boolean(row.update_enabled && row.force_update && hasDownload && Number.isFinite(versionCode) && versionCode < effectiveMin);
   return okEnvelope(c, { ...updateJson(row), isAvailable, updateAvailable: isAvailable, blocked });
 });
 
 app.get('/api/app/announcements', async (c) => {
+  await ensureExtendedSchemaAndSeed();
   const a = await pool.query('SELECT * FROM announcements WHERE active=true ORDER BY updated_at DESC');
   return okEnvelope(c, { announcements: a.rows.map(announcementJson) });
 });
 
 app.get('/api/app/themes', async (c) => {
+  await ensureExtendedSchemaAndSeed();
   const t = await pool.query('SELECT * FROM remote_themes WHERE enabled=true ORDER BY sort_order,name');
   return okEnvelope(c, { themes: t.rows.map(themeJson) });
 });
@@ -402,6 +449,7 @@ app.delete('/api/app/devices/token', async (c) => {
 // CLIENT BOOTSTRAP, SSE STREAM, CRASHES & FEEDBACK (/api/v1/client/*)
 // -----------------------------------------------------------------------------
 app.post('/api/v1/client/bootstrap', async (c) => {
+  await ensureExtendedSchemaAndSeed();
   if (limited(c, 'bootstrap', 90)) return json(c, { error: 'Too many requests' }, 429);
   const b = await getBody(c);
   const device = clean(b.deviceId, 180);
@@ -418,7 +466,8 @@ app.post('/api/v1/client/bootstrap', async (c) => {
   ]);
   const upd = u.rows[0];
   const hasDownload = Boolean(clean(upd.apk_download_url, 2048));
-  const blocked = Boolean(upd.update_enabled && upd.force_update && hasDownload && versionCode < upd.min_supported_version_code);
+  const effectiveMin = upd.force_update ? Math.max(upd.min_supported_version_code, upd.latest_version_code) : upd.min_supported_version_code;
+  const blocked = Boolean(upd.update_enabled && upd.force_update && hasDownload && versionCode < effectiveMin);
   const grant = token();
   await pool.query(
     `INSERT INTO device_sessions(device_id_hash,app_version,version_code,android_sdk,allowed,blocked_reason,session_token_hash,last_seen_at) VALUES($1,$2,$3,$4,$5,$6,$7,now()) ON CONFLICT(device_id_hash) DO UPDATE SET app_version=EXCLUDED.app_version,version_code=EXCLUDED.version_code,android_sdk=EXCLUDED.android_sdk,allowed=EXCLUDED.allowed,blocked_reason=EXCLUDED.blocked_reason,session_token_hash=EXCLUDED.session_token_hash,last_seen_at=now()`,
@@ -773,6 +822,7 @@ app.put('/api/v1/admin/config/backend-url', auth, (c) => putBackendUrlHandler(c,
 app.put('/api/admin/config/backend-url', auth, (c) => putBackendUrlHandler(c, true));
 
 app.get('/api/v1/admin/overview', auth, async (c) => {
+  await ensureExtendedSchemaAndSeed();
   const [u, t, a, l, cr, fb, al, s, dt] = await Promise.all([
     pool.query('SELECT * FROM update_config WHERE id=1'),
     pool.query('SELECT * FROM remote_themes ORDER BY sort_order,name'),
@@ -853,10 +903,23 @@ const saveUpdateHandler = async (c, envelope) => {
   if (forceUpdate && !updateEnabled) return fail(400, 'VALIDATION_ERROR', 'Enable the update prompt before enabling Force Update');
   if (minSupportedVersionCode > latestVersionCode) return fail(400, 'VALIDATION_ERROR', 'Minimum supported build cannot be higher than the latest build');
 
+  await ensureExtendedSchemaAndSeed();
   await pool.query(
     `UPDATE update_config SET update_enabled=$1,force_update=$2,latest_version_code=$3,latest_version_name=$4,min_supported_version_code=$5,apk_download_url=$6,apk_sha256=$7,changelog=$8,update_dialog_title=$9,update_dialog_message=$10,updated_by=$11,updated_at=now() WHERE id=1`,
     [updateEnabled, forceUpdate, latestVersionCode, latestVersionName, minSupportedVersionCode, apkDownloadUrl, apkSha256, changelog, updateDialogTitle, updateDialogMessage, c.get('admin').admin_id]
   );
+  if (updateEnabled && apkDownloadUrl) {
+    const existing = await pool.query(
+      `SELECT 1 FROM announcements WHERE notification_type='update' AND active=true AND cta_url=$1 AND message=$2 LIMIT 1`,
+      [apkDownloadUrl, updateDialogMessage]
+    );
+    if (!existing.rowCount) {
+      await pool.query(
+        `INSERT INTO announcements(title,message,severity,notification_type,cta_label,cta_url,dismissible,active) VALUES($1,$2,'release','update','Download',$3,$4,true)`,
+        ['New Update', updateDialogMessage, apkDownloadUrl, !forceUpdate]
+      );
+    }
+  }
   const rev = await bumpRevision();
   await audit(c.get('admin').admin_id, 'update.config.saved', `Update policy changed to ${latestVersionName} (${latestVersionCode})`, c, 'update_config', '1');
   let push = { sent: false, reason: updateEnabled ? 'Update push not attempted' : 'Update campaign is disabled' };
@@ -888,10 +951,22 @@ app.delete('/api/admin/updates/:id', auth, async (c) => {
 });
 
 app.post('/api/admin/updates/:id/publish', auth, async (c) => {
+  await ensureExtendedSchemaAndSeed();
   const u = await pool.query('SELECT * FROM update_config WHERE id=1');
   const cur = u.rows[0];
   if (!clean(cur.apk_download_url, 2048)) return errEnvelope(c, 400, 'VALIDATION_ERROR', 'Set an HTTPS APK download URL before publishing');
   await pool.query('UPDATE update_config SET update_enabled=true,updated_by=$1,updated_at=now() WHERE id=1', [c.get('admin').admin_id]);
+  const msg = cur.update_dialog_message || 'An updated version is available. Download it to get the latest improvements.';
+  const existing = await pool.query(
+    `SELECT 1 FROM announcements WHERE notification_type='update' AND active=true AND cta_url=$1 AND message=$2 LIMIT 1`,
+    [cur.apk_download_url, msg]
+  );
+  if (!existing.rowCount) {
+    await pool.query(
+      `INSERT INTO announcements(title,message,severity,notification_type,cta_label,cta_url,dismissible,active) VALUES('New Update',$1,'release','update','Download',$2,$3,true)`,
+      [msg, cur.apk_download_url, !cur.force_update]
+    );
+  }
   const revision = await bumpRevision();
   await audit(c.get('admin').admin_id, 'update.published', `Published update ${cur.latest_version_name}`, c, 'update_config', idFrom(c));
   let push = { sent: false };
@@ -911,11 +986,13 @@ app.post('/api/v1/admin/update-config/cancel', auth, async (c) => {
 });
 
 app.get('/api/admin/themes', auth, async (c) => {
+  await ensureExtendedSchemaAndSeed();
   const t = await pool.query('SELECT * FROM remote_themes ORDER BY sort_order,name');
   return okEnvelope(c, { themes: t.rows.map(themeJson) });
 });
 
 const createThemeHandler = async (c, envelope) => {
+  await ensureExtendedSchemaAndSeed();
   const b = await getBody(c);
   if (!clean(b.name, 120)) return envelope ? errEnvelope(c, 400, 'VALIDATION_ERROR', 'Theme name is required') : json(c, { error: 'Theme name is required' }, 400);
   const slug = themeSlug(b.slug) || themeSlug(b.name);
@@ -925,10 +1002,26 @@ const createThemeHandler = async (c, envelope) => {
     const msg = 'A theme with this name already exists. Choose a different name.';
     return envelope ? errEnvelope(c, 409, 'DUPLICATE_SLUG', msg) : json(c, { error: msg }, 409);
   }
+  const enabled = b.enabled !== false;
+  const isFullSolid = asBool(b.isFullSolid);
+  const isGlass = asBool(b.isGlass);
+  const showTopSheen = b.showTopSheen !== undefined ? b.showTopSheen !== false && b.showTopSheen !== 'false' : !isFullSolid;
+  const isDynamic = asBool(b.isDynamic);
   const r = await pool.query(
-    `INSERT INTO remote_themes(slug,name,subtitle,bg_top,bg_mid,bg_bottom,card_surface,solid_surface,accent,accent_secondary,is_full_solid,enabled,sort_order) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
-    [slug, clean(b.name, 120), clean(b.subtitle, 240), clean(b.bgTop, 9), clean(b.bgMid, 9), clean(b.bgBottom, 9), clean(b.cardSurface, 9), clean(b.solidSurface, 9), clean(b.accent, 9), clean(b.accentSecondary, 9), asBool(b.isFullSolid), b.enabled !== false, asInt(b.sortOrder)]
+    `INSERT INTO remote_themes(slug,name,subtitle,bg_top,bg_mid,bg_bottom,card_surface,solid_surface,accent,accent_secondary,is_full_solid,is_glass,show_top_sheen,is_dynamic,enabled,sort_order) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
+    [slug, clean(b.name, 120), clean(b.subtitle, 240), clean(b.bgTop, 9), clean(b.bgMid, 9), clean(b.bgBottom, 9), clean(b.cardSurface, 9), clean(b.solidSurface, 9), clean(b.accent, 9), clean(b.accentSecondary, 9), isFullSolid, isGlass, showTopSheen, isDynamic, enabled, asInt(b.sortOrder)]
   );
+  if (enabled) {
+    const themeTitle = `New Theme: ${clean(b.name, 120)}`;
+    const themeMsg = clean(b.subtitle, 240) || 'Try this new look in Settings → Theme & Appearance';
+    const ann = await pool.query(
+      `INSERT INTO announcements(title,message,severity,notification_type,cta_label,cta_url,dismissible,active) VALUES($1,$2,'info','theme','','',true,true) RETURNING id`,
+      [themeTitle, themeMsg]
+    );
+    try {
+      await sendFcmPayload({ topic: 'vesper_all', data: { type: 'theme', announcementId: String(ann.rows[0].id), title: themeTitle, message: themeMsg, severity: 'info' } });
+    } catch {}
+  }
   const revision = await bumpRevision();
   await audit(c.get('admin').admin_id, 'theme.created', `Created theme ${clean(b.name, 120)}`, c, 'remote_theme', r.rows[0].id);
   const payload = { ok: true, id: r.rows[0].id, revision, published: Boolean(r.rows[0].enabled), theme: themeJson(r.rows[0]) };
@@ -938,6 +1031,7 @@ app.post('/api/v1/admin/themes', auth, (c) => createThemeHandler(c, false));
 app.post('/api/admin/themes', auth, (c) => createThemeHandler(c, true));
 
 const updateThemeHandler = async (c, envelope) => {
+  await ensureExtendedSchemaAndSeed();
   const b = await getBody(c);
   const slug = themeSlug(b.slug) || themeSlug(b.name);
   if (!slug || !clean(b.name, 120)) return envelope ? errEnvelope(c, 400, 'VALIDATION_ERROR', 'Theme name is required') : json(c, { error: 'Theme name is required' }, 400);
@@ -946,11 +1040,29 @@ const updateThemeHandler = async (c, envelope) => {
     const msg = 'A theme with this name already exists. Choose a different name.';
     return envelope ? errEnvelope(c, 409, 'DUPLICATE_SLUG', msg) : json(c, { error: msg }, 409);
   }
+  const prevRes = await pool.query('SELECT enabled FROM remote_themes WHERE id=$1 LIMIT 1', [idFrom(c)]);
+  const wasEnabled = Boolean(prevRes.rows[0]?.enabled);
+  const enabled = b.enabled !== false;
+  const isFullSolid = asBool(b.isFullSolid);
+  const isGlass = asBool(b.isGlass);
+  const showTopSheen = b.showTopSheen !== undefined ? b.showTopSheen !== false && b.showTopSheen !== 'false' : !isFullSolid;
+  const isDynamic = asBool(b.isDynamic);
   const r = await pool.query(
-    `UPDATE remote_themes SET slug=$1,name=$2,subtitle=$3,bg_top=$4,bg_mid=$5,bg_bottom=$6,card_surface=$7,solid_surface=$8,accent=$9,accent_secondary=$10,is_full_solid=$11,enabled=$12,sort_order=$13,updated_at=now() WHERE id=$14 RETURNING *`,
-    [slug, clean(b.name, 120), clean(b.subtitle, 240), clean(b.bgTop, 9), clean(b.bgMid, 9), clean(b.bgBottom, 9), clean(b.cardSurface, 9), clean(b.solidSurface, 9), clean(b.accent, 9), clean(b.accentSecondary, 9), asBool(b.isFullSolid), b.enabled !== false, asInt(b.sortOrder), idFrom(c)]
+    `UPDATE remote_themes SET slug=$1,name=$2,subtitle=$3,bg_top=$4,bg_mid=$5,bg_bottom=$6,card_surface=$7,solid_surface=$8,accent=$9,accent_secondary=$10,is_full_solid=$11,is_glass=$12,show_top_sheen=$13,is_dynamic=$14,enabled=$15,sort_order=$16,updated_at=now() WHERE id=$17 RETURNING *`,
+    [slug, clean(b.name, 120), clean(b.subtitle, 240), clean(b.bgTop, 9), clean(b.bgMid, 9), clean(b.bgBottom, 9), clean(b.cardSurface, 9), clean(b.solidSurface, 9), clean(b.accent, 9), clean(b.accentSecondary, 9), isFullSolid, isGlass, showTopSheen, isDynamic, enabled, asInt(b.sortOrder), idFrom(c)]
   );
   if (!r.rowCount) return envelope ? errEnvelope(c, 404, 'NOT_FOUND', 'Theme not found') : json(c, { error: 'Theme not found' }, 404);
+  if (!wasEnabled && enabled) {
+    const themeTitle = `New Theme: ${clean(b.name, 120)}`;
+    const themeMsg = clean(b.subtitle, 240) || 'Try this new look in Settings → Theme & Appearance';
+    const ann = await pool.query(
+      `INSERT INTO announcements(title,message,severity,notification_type,cta_label,cta_url,dismissible,active) VALUES($1,$2,'info','theme','','',true,true) RETURNING id`,
+      [themeTitle, themeMsg]
+    );
+    try {
+      await sendFcmPayload({ topic: 'vesper_all', data: { type: 'theme', announcementId: String(ann.rows[0].id), title: themeTitle, message: themeMsg, severity: 'info' } });
+    } catch {}
+  }
   const revision = await bumpRevision();
   await audit(c.get('admin').admin_id, 'theme.updated', `Updated theme ${idFrom(c)}`, c, 'remote_theme', idFrom(c));
   const payload = { ok: true, id: r.rows[0].id, revision, published: Boolean(r.rows[0].enabled), theme: themeJson(r.rows[0]) };
@@ -960,8 +1072,23 @@ app.put('/api/v1/admin/themes/:id', auth, (c) => updateThemeHandler(c, false));
 app.put('/api/admin/themes/:id', auth, (c) => updateThemeHandler(c, true));
 
 app.post('/api/admin/themes/:id/publish', auth, async (c) => {
+  await ensureExtendedSchemaAndSeed();
+  const prevRes = await pool.query('SELECT enabled FROM remote_themes WHERE id=$1 LIMIT 1', [idFrom(c)]);
+  const wasEnabled = Boolean(prevRes.rows[0]?.enabled);
   const r = await pool.query('UPDATE remote_themes SET enabled=true,updated_at=now() WHERE id=$1 RETURNING *', [idFrom(c)]);
   if (!r.rowCount) return errEnvelope(c, 404, 'NOT_FOUND', 'Theme not found');
+  if (!wasEnabled) {
+    const row = r.rows[0];
+    const themeTitle = `New Theme: ${row.name}`;
+    const themeMsg = row.subtitle || 'Try this new look in Settings → Theme & Appearance';
+    const ann = await pool.query(
+      `INSERT INTO announcements(title,message,severity,notification_type,cta_label,cta_url,dismissible,active) VALUES($1,$2,'info','theme','','',true,true) RETURNING id`,
+      [themeTitle, themeMsg]
+    );
+    try {
+      await sendFcmPayload({ topic: 'vesper_all', data: { type: 'theme', announcementId: String(ann.rows[0].id), title: themeTitle, message: themeMsg, severity: 'info' } });
+    } catch {}
+  }
   const revision = await bumpRevision();
   await audit(c.get('admin').admin_id, 'theme.published', `Published theme ${idFrom(c)}`, c, 'remote_theme', idFrom(c));
   return okEnvelope(c, { revision, published: true, theme: themeJson(r.rows[0]) }, 'Theme published');
@@ -986,20 +1113,24 @@ app.delete('/api/v1/admin/themes/:id', auth, (c) => deleteThemeHandler(c, false)
 app.delete('/api/admin/themes/:id', auth, (c) => deleteThemeHandler(c, true));
 
 app.get('/api/admin/announcements', auth, async (c) => {
+  await ensureExtendedSchemaAndSeed();
   const a = await pool.query('SELECT * FROM announcements ORDER BY updated_at DESC');
   return okEnvelope(c, { announcements: a.rows.map(announcementJson) });
 });
 
 const createAnnouncementHandler = async (c, envelope) => {
+  await ensureExtendedSchemaAndSeed();
   const b = await getBody(c);
   if (!clean(b.title, 180) || !clean(b.message, 12000)) {
     const msg = 'Title and message are required';
     return envelope ? errEnvelope(c, 400, 'VALIDATION_ERROR', msg) : json(c, { error: msg }, 400);
   }
   const active = b.active !== false;
+  const rawType = clean(b.type ?? b.notificationType, 24);
+  const type = rawType === 'update' || rawType === 'theme' ? rawType : 'announcement';
   const r = await pool.query(
-    `INSERT INTO announcements(title,message,severity,cta_label,cta_url,dismissible,active) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-    [clean(b.title, 180), clean(b.message, 12000), clean(b.severity, 16) || 'info', clean(b.ctaLabel, 80), clean(b.ctaUrl, 2048), b.dismissible !== false, active]
+    `INSERT INTO announcements(title,message,severity,notification_type,cta_label,cta_url,dismissible,active) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+    [clean(b.title, 180), clean(b.message, 12000), clean(b.severity, 16) || 'info', type, clean(b.ctaLabel, 80), clean(b.ctaUrl, 2048), b.dismissible !== false, active]
   );
   await bumpRevision();
   await audit(c.get('admin').admin_id, 'announcement.created', `Created announcement ${clean(b.title, 180)}`, c, 'announcement', r.rows[0].id);
@@ -1019,10 +1150,16 @@ app.post('/api/v1/admin/announcements', auth, (c) => createAnnouncementHandler(c
 app.post('/api/admin/announcements', auth, (c) => createAnnouncementHandler(c, true));
 
 const updateAnnouncementHandler = async (c, envelope) => {
+  await ensureExtendedSchemaAndSeed();
   const b = await getBody(c);
+  const rawType = clean(b.type ?? b.notificationType, 24);
+  const existing = await pool.query('SELECT notification_type FROM announcements WHERE id=$1 LIMIT 1', [idFrom(c)]);
+  const type = rawType === 'update' || rawType === 'theme' || rawType === 'announcement'
+    ? rawType
+    : (existing.rows[0]?.notification_type || 'announcement');
   const r = await pool.query(
-    `UPDATE announcements SET title=$1,message=$2,severity=$3,cta_label=$4,cta_url=$5,dismissible=$6,active=$7,updated_at=now() WHERE id=$8 RETURNING *`,
-    [clean(b.title, 180), clean(b.message, 12000), clean(b.severity, 16) || 'info', clean(b.ctaLabel, 80), clean(b.ctaUrl, 2048), b.dismissible !== false, b.active !== false, idFrom(c)]
+    `UPDATE announcements SET title=$1,message=$2,severity=$3,notification_type=$4,cta_label=$5,cta_url=$6,dismissible=$7,active=$8,updated_at=now() WHERE id=$9 RETURNING *`,
+    [clean(b.title, 180), clean(b.message, 12000), clean(b.severity, 16) || 'info', type, clean(b.ctaLabel, 80), clean(b.ctaUrl, 2048), b.dismissible !== false, b.active !== false, idFrom(c)]
   );
   if (!r.rowCount) return envelope ? errEnvelope(c, 404, 'NOT_FOUND', 'Announcement not found') : json(c, { error: 'Announcement not found' }, 404);
   await bumpRevision();
@@ -1058,50 +1195,70 @@ app.delete('/api/v1/admin/announcements/:id', auth, (c) => deleteAnnouncementHan
 app.delete('/api/admin/announcements/:id', auth, (c) => deleteAnnouncementHandler(c, true));
 
 app.post('/api/admin/notifications/send', auth, async (c) => {
+  await ensureExtendedSchemaAndSeed();
   const b = await getBody(c);
   const title = clean(b.title, 180);
   const message = clean(b.message ?? b.body, 4000);
   const fcmToken = clean(b.fcmToken ?? b.token, 512);
   const topic = clean(b.topic, 100) || 'vesper_all';
   if (!title || !message) return errEnvelope(c, 400, 'VALIDATION_ERROR', 'title and message are required');
+  let announcementId = clean(b.announcementId, 80);
+  if (!fcmToken && b.saveAnnouncement !== false) {
+    const saved = await pool.query(
+      `INSERT INTO announcements(title,message,severity,notification_type,cta_label,cta_url,dismissible,active) VALUES($1,$2,$3,'announcement',$4,$5,true,true) RETURNING id`,
+      [title, message, clean(b.severity, 16) || 'info', clean(b.ctaLabel, 80), clean(b.ctaUrl, 2048)]
+    );
+    announcementId = String(saved.rows[0].id);
+    await bumpRevision();
+  }
   try {
     const push = await sendFcmPayload({
       token: fcmToken || undefined,
       topic: fcmToken ? undefined : topic,
       data: {
         type: 'announcement',
-        announcementId: clean(b.announcementId, 80) || `push_${Date.now()}`,
+        announcementId: announcementId || `push_${Date.now()}`,
         title,
         message,
         severity: clean(b.severity, 16) || 'info'
       }
     });
-    await audit(c.get('admin').admin_id, 'notification.sent', `Sent FCM push "${title}"`, c, 'fcm_notification', fcmToken ? 'device' : topic);
-    return okEnvelope(c, push, 'Notification delivered');
+    await audit(c.get('admin').admin_id, 'notification.sent', `Sent FCM push "${title}"`, c, 'fcm_notification', announcementId || (fcmToken ? 'device' : topic));
+    return okEnvelope(c, { ...push, announcementId }, 'Notification delivered');
   } catch (e) {
     return errEnvelope(c, 502, 'FCM_ERROR', e.message || 'FCM send failed');
   }
 });
 
 app.post('/api/admin/notifications/topic', auth, async (c) => {
+  await ensureExtendedSchemaAndSeed();
   const b = await getBody(c);
   const title = clean(b.title, 180);
   const message = clean(b.message ?? b.body, 4000);
   const topic = clean(b.topic, 100) || 'vesper_all';
   if (!title || !message) return errEnvelope(c, 400, 'VALIDATION_ERROR', 'title and message are required');
+  let announcementId = clean(b.announcementId, 80);
+  if (b.saveAnnouncement !== false) {
+    const saved = await pool.query(
+      `INSERT INTO announcements(title,message,severity,notification_type,cta_label,cta_url,dismissible,active) VALUES($1,$2,$3,'announcement',$4,$5,true,true) RETURNING id`,
+      [title, message, clean(b.severity, 16) || 'info', clean(b.ctaLabel, 80), clean(b.ctaUrl, 2048)]
+    );
+    announcementId = String(saved.rows[0].id);
+    await bumpRevision();
+  }
   try {
     const push = await sendFcmPayload({
       topic,
       data: {
         type: 'announcement',
-        announcementId: clean(b.announcementId, 80) || `topic_${Date.now()}`,
+        announcementId: announcementId || `topic_${Date.now()}`,
         title,
         message,
         severity: clean(b.severity, 16) || 'info'
       }
     });
     await audit(c.get('admin').admin_id, 'notification.topic_sent', `Sent FCM topic(${topic}) "${title}"`, c, 'fcm_topic', topic);
-    return okEnvelope(c, push, 'Topic notification delivered');
+    return okEnvelope(c, { ...push, announcementId }, 'Topic notification delivered');
   } catch (e) {
     return errEnvelope(c, 502, 'FCM_ERROR', e.message || 'FCM send failed');
   }

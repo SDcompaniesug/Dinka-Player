@@ -64,8 +64,11 @@ fun InboxTab(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(AdminColors.CardSurface)
+                .padding(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             listOf(
                 "crashes" to "Crashes (${crashes.count { !it.resolved }}/${crashes.size})",
@@ -77,8 +80,8 @@ fun InboxTab(
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
                         .background(
-                            if (active) AdminColors.CopperAccent.copy(alpha = 0.22f)
-                            else Color.White.copy(alpha = 0.06f)
+                            if (active) AdminColors.CopperAccent.copy(alpha = 0.18f)
+                            else Color.Transparent
                         )
                         .clickable { mode = key }
                         .padding(vertical = 10.dp),
@@ -96,8 +99,8 @@ fun InboxTab(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (mode == "crashes") {
                 if (crashes.isEmpty()) {
@@ -111,24 +114,32 @@ fun InboxTab(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .adminCard(16.dp, borderColor = statusColor.copy(alpha = 0.28f))
+                                .adminCard(20.dp)
                                 .clickable {
                                     expandedCrashId = if (expanded) null else crash.id
                                 }
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_bug),
-                                    contentDescription = null,
-                                    tint = statusColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(statusColor.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_bug),
+                                        contentDescription = null,
+                                        tint = statusColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "${crash.deviceModel} · Android ${crash.androidVersion}",
@@ -165,12 +176,12 @@ fun InboxTab(
                                 color = Color(0xFFD4D4D8),
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
-                                lineHeight = 15.sp,
+                                lineHeight = 16.sp,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color.Black.copy(alpha = 0.45f))
-                                    .padding(10.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(AdminColors.DeepSurface)
+                                    .padding(12.dp)
                             )
 
                             if (expanded) {
@@ -179,10 +190,14 @@ fun InboxTab(
                                     color = AdminColors.SkyAccent,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.clickable {
-                                        clipboard.setText(AnnotatedString(crash.stackTrace))
-                                        Toast.makeText(context, "Stack trace copied", Toast.LENGTH_SHORT).show()
-                                    }
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(AdminColors.SkyAccent.copy(alpha = 0.14f))
+                                        .clickable {
+                                            clipboard.setText(AnnotatedString(crash.stackTrace))
+                                            Toast.makeText(context, "Stack trace copied", Toast.LENGTH_SHORT).show()
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }
                         }
@@ -203,9 +218,9 @@ fun InboxTab(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .adminCard(16.dp)
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .adminCard(20.dp)
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -214,14 +229,14 @@ fun InboxTab(
                                 Text(
                                     text = fb.category.uppercase(Locale.US),
                                     color = catColor,
-                                    fontSize = 11.sp,
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(catColor.copy(alpha = 0.16f))
-                                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(catColor.copy(alpha = 0.14f))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = fb.senderName,
@@ -249,7 +264,8 @@ fun InboxTab(
                                 Text(
                                     text = "Contact: ${fb.contact}",
                                     color = AdminColors.SkyAccent,
-                                    fontSize = 12.sp
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
 
@@ -265,13 +281,13 @@ fun InboxTab(
                                     val selected = fb.status == st
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .clip(RoundedCornerShape(9.dp))
                                             .background(
-                                                if (selected) AdminColors.MintSuccess.copy(alpha = 0.22f)
-                                                else Color.White.copy(alpha = 0.06f)
+                                                if (selected) AdminColors.MintSuccess.copy(alpha = 0.20f)
+                                                else AdminColors.ElevatedSurface
                                             )
                                             .clickable { onSetFeedbackStatus(fb.id, st) }
-                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                            .padding(horizontal = 11.dp, vertical = 6.dp)
                                     ) {
                                         Text(
                                             text = st.replaceFirstChar { it.uppercaseChar() },
@@ -295,8 +311,8 @@ private fun EmptyInboxBox(message: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .adminCard(16.dp)
-            .padding(24.dp),
+            .adminCard(20.dp)
+            .padding(26.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(text = message, color = AdminColors.TextSecondary, fontSize = 13.sp)

@@ -62,13 +62,12 @@ fun UpdateGateOverlay(
     }
 
     val resolvedTitle = info.updateDialogTitle.trim()
-        .ifBlank { if (isForced) "Update Required" else "Update Available" }
-    val resolvedMessage = if (isForced) {
-        "This version is no longer supported on the server. Download and install the latest official release to continue using Vesper Music."
-    } else {
-        info.updateDialogMessage.trim()
-            .ifBlank { "A new release of Vesper Music is ready to download and install." }
-    }
+        .ifBlank { if (isForced) "Update Required" else "New Update" }
+    val resolvedMessage = info.updateDialogMessage.trim()
+        .ifBlank {
+            if (isForced) "A required update is ready to download and install."
+            else "A new release of Vesper Music is ready to download and install."
+        }
 
     Box(
         modifier = Modifier
@@ -281,7 +280,7 @@ fun UpdateGateOverlay(
                         modifier = Modifier.weight(0.9f)
                     ) {
                         Text(
-                            text = "Later",
+                            text = "Cancel",
                             color = Color(0xFFA1A1AA),
                             fontWeight = FontWeight.Medium
                         )

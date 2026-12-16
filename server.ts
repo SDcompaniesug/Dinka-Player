@@ -283,6 +283,9 @@ async function start() {
     const rawVersionCode = req.query.versionCode;
     const versionCode = rawVersionCode !== undefined ? Number(rawVersionCode) : NaN;
     const hasDownload = Boolean(upd.apkDownloadUrl.trim());
+    const effectiveMin = upd.forceUpdate
+      ? Math.max(upd.minSupportedVersionCode, upd.latestVersionCode)
+      : upd.minSupportedVersionCode;
     const isAvailable =
       upd.updateEnabled &&
       hasDownload &&
@@ -292,12 +295,12 @@ async function start() {
       upd.forceUpdate &&
       hasDownload &&
       Number.isFinite(versionCode) &&
-      versionCode < upd.minSupportedVersionCode;
+      versionCode < effectiveMin;
 
     sendSuccess(res, {
       versionName: upd.latestVersionName,
       versionCode: upd.latestVersionCode,
-      minSupportedVersionCode: upd.minSupportedVersionCode,
+      minSupportedVersionCode: effectiveMin,
       apkUrl: upd.apkDownloadUrl,
       apkDownloadUrl: upd.apkDownloadUrl,
       apkSha256: upd.apkSha256,
@@ -399,6 +402,9 @@ async function start() {
       const snapshot = await store.getPublicSnapshot();
       const upd = snapshot.updateConfig;
       const hasDownload = Boolean(upd.apkDownloadUrl.trim());
+      const effectiveMin = upd.forceUpdate
+        ? Math.max(upd.minSupportedVersionCode, upd.latestVersionCode)
+        : upd.minSupportedVersionCode;
       const updateAvailable = Boolean(
         upd.updateEnabled && hasDownload && versionCode < upd.latestVersionCode,
       );
@@ -406,7 +412,7 @@ async function start() {
         upd.updateEnabled &&
           upd.forceUpdate &&
           hasDownload &&
-          versionCode < upd.minSupportedVersionCode,
+          versionCode < effectiveMin,
       );
 
       const sessionGrant = signClientToken(
@@ -930,6 +936,28 @@ async function start() {
       updatedBy: req.admin!.adminId,
     });
 
+    if (updateEnabled && apkDownloadUrl) {
+      const existing = (await store.listAllAnnouncements()).find(
+        (a) =>
+          a.type === 'update' &&
+          a.active &&
+          a.ctaUrl === apkDownloadUrl &&
+          a.message === updateDialogMessage,
+      );
+      if (!existing) {
+        await store.upsertAnnouncement({
+          title: 'New Update',
+          message: updateDialogMessage,
+          severity: 'release',
+          type: 'update',
+          ctaLabel: 'Download',
+          ctaUrl: apkDownloadUrl,
+          dismissible: !effectiveForce,
+          active: true,
+        });
+      }
+    }
+
     await store.addAuditLog(
       effectiveForce && updateEnabled ? 'FORCE_UPDATE_PUSHED' : 'update.config.saved',
       `Update policy changed to ${latestVersionName} (${latestVersionCode}), force=${effectiveForce}, enabled=${updateEnabled}`,
@@ -994,6 +1022,25 @@ async function start() {
       return;
     }
     const {updateConfig, revision} = await store.publishUpdate();
+    const existing = (await store.listAllAnnouncements()).find(
+      (a) =>
+        a.type === 'update' &&
+        a.active &&
+        a.ctaUrl === updateConfig.apkDownloadUrl &&
+        a.message === updateConfig.updateDialogMessage,
+    );
+    if (!existing) {
+      await store.upsertAnnouncement({
+        title: 'New Update',
+        message: updateConfig.updateDialogMessage || DEFAULT_UPDATE_MESSAGE,
+        severity: 'release',
+        type: 'update',
+        ctaLabel: 'Download',
+        ctaUrl: updateConfig.apkDownloadUrl,
+        dismissible: !updateConfig.forceUpdate,
+        active: true,
+      });
+    }
     await store.addAuditLog('update.published', `Published update v${updateConfig.latestVersionName}`, {
       adminId: req.admin!.adminId,
       resourceType: 'update_config',
@@ -1041,11 +1088,12 @@ async function start() {
       return;
     }
     try {
+      const previous = id ? await store.getRemoteThemeById(id) : null;
       const {theme, revision} = await store.upsertRemoteTheme({
         id,
         slug,
         name,
-        subtitle: clean(b.subtitle ?? b.description, 240) || 'Remote Vesper theme',
+        subtitle: clean(b.subtitle ?? b.description, 240) || 'Vesper Studio theme',
         bgTop: safeHexColor(b.bgTop, '#121829'),
         bgMid: safeHexColor(b.bgMid, '#090C14'),
         bgBottom: safeHexColor(b.bgBottom, '#05060A'),
@@ -1054,9 +1102,40 @@ async function start() {
         accent: safeHexColor(b.accent, '#E5A478'),
         accentSecondary: safeHexColor(b.accentSecondary, '#60A5FA'),
         isFullSolid: asBool(b.isFullSolid),
+        isGlass: asBool(b.isGlass),
+        showTopSheen: b.showTopSheen !== undefined ? b.showTopSheen !== false && b.showTopSheen !== 'false' : !asBool(b.isFullSolid),
+        isDynamic: asBool(b.isDynamic),
         enabled: b.enabled !== undefined ? b.enabled !== false : b.isPublished !== false,
         sortOrder: asInt(b.sortOrder),
       });
+
+      const becameNewlyPublished =
+        theme.enabled && (!previous || (!previous.enabled && theme.enabled));
+      if (becameNewlyPublished) {
+        const themeTitle = `New Theme: ${theme.name}`;
+        const themeMessage = theme.subtitle || 'Try this new look in Settings → Theme & Appearance';
+        const notice = await store.upsertAnnouncement({
+          title: themeTitle,
+          message: themeMessage,
+          severity: 'info',
+          type: 'theme',
+          ctaLabel: '',
+          ctaUrl: '',
+          dismissible: true,
+          active: true,
+        });
+        await sendFcmMessage({
+          topic: 'vesper_all',
+          data: {
+            type: 'theme',
+            announcementId: notice.id,
+            title: themeTitle,
+            message: themeMessage,
+            severity: 'info',
+          },
+        });
+      }
+
       await store.addAuditLog(
         id ? 'theme.updated' : 'theme.created',
         `${id ? 'Updated' : 'Created'} theme "${theme.name}" (published=${theme.enabled})`,
@@ -1106,10 +1185,35 @@ async function start() {
     enabled: boolean,
   ) => {
     const id = clean(req.params.id, 80);
+    const previous = await store.getRemoteThemeById(id);
     const out = await store.setThemePublished(id, enabled);
     if (!out) {
       sendError(res, 404, 'NOT_FOUND', 'Theme not found');
       return;
+    }
+    if (enabled && (!previous || !previous.enabled)) {
+      const themeTitle = `New Theme: ${out.theme.name}`;
+      const themeMessage = out.theme.subtitle || 'Try this new look in Settings → Theme & Appearance';
+      const notice = await store.upsertAnnouncement({
+        title: themeTitle,
+        message: themeMessage,
+        severity: 'info',
+        type: 'theme',
+        ctaLabel: '',
+        ctaUrl: '',
+        dismissible: true,
+        active: true,
+      });
+      await sendFcmMessage({
+        topic: 'vesper_all',
+        data: {
+          type: 'theme',
+          announcementId: notice.id,
+          title: themeTitle,
+          message: themeMessage,
+          severity: 'info',
+        },
+      });
     }
     await store.addAuditLog(
       enabled ? 'theme.published' : 'theme.unpublished',
@@ -1193,12 +1297,16 @@ async function start() {
       else res.status(400).json({error: msg});
       return;
     }
-    const sev = clean(b.severity ?? b.notificationType, 16);
+    const sev = clean(b.severity, 16);
+    const rawType = clean(b.type ?? b.notificationType, 24);
+    const type =
+      rawType === 'update' || rawType === 'theme' ? rawType : 'announcement';
     const active = b.active !== undefined ? b.active !== false : b.isPublished !== false;
     const item = await store.upsertAnnouncement({
       title,
       message,
       severity: sev === 'warning' || sev === 'release' ? sev : 'info',
+      type,
       ctaLabel: clean(b.ctaLabel, 80),
       ctaUrl,
       dismissible: b.dismissible !== false,
@@ -1251,13 +1359,20 @@ async function start() {
       else res.status(400).json({error: msg});
       return;
     }
-    const sev = clean(b.severity ?? b.notificationType, 16);
+    const sev = clean(b.severity, 16);
+    const rawType = clean(b.type ?? b.notificationType, 24);
+    const existing = (await store.listAllAnnouncements()).find((a) => a.id === id);
+    const type =
+      rawType === 'update' || rawType === 'theme' || rawType === 'announcement'
+        ? rawType
+        : existing?.type || 'announcement';
     const active = b.active !== undefined ? b.active !== false : b.isPublished !== false;
     const item = await store.upsertAnnouncement({
       id,
       title,
       message,
       severity: sev === 'warning' || sev === 'release' ? sev : 'info',
+      type,
       ctaLabel: clean(b.ctaLabel, 80),
       ctaUrl,
       dismissible: b.dismissible !== false,
@@ -1338,17 +1453,36 @@ async function start() {
       sendError(res, 400, 'VALIDATION_ERROR', 'title and message are required');
       return;
     }
+    const sev = clean(b.severity, 16);
+    const ctaLabel = clean(b.ctaLabel, 80);
+    const ctaUrl = safeHttpUrl(b.ctaUrl, true, false) || '';
+    let announcementId = clean(b.announcementId, 80);
+    if (!fcmToken && b.saveAnnouncement !== false) {
+      const saved = await store.upsertAnnouncement({
+        id: announcementId || undefined,
+        title,
+        message,
+        severity: sev === 'warning' || sev === 'release' ? sev : 'info',
+        type: 'announcement',
+        ctaLabel,
+        ctaUrl,
+        dismissible: true,
+        active: true,
+      });
+      announcementId = saved.id;
+      await broadcastPublicState();
+    }
     const push = await sendFcmMessage({
       token: fcmToken || undefined,
       topic: fcmToken ? undefined : topic,
       data: {
         type: 'announcement',
-        announcementId: clean(b.announcementId, 80) || `push_${Date.now()}`,
+        announcementId: announcementId || `push_${Date.now()}`,
         title,
         message,
-        severity: clean(b.severity, 16) || 'info',
-        ctaLabel: clean(b.ctaLabel, 80),
-        ctaUrl: safeHttpUrl(b.ctaUrl, true, false) || '',
+        severity: sev === 'warning' || sev === 'release' ? sev : 'info',
+        ctaLabel,
+        ctaUrl,
       },
     });
     await store.addAuditLog(
@@ -1357,6 +1491,7 @@ async function start() {
       {
         adminId: req.admin!.adminId,
         resourceType: 'fcm_notification',
+        resourceId: announcementId,
         ipHash: ipHash(req),
       },
     );
@@ -1364,7 +1499,7 @@ async function start() {
       sendError(res, 502, 'FCM_ERROR', push.error || 'Failed to deliver FCM notification');
       return;
     }
-    sendSuccess(res, push, 'Notification delivered');
+    sendSuccess(res, {...push, announcementId}, 'Notification delivered');
   });
 
   app.post('/api/admin/notifications/topic', requireAdminAuth, async (req: AuthenticatedRequest, res) => {
@@ -1376,16 +1511,35 @@ async function start() {
       sendError(res, 400, 'VALIDATION_ERROR', 'title and message are required');
       return;
     }
+    const sev = clean(b.severity, 16);
+    const ctaLabel = clean(b.ctaLabel, 80);
+    const ctaUrl = safeHttpUrl(b.ctaUrl, true, false) || '';
+    let announcementId = clean(b.announcementId, 80);
+    if (b.saveAnnouncement !== false) {
+      const saved = await store.upsertAnnouncement({
+        id: announcementId || undefined,
+        title,
+        message,
+        severity: sev === 'warning' || sev === 'release' ? sev : 'info',
+        type: 'announcement',
+        ctaLabel,
+        ctaUrl,
+        dismissible: true,
+        active: true,
+      });
+      announcementId = saved.id;
+      await broadcastPublicState();
+    }
     const push = await sendFcmMessage({
       topic,
       data: {
         type: 'announcement',
-        announcementId: clean(b.announcementId, 80) || `topic_${Date.now()}`,
+        announcementId: announcementId || `topic_${Date.now()}`,
         title,
         message,
-        severity: clean(b.severity, 16) || 'info',
-        ctaLabel: clean(b.ctaLabel, 80),
-        ctaUrl: safeHttpUrl(b.ctaUrl, true, false) || '',
+        severity: sev === 'warning' || sev === 'release' ? sev : 'info',
+        ctaLabel,
+        ctaUrl,
       },
     });
     await store.addAuditLog(
@@ -1402,7 +1556,7 @@ async function start() {
       sendError(res, 502, 'FCM_ERROR', push.error || 'Failed to deliver FCM topic notification');
       return;
     }
-    sendSuccess(res, push, 'Topic notification delivered');
+    sendSuccess(res, {...push, announcementId}, 'Topic notification delivered');
   });
 
   // ---------------------------------------------------------------------------

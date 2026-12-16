@@ -155,6 +155,7 @@ private fun VesperMusicAppRoot(
     var isUpdateBlocked by remember { mutableStateOf(repo.isServerGateLockedOffline()) }
     var serverUpdateInfo by remember { mutableStateOf(repo.loadCachedUpdateGateInfo()) }
     var optionalUpdateDismissed by remember { mutableStateOf(false) }
+    var manualUpdateDialogRequested by remember { mutableStateOf(false) }
     var remoteThemes by remember { mutableStateOf(repo.loadRemoteThemes()) }
     var remoteLinks by remember { mutableStateOf(repo.loadRemoteLinks()) }
 
@@ -200,6 +201,9 @@ private fun VesperMusicAppRoot(
                     isUpdateBlocked = true
                     optionalUpdateDismissed = false
                     playerController.pause()
+                    VesperNotificationHelper.syncAnnouncementsToNotifications(context, result.announcements)
+                    notificationItems = repo.loadNotificationItems()
+                    hasUnreadNotifications = repo.hasUnreadNotifications()
                 } else {
                     if (isUpdateBlocked) {
                         ApkUpdater.reset()
@@ -211,11 +215,10 @@ private fun VesperMusicAppRoot(
                     repo.saveRemoteLinks(result.links)
 
                     VesperNotificationHelper.syncAnnouncementsToNotifications(context, result.announcements)
-                    VesperNotificationHelper.syncUpdateAndThemesToNotifications(context, result.updateConfig, result.remoteThemes)
                     notificationItems = repo.loadNotificationItems()
                     hasUnreadNotifications = repo.hasUnreadNotifications()
 
-                    if (!result.updateAvailable) {
+                    if (!result.updateAvailable && !manualUpdateDialogRequested) {
                         optionalUpdateDismissed = false
                     }
                     if (settings.remoteThemeId != null &&
@@ -308,8 +311,6 @@ private fun VesperMusicAppRoot(
         val openNotifs = intent.getBooleanExtra(VesperNotificationHelper.EXTRA_OPEN_NOTIFICATIONS, false)
         val checkUpdate = intent.getBooleanExtra(VesperNotificationHelper.EXTRA_CHECK_UPDATE, false)
         if (openNotifs) {
-            repo.markAllNotificationsRead()
-            VesperNotificationHelper.notifyHistoryChanged()
             activeScreen = ActiveScreen.NOTIFICATIONS
             intent.removeExtra(VesperNotificationHelper.EXTRA_OPEN_NOTIFICATIONS)
         }
@@ -484,6 +485,32 @@ private fun VesperMusicAppRoot(
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(urlStr)))
                             }
                         },
+                        onMarkRead = { notifId ->
+                            repo.markNotificationRead(notifId)
+                            VesperNotificationHelper.notifyHistoryChanged()
+                        },
+                        onMarkAllRead = {
+                            repo.markAllNotificationsRead()
+                            VesperNotificationHelper.notifyHistoryChanged()
+                        },
+                        onOpenUpdateDialog = { item ->
+                            repo.markNotificationRead(item.id)
+                            VesperNotificationHelper.notifyHistoryChanged()
+                            if (ApkUpdater.state.value is ApkDownloadState.Failed) {
+                                ApkUpdater.reset()
+                            }
+                            if (serverUpdateInfo == null) {
+                                serverUpdateInfo = UpdateGateInfo(
+                                    updateEnabled = true,
+                                    apkDownloadUrl = item.ctaUrl,
+                                    updateDialogTitle = "New Update",
+                                    updateDialogMessage = item.message
+                                )
+                            }
+                            optionalUpdateDismissed = false
+                            manualUpdateDialogRequested = true
+                            syncWithServer()
+                        },
                         onBack = { activeScreen = ActiveScreen.LIBRARY }
                     )
                 }
@@ -576,8 +603,6 @@ private fun VesperMusicAppRoot(
                                 },
                                 onSearchQueryChange = { searchQuery = it },
                                 onOpenNotifications = {
-                                    repo.markAllNotificationsRead()
-                                    VesperNotificationHelper.notifyHistoryChanged()
                                     activeScreen = ActiveScreen.NOTIFICATIONS
                                 },
                                 onOpenSettings = { activeScreen = ActiveScreen.SETTINGS }
@@ -874,21 +899,28 @@ private fun VesperMusicAppRoot(
             }
 
             val updateCfg = serverUpdateInfo
+            val effectiveForce = isUpdateBlocked || (
+                updateCfg != null &&
+                    updateCfg.updateEnabled &&
+                    updateCfg.forceUpdate &&
+                    updateCfg.apkDownloadUrl.isNotBlank() &&
+                    BuildConfig.APP_VERSION_CODE < maxOf(updateCfg.minSupportedVersionCode, updateCfg.latestVersionCode)
+                )
             val showOptionalUpdate = updateCfg != null &&
                 updateCfg.updateEnabled &&
-                !isUpdateBlocked &&
-                !optionalUpdateDismissed &&
-                BuildConfig.APP_VERSION_CODE < updateCfg.latestVersionCode
+                !effectiveForce &&
+                (!optionalUpdateDismissed || manualUpdateDialogRequested) &&
+                (BuildConfig.APP_VERSION_CODE < updateCfg.latestVersionCode || manualUpdateDialogRequested)
 
             val activeGateInfo = updateCfg ?: UpdateGateInfo(
-                updateEnabled = isUpdateBlocked,
-                forceUpdate = isUpdateBlocked
+                updateEnabled = effectiveForce,
+                forceUpdate = effectiveForce
             )
 
-            if (isUpdateBlocked || showOptionalUpdate) {
+            if (effectiveForce || showOptionalUpdate) {
                 UpdateGateOverlay(
                     info = activeGateInfo,
-                    isForced = isUpdateBlocked,
+                    isForced = effectiveForce,
                     downloadState = apkDownloadState,
                     onStartDownload = {
                         scope.launch {
@@ -909,8 +941,9 @@ private fun VesperMusicAppRoot(
                         ApkUpdater.openUnknownSourcesSettings(context)
                     },
                     onDismissOptional = {
-                        if (!isUpdateBlocked) {
+                        if (!effectiveForce) {
                             optionalUpdateDismissed = true
+                            manualUpdateDialogRequested = false
                         }
                     }
                 )

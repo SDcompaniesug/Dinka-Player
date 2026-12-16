@@ -1,12 +1,15 @@
 package com.admin.vesper.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,60 +65,61 @@ fun SecurityTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .adminCard(18.dp)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .adminCard(22.dp)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "Backend Configuration",
-                    color = AdminColors.TextPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(AdminColors.CopperAccent.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_settings),
+                            contentDescription = null,
+                            tint = AdminColors.CopperAccent,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Settings & Infrastructure",
+                            color = AdminColors.TextPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Manage Firebase RTDB endpoint, session, and admin security",
+                            color = AdminColors.TextSecondary,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                }
+
+                SettingMetaRow("Admin Account", adminEmail, AdminColors.TextPrimary)
+                SettingMetaRow(
+                    "Database Engine",
+                    if (storage == "neon") "Neon PostgreSQL" else "Local Preview",
+                    if (storage == "neon") AdminColors.MintSuccess else AdminColors.CopperAccent
                 )
-                Text(
-                    text = "Updates Firebase RTDB app_config/backend_base_url through your authenticated backend API so all Vesper Music clients discover the live API endpoint.",
-                    color = AdminColors.TextSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp
+                SettingMetaRow(
+                    "Firebase RTDB Bridge",
+                    if (firebaseRtdbConfigured) "Connected (Live Push)" else "Backend SSE Fallback",
+                    if (firebaseRtdbConfigured) AdminColors.MintSuccess else AdminColors.SkyAccent
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Admin Account", color = AdminColors.TextSecondary, fontSize = 13.sp)
-                    Text(adminEmail, color = AdminColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Database Engine", color = AdminColors.TextSecondary, fontSize = 13.sp)
-                    Text(
-                        text = if (storage == "neon") "Neon PostgreSQL" else "Local Preview",
-                        color = if (storage == "neon") AdminColors.MintSuccess else AdminColors.CopperAccent,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Firebase RTDB Bridge", color = AdminColors.TextSecondary, fontSize = 13.sp)
-                    Text(
-                        text = if (firebaseRtdbConfigured) "Connected (Live Push)" else "Backend SSE Fallback",
-                        color = if (firebaseRtdbConfigured) AdminColors.MintSuccess else AdminColors.SkyAccent,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
 
                 if (!backendConfig?.firebaseError.isNullOrBlank()) {
                     Text(
@@ -130,6 +134,7 @@ fun SecurityTab(
                     onValueChange = { editFirebaseBackendUrl = it },
                     label = { Text("Published Backend URL (app_config/backend_base_url)") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     colors = adminTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -141,8 +146,10 @@ fun SecurityTab(
                         containerColor = AdminColors.CopperAccent,
                         contentColor = Color(0xFF09090B)
                     ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
                 ) {
                     Text("Update Firebase Backend URL", fontWeight = FontWeight.Bold)
                 }
@@ -152,44 +159,56 @@ fun SecurityTab(
                     onValueChange = { editLocalServerUrl = it },
                     label = { Text("Local Admin API Endpoint Override") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     colors = adminTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedButton(
+                Button(
                     enabled = !busy && validLocalHttps,
                     onClick = { onSaveLocalServerUrl(editLocalServerUrl) },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AdminColors.SkyAccent.copy(alpha = 0.14f),
+                        contentColor = AdminColors.SkyAccent
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
                 ) {
-                    Text("Reconnect Admin Endpoint", color = AdminColors.SkyAccent, fontWeight = FontWeight.SemiBold)
+                    Text("Reconnect Admin Endpoint", fontWeight = FontWeight.SemiBold)
                 }
 
-                OutlinedButton(
+                Button(
                     enabled = !busy,
                     onClick = onSignOut,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AdminColors.CrimsonDanger.copy(alpha = 0.14f),
+                        contentColor = AdminColors.CrimsonDanger
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_logout),
                         contentDescription = null,
-                        tint = AdminColors.CrimsonDanger,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Sign Out", color = AdminColors.CrimsonDanger, fontWeight = FontWeight.SemiBold)
+                    Text("Sign Out", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
 
         item {
             Text(
-                text = "Recent Admin Activity",
+                text = "Audit Timeline",
                 color = AdminColors.TextPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 4.dp)
+                modifier = Modifier.padding(top = 2.dp, start = 2.dp)
             )
         }
 
@@ -206,9 +225,9 @@ fun SecurityTab(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .adminCard(14.dp)
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                        .adminCard(16.dp)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -235,5 +254,21 @@ fun SecurityTab(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingMetaRow(label: String, value: String, valueColor: Color) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(AdminColors.ElevatedSurface.copy(alpha = 0.55f))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = AdminColors.TextSecondary, fontSize = 12.5.sp)
+        Text(value, color = valueColor, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
     }
 }
