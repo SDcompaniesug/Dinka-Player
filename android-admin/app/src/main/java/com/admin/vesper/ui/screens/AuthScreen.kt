@@ -343,7 +343,13 @@ fun AuthScreen(
                         }
                     }
                     TextButton(
-                        onClick = { mode = AuthFlowMode.RESET_REQUEST_PIN },
+                        enabled = !loading,
+                        onClick = {
+                            onRequestResetPin(email) {
+                                resetPin = ""
+                                mode = AuthFlowMode.RESET_VERIFY_PIN
+                            }
+                        },
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     ) {
                         Text("Resend PIN", color = AdminColors.SkyAccent)
