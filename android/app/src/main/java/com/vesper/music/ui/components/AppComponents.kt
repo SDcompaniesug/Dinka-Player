@@ -693,12 +693,12 @@ fun BottomMiniPlayer(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(Color(0x8810182C))
+                        .background(palette.solidSurface.copy(alpha = 0.72f))
                         .background(
                             Brush.linearGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = 0.22f),
-                                    palette.accent.copy(alpha = 0.11f),
+                                    Color.White.copy(alpha = 0.24f),
+                                    palette.accent.copy(alpha = 0.12f),
                                     palette.accentSecondary.copy(alpha = 0.10f),
                                     Color.White.copy(alpha = 0.12f)
                                 )

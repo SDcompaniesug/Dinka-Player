@@ -5,6 +5,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -108,7 +109,7 @@ fun SettingsScreen(
     } ?: publishedThemes.firstOrNull { it.slug == activeSlug }
     val currentThemeLabel = activeRemoteTheme?.name ?: "Default"
 
-    val dialogBgColor = if (palette.isGlass) Color(0xE6182034) else palette.solidSurface
+    val dialogBgColor = if (palette.isGlass) palette.solidSurface.copy(alpha = 0.88f) else palette.solidSurface
 
     Column(
         modifier = Modifier
@@ -463,17 +464,37 @@ fun SettingsScreen(
                             val selected = settings.remoteThemeId == rt.id ||
                                 settings.remoteThemeId == rt.slug ||
                                 activeRemoteTheme?.id == rt.id
+                            val rtIsGlass = rt.isGlass ||
+                                rt.slug.lowercase().let {
+                                    it.contains("glass") || it.contains("frost") || it.contains("crystal") || it.contains("prism")
+                                } ||
+                                rt.name.lowercase().let { it.contains("glass") || it.contains("frost") }
                             val c1 = if (rt.isDynamic) palette.accent.copy(alpha = 0.7f)
                             else parsePreviewHex(rt.bgTopHex, Color(0xFF121829))
-                            val c2 = if (rt.isDynamic) Color(0xFF07080C)
+                            val c2 = if (rt.isDynamic) palette.accentSecondary
+                            else parsePreviewHex(rt.accentSecondaryHex, palette.accentSecondary)
+                            val c3 = if (rt.isDynamic) Color(0xFF07080C)
                             else parsePreviewHex(rt.accentHex, palette.accent)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(
-                                        if (selected) palette.accent.copy(alpha = 0.16f)
-                                        else Color.White.copy(alpha = 0.04f)
+                                        when {
+                                            selected -> palette.accent.copy(alpha = 0.18f)
+                                            palette.isGlass -> Color.White.copy(alpha = 0.08f)
+                                            else -> Color.White.copy(alpha = 0.04f)
+                                        }
+                                    )
+                                    .then(
+                                        if (palette.isGlass || selected) {
+                                            Modifier.border(
+                                                width = 0.8.dp,
+                                                color = if (selected) palette.accent.copy(alpha = 0.52f)
+                                                else Color.White.copy(alpha = 0.22f),
+                                                shape = RoundedCornerShape(14.dp)
+                                            )
+                                        } else Modifier
                                     )
                                     .clickable {
                                         onUpdateSettings(settings.copy(remoteThemeId = rt.id))
@@ -484,9 +505,20 @@ fun SettingsScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Brush.linearGradient(listOf(c1, c2)))
+                                        .size(30.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(Brush.linearGradient(listOf(c1, c2, c3)))
+                                        .then(
+                                            if (rtIsGlass) {
+                                                Modifier.border(
+                                                    width = 1.dp,
+                                                    brush = Brush.linearGradient(
+                                                        listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.18f))
+                                                    ),
+                                                    shape = RoundedCornerShape(9.dp)
+                                                )
+                                            } else Modifier
+                                        )
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(

@@ -1,6 +1,7 @@
 package com.admin.vesper.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -14,12 +15,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -56,9 +59,9 @@ private val BUILTIN_THEME_PRESETS: List<AdminRemoteTheme> = listOf(
     AdminRemoteTheme(
         slug = "obsidian-dark",
         name = "Obsidian Dark",
-        subtitle = "Deep midnight gradient",
-        bgTop = "#0E111A", bgMid = "#090B11", bgBottom = "#06070B",
-        cardSurface = "#161924", solidSurface = "#161924",
+        subtitle = "Obsidian & champagne copper",
+        bgTop = "#111521", bgMid = "#0A0C13", bgBottom = "#06070B",
+        cardSurface = "#171C29", solidSurface = "#151925",
         accent = "#E5A478", accentSecondary = "#C9785C",
         isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
         enabled = true, sortOrder = 1
@@ -66,102 +69,165 @@ private val BUILTIN_THEME_PRESETS: List<AdminRemoteTheme> = listOf(
     AdminRemoteTheme(
         slug = "pure-glassic",
         name = "Pure Glassic",
-        subtitle = "Real frosted glass blur",
-        bgTop = "#101930", bgMid = "#0A1022", bgBottom = "#050812",
-        cardSurface = "#28FFFFFF", solidSurface = "#CC131B30",
-        accent = "#F0B48A", accentSecondary = "#7DD3FC",
+        subtitle = "Liquid frosted studio glass",
+        bgTop = "#12264A", bgMid = "#0B1730", bgBottom = "#050A14",
+        cardSurface = "#1D355E", solidSurface = "#10203B",
+        accent = "#7DD3FC", accentSecondary = "#C4B5FD",
         isFullSolid = false, isGlass = true, showTopSheen = true, isDynamic = false,
         enabled = true, sortOrder = 2
     ),
     AdminRemoteTheme(
         slug = "midnight-aurora",
         name = "Midnight Aurora",
-        subtitle = "Violet nebula glow",
-        bgTop = "#21184B", bgMid = "#101124", bgBottom = "#06070D",
-        cardSurface = "#181730", solidSurface = "#181730",
-        accent = "#A78BFA", accentSecondary = "#60A5FA",
+        subtitle = "Electric violet nebula",
+        bgTop = "#24144F", bgMid = "#120C29", bgBottom = "#06060F",
+        cardSurface = "#1B1438", solidSurface = "#171130",
+        accent = "#A78BFA", accentSecondary = "#38BDF8",
         isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
         enabled = true, sortOrder = 3
     ),
     AdminRemoteTheme(
         slug = "sunset-ember",
         name = "Sunset Ember",
-        subtitle = "Warm copper dusk",
-        bgTop = "#3E1720", bgMid = "#190E15", bgBottom = "#070609",
-        cardSurface = "#1F141A", solidSurface = "#1F141A",
-        accent = "#F59E0B", accentSecondary = "#FB7185",
+        subtitle = "Crimson dusk & coral glow",
+        bgTop = "#431521", bgMid = "#1D0B12", bgBottom = "#090406",
+        cardSurface = "#241118", solidSurface = "#1E0E14",
+        accent = "#FB7185", accentSecondary = "#FDBA74",
         isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
         enabled = true, sortOrder = 4
     ),
     AdminRemoteTheme(
         slug = "emerald-abyss",
         name = "Emerald Abyss",
-        subtitle = "Bioluminescent teal",
-        bgTop = "#0E3431", bgMid = "#091A1D", bgBottom = "#05090B",
-        cardSurface = "#102223", solidSurface = "#102223",
-        accent = "#34D399", accentSecondary = "#2DD4BF",
+        subtitle = "Bioluminescent deep emerald",
+        bgTop = "#0A352A", bgMid = "#071B17", bgBottom = "#040B09",
+        cardSurface = "#0F2621", solidSurface = "#0D211D",
+        accent = "#34D399", accentSecondary = "#10B981",
         isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
         enabled = true, sortOrder = 5
     ),
     AdminRemoteTheme(
         slug = "crimson-horizon",
         name = "Crimson Horizon",
-        subtitle = "Coral horizon gradient",
-        bgTop = "#0A070A", bgMid = "#0A070A", bgBottom = "#070609",
-        cardSurface = "#181116", solidSurface = "#181116",
-        accent = "#FB7185", accentSecondary = "#F97316",
+        subtitle = "Velvet ruby horizon",
+        bgTop = "#26080E", bgMid = "#130508", bgBottom = "#080305",
+        cardSurface = "#220C12", solidSurface = "#1D090F",
+        accent = "#F43F5E", accentSecondary = "#E11D48",
         isFullSolid = false, isGlass = false, showTopSheen = false, isDynamic = false,
         enabled = true, sortOrder = 6
     ),
     AdminRemoteTheme(
         slug = "cobalt-horizon",
         name = "Cobalt Horizon",
-        subtitle = "Azure horizon gradient",
-        bgTop = "#070910", bgMid = "#070910", bgBottom = "#06080D",
-        cardSurface = "#101724", solidSurface = "#101724",
-        accent = "#38BDF8", accentSecondary = "#818CF8",
+        subtitle = "Royal sapphire azure",
+        bgTop = "#091936", bgMid = "#071022", bgBottom = "#040710",
+        cardSurface = "#101F3B", solidSurface = "#0D1A33",
+        accent = "#3B82F6", accentSecondary = "#60A5FA",
         isFullSolid = false, isGlass = false, showTopSheen = false, isDynamic = false,
         enabled = true, sortOrder = 7
     ),
     AdminRemoteTheme(
         slug = "pitch-black",
         name = "Pitch Black",
-        subtitle = "True OLED solid black",
+        subtitle = "OLED black & platinum",
         bgTop = "#050507", bgMid = "#050507", bgBottom = "#050507",
-        cardSurface = "#121318", solidSurface = "#121318",
-        accent = "#E5A478", accentSecondary = "#9CA3AF",
+        cardSurface = "#121318", solidSurface = "#101116",
+        accent = "#E4E4E7", accentSecondary = "#94A3B8",
         isFullSolid = true, isGlass = false, showTopSheen = false, isDynamic = false,
         enabled = true, sortOrder = 8
     ),
     AdminRemoteTheme(
         slug = "graphite-slate",
         name = "Graphite Slate",
-        subtitle = "Pure matte dark slate",
-        bgTop = "#141821", bgMid = "#141821", bgBottom = "#141821",
-        cardSurface = "#1E2430", solidSurface = "#1E2430",
-        accent = "#60A5FA", accentSecondary = "#818CF8",
+        subtitle = "Gunmetal & periwinkle",
+        bgTop = "#161B26", bgMid = "#161B26", bgBottom = "#161B26",
+        cardSurface = "#212838", solidSurface = "#1D2331",
+        accent = "#818CF8", accentSecondary = "#6366F1",
         isFullSolid = true, isGlass = false, showTopSheen = false, isDynamic = false,
         enabled = true, sortOrder = 9
     ),
     AdminRemoteTheme(
         slug = "espresso-cocoa",
         name = "Espresso Cocoa",
-        subtitle = "Pure matte warm dark",
-        bgTop = "#16100E", bgMid = "#16100E", bgBottom = "#16100E",
-        cardSurface = "#221916", solidSurface = "#221916",
-        accent = "#F59E0B", accentSecondary = "#FB7185",
+        subtitle = "Roast mocha & caramel",
+        bgTop = "#1B120E", bgMid = "#1B120E", bgBottom = "#1B120E",
+        cardSurface = "#2A1D16", solidSurface = "#241812",
+        accent = "#D97706", accentSecondary = "#B45309",
         isFullSolid = true, isGlass = false, showTopSheen = false, isDynamic = false,
         enabled = true, sortOrder = 10
     ),
     AdminRemoteTheme(
         slug = "dynamic-colors",
         name = "Dynamic Colors",
-        subtitle = "Matches system wallpaper",
-        bgTop = "#121829", bgMid = "#0C0E16", bgBottom = "#07080C",
-        cardSurface = "#151822", solidSurface = "#151822",
-        accent = "#E5A478", accentSecondary = "#60A5FA",
+        subtitle = "Adaptive wallpaper iris",
+        bgTop = "#101A26", bgMid = "#0A1019", bgBottom = "#06090F",
+        cardSurface = "#152030", solidSurface = "#121C2B",
+        accent = "#2DD4BF", accentSecondary = "#818CF8",
         isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = true,
         enabled = true, sortOrder = 11
+    )
+)
+
+private val GLASS_THEME_PRESETS: List<AdminRemoteTheme> = listOf(
+    AdminRemoteTheme(
+        slug = "crystal-ice-glass",
+        name = "Crystal Ice Glass",
+        subtitle = "Arctic glacier frosted glass",
+        bgTop = "#0C2A3B", bgMid = "#071824", bgBottom = "#040C12",
+        cardSurface = "#183F54", solidSurface = "#0D2434",
+        accent = "#67E8F9", accentSecondary = "#E0F2FE",
+        isFullSolid = false, isGlass = true, showTopSheen = true, isDynamic = false,
+        enabled = true, sortOrder = 12
+    ),
+    AdminRemoteTheme(
+        slug = "sapphire-glass",
+        name = "Sapphire Glass",
+        subtitle = "Deep cobalt prism glass",
+        bgTop = "#0D214A", bgMid = "#08142E", bgBottom = "#040916",
+        cardSurface = "#173164", solidSurface = "#0D1E40",
+        accent = "#60A5FA", accentSecondary = "#38BDF8",
+        isFullSolid = false, isGlass = true, showTopSheen = true, isDynamic = false,
+        enabled = true, sortOrder = 13
+    ),
+    AdminRemoteTheme(
+        slug = "nebula-glass",
+        name = "Nebula Glass",
+        subtitle = "Translucent amethyst glass",
+        bgTop = "#2B1449", bgMid = "#170B2A", bgBottom = "#090412",
+        cardSurface = "#3A1F5E", solidSurface = "#21103A",
+        accent = "#C084FC", accentSecondary = "#F0ABFC",
+        isFullSolid = false, isGlass = true, showTopSheen = true, isDynamic = false,
+        enabled = true, sortOrder = 14
+    ),
+    AdminRemoteTheme(
+        slug = "rose-champagne-glass",
+        name = "Rose Champagne Glass",
+        subtitle = "Smoked blush & rose gold glass",
+        bgTop = "#331722", bgMid = "#1C0D14", bgBottom = "#0D0609",
+        cardSurface = "#442230", solidSurface = "#28131C",
+        accent = "#FDA4AF", accentSecondary = "#FDE68A",
+        isFullSolid = false, isGlass = true, showTopSheen = true, isDynamic = false,
+        enabled = true, sortOrder = 15
+    ),
+    AdminRemoteTheme(
+        slug = "jade-prism-glass",
+        name = "Jade Prism Glass",
+        subtitle = "Luminous sea-glass teal",
+        bgTop = "#0B302E", bgMid = "#061C1B", bgBottom = "#030D0C",
+        cardSurface = "#154441", solidSurface = "#0C2927",
+        accent = "#5EEAD4", accentSecondary = "#6EE7B7",
+        isFullSolid = false, isGlass = true, showTopSheen = true, isDynamic = false,
+        enabled = true, sortOrder = 16
+    ),
+    AdminRemoteTheme(
+        slug = "smoked-quartz-glass",
+        name = "Smoked Quartz Glass",
+        subtitle = "Silver-smoke studio glass",
+        bgTop = "#21252F", bgMid = "#14171F", bgBottom = "#080A0E",
+        cardSurface = "#323846", solidSurface = "#1C2029",
+        accent = "#CBD5E1", accentSecondary = "#94A3B8",
+        isFullSolid = false, isGlass = true, showTopSheen = true, isDynamic = false,
+        enabled = true, sortOrder = 17
     )
 )
 
@@ -169,102 +235,182 @@ private val EXTRA_THEME_PRESETS: List<AdminRemoteTheme> = listOf(
     AdminRemoteTheme(
         slug = "royal-gold",
         name = "Royal Gold",
-        subtitle = "Obsidian & warm gold",
-        bgTop = "#1C140A", bgMid = "#0D0A07", bgBottom = "#050507",
-        cardSurface = "#191510", solidSurface = "#17130E",
-        accent = "#F59E0B", accentSecondary = "#FDE68A",
+        subtitle = "Burnished 24K gold luxury",
+        bgTop = "#241A08", bgMid = "#120D05", bgBottom = "#080603",
+        cardSurface = "#1F180B", solidSurface = "#1A1409",
+        accent = "#F59E0B", accentSecondary = "#FDE047",
         isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
-        enabled = true, sortOrder = 12
+        enabled = true, sortOrder = 18
     ),
     AdminRemoteTheme(
         slug = "cyber-mint",
         name = "Cyber Mint",
-        subtitle = "Deep matrix emerald",
-        bgTop = "#071E1A", bgMid = "#061012", bgBottom = "#040708",
-        cardSurface = "#0E1D1B", solidSurface = "#0D1A18",
-        accent = "#34D399", accentSecondary = "#38BDF8",
+        subtitle = "Neon mint & cyan matrix",
+        bgTop = "#04241D", bgMid = "#031412", bgBottom = "#020807",
+        cardSurface = "#0A241E", solidSurface = "#081E19",
+        accent = "#00F5A0", accentSecondary = "#00D9F5",
         isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
-        enabled = true, sortOrder = 13
-    ),
-    AdminRemoteTheme(
-        slug = "arctic-frost",
-        name = "Arctic Frost",
-        subtitle = "Icy frosted glass studio",
-        bgTop = "#0F2233", bgMid = "#09131F", bgBottom = "#050910",
-        cardSurface = "#24E0F2FE", solidSurface = "#D90F1E2E",
-        accent = "#7DD3FC", accentSecondary = "#BAE6FD",
-        isFullSolid = false, isGlass = true, showTopSheen = true, isDynamic = false,
-        enabled = true, sortOrder = 14
-    ),
-    AdminRemoteTheme(
-        slug = "velvet-violet",
-        name = "Velvet Violet",
-        subtitle = "Plum dusk & neon lilac",
-        bgTop = "#22102E", bgMid = "#110918", bgBottom = "#07040B",
-        cardSurface = "#1C1225", solidSurface = "#181020",
-        accent = "#C084FC", accentSecondary = "#F472B6",
-        isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
-        enabled = true, sortOrder = 15
+        enabled = true, sortOrder = 19
     ),
     AdminRemoteTheme(
         slug = "neon-tokyo",
         name = "Neon Tokyo",
         subtitle = "Electric magenta & cyan",
-        bgTop = "#1E0F28", bgMid = "#0B1020", bgBottom = "#05060C",
-        cardSurface = "#171429", solidSurface = "#141125",
-        accent = "#F43F5E", accentSecondary = "#22D3EE",
+        bgTop = "#260C2E", bgMid = "#100B22", bgBottom = "#06040D",
+        cardSurface = "#1F1030", solidSurface = "#190C28",
+        accent = "#EC4899", accentSecondary = "#06B6D4",
         isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
-        enabled = true, sortOrder = 16
-    ),
-    AdminRemoteTheme(
-        slug = "deep-sapphire",
-        name = "Deep Sapphire",
-        subtitle = "Midnight ocean blue",
-        bgTop = "#0A1B38", bgMid = "#061022", bgBottom = "#040812",
-        cardSurface = "#0E1A30", solidSurface = "#0C1628",
-        accent = "#60A5FA", accentSecondary = "#38BDF8",
-        isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
-        enabled = true, sortOrder = 17
-    ),
-    AdminRemoteTheme(
-        slug = "forest-moss",
-        name = "Forest Moss",
-        subtitle = "Calm pine & sage",
-        bgTop = "#112419", bgMid = "#0A140F", bgBottom = "#050A07",
-        cardSurface = "#132019", solidSurface = "#101B15",
-        accent = "#4ADE80", accentSecondary = "#A3E635",
-        isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
-        enabled = true, sortOrder = 18
-    ),
-    AdminRemoteTheme(
-        slug = "rose-quartz",
-        name = "Rose Quartz",
-        subtitle = "Soft blush & charcoal",
-        bgTop = "#2A151D", bgMid = "#140B0F", bgBottom = "#090507",
-        cardSurface = "#1F1318", solidSurface = "#1A1014",
-        accent = "#FDA4AF", accentSecondary = "#FBCFE8",
-        isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
-        enabled = true, sortOrder = 19
-    ),
-    AdminRemoteTheme(
-        slug = "amber-carbon",
-        name = "Amber Carbon",
-        subtitle = "Matte carbon & amber",
-        bgTop = "#111114", bgMid = "#111114", bgBottom = "#0E0E11",
-        cardSurface = "#1A1A1F", solidSurface = "#17171C",
-        accent = "#FBBF24", accentSecondary = "#F97316",
-        isFullSolid = true, isGlass = false, showTopSheen = false, isDynamic = false,
         enabled = true, sortOrder = 20
     ),
     AdminRemoteTheme(
         slug = "solar-flare",
         name = "Solar Flare",
-        subtitle = "Tangerine glow & obsidian",
-        bgTop = "#33170A", bgMid = "#160B07", bgBottom = "#070505",
-        cardSurface = "#1E120C", solidSurface = "#1A0F0A",
+        subtitle = "Molten tangerine & sunbeam",
+        bgTop = "#381808", bgMid = "#1A0C06", bgBottom = "#090402",
+        cardSurface = "#24130B", solidSurface = "#1E0F09",
         accent = "#FB923C", accentSecondary = "#FACC15",
         isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
         enabled = true, sortOrder = 21
+    ),
+    AdminRemoteTheme(
+        slug = "forest-moss",
+        name = "Forest Moss",
+        subtitle = "Deep pine & fresh lime",
+        bgTop = "#0F2717", bgMid = "#09160E", bgBottom = "#040B06",
+        cardSurface = "#122419", solidSurface = "#0E1E14",
+        accent = "#4ADE80", accentSecondary = "#A3E635",
+        isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
+        enabled = true, sortOrder = 22
+    ),
+    AdminRemoteTheme(
+        slug = "amber-carbon",
+        name = "Amber Carbon",
+        subtitle = "Matte carbon & racing amber",
+        bgTop = "#121215", bgMid = "#121215", bgBottom = "#121215",
+        cardSurface = "#1D1D22", solidSurface = "#18181D",
+        accent = "#FBBF24", accentSecondary = "#F97316",
+        isFullSolid = true, isGlass = false, showTopSheen = false, isDynamic = false,
+        enabled = true, sortOrder = 23
+    ),
+    AdminRemoteTheme(
+        slug = "ultraviolet-night",
+        name = "Ultraviolet Night",
+        subtitle = "Acid violet & orchid glow",
+        bgTop = "#1B0F3B", bgMid = "#0E0820", bgBottom = "#06030F",
+        cardSurface = "#1A1133", solidSurface = "#150E2A",
+        accent = "#8B5CF6", accentSecondary = "#D946EF",
+        isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
+        enabled = true, sortOrder = 24
+    ),
+    AdminRemoteTheme(
+        slug = "blood-moon",
+        name = "Blood Moon",
+        subtitle = "Eclipse scarlet & charcoal",
+        bgTop = "#2B0A0A", bgMid = "#140606", bgBottom = "#080202",
+        cardSurface = "#240C0C", solidSurface = "#1E0909",
+        accent = "#EF4444", accentSecondary = "#FB7185",
+        isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
+        enabled = true, sortOrder = 25
+    ),
+    AdminRemoteTheme(
+        slug = "arctic-lagoon",
+        name = "Arctic Lagoon",
+        subtitle = "Deep cyan ocean abyss",
+        bgTop = "#072A36", bgMid = "#05171F", bgBottom = "#030A0E",
+        cardSurface = "#0C2530", solidSurface = "#091F29",
+        accent = "#22D3EE", accentSecondary = "#0EA5E9",
+        isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
+        enabled = true, sortOrder = 26
+    ),
+    AdminRemoteTheme(
+        slug = "champagne-noir",
+        name = "Champagne Noir",
+        subtitle = "OLED luxury cream gold",
+        bgTop = "#0D0C0A", bgMid = "#0D0C0A", bgBottom = "#0D0C0A",
+        cardSurface = "#191714", solidSurface = "#141210",
+        accent = "#E6D5B8", accentSecondary = "#C4A484",
+        isFullSolid = true, isGlass = false, showTopSheen = false, isDynamic = false,
+        enabled = true, sortOrder = 27
+    ),
+    AdminRemoteTheme(
+        slug = "copper-canyon",
+        name = "Copper Canyon",
+        subtitle = "Terracotta & burnt sienna",
+        bgTop = "#2D140C", bgMid = "#170B07", bgBottom = "#0A0403",
+        cardSurface = "#26140E", solidSurface = "#20100B",
+        accent = "#EA580C", accentSecondary = "#FDBA74",
+        isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
+        enabled = true, sortOrder = 28
+    ),
+    AdminRemoteTheme(
+        slug = "lavender-mist",
+        name = "Lavender Mist",
+        subtitle = "Soft iris & dusk plum",
+        bgTop = "#221933", bgMid = "#120E1D", bgBottom = "#08060E",
+        cardSurface = "#1F182F", solidSurface = "#1A1428",
+        accent = "#D8B4FE", accentSecondary = "#A5B4FC",
+        isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
+        enabled = true, sortOrder = 29
+    ),
+    AdminRemoteTheme(
+        slug = "electric-lime",
+        name = "Electric Lime",
+        subtitle = "Sport volt green & obsidian",
+        bgTop = "#172608", bgMid = "#0C1405", bgBottom = "#050902",
+        cardSurface = "#15210B", solidSurface = "#111B09",
+        accent = "#A3E635", accentSecondary = "#22C55E",
+        isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
+        enabled = true, sortOrder = 30
+    ),
+    AdminRemoteTheme(
+        slug = "deep-petrol",
+        name = "Deep Petrol",
+        subtitle = "Matte petrol ocean slate",
+        bgTop = "#0B1A1E", bgMid = "#0B1A1E", bgBottom = "#0B1A1E",
+        cardSurface = "#13262C", solidSurface = "#0F2025",
+        accent = "#14B8A6", accentSecondary = "#0891B2",
+        isFullSolid = true, isGlass = false, showTopSheen = false, isDynamic = false,
+        enabled = true, sortOrder = 31
+    ),
+    AdminRemoteTheme(
+        slug = "rose-velvet",
+        name = "Rose Velvet",
+        subtitle = "Matte mulberry & blush",
+        bgTop = "#1D0F18", bgMid = "#1D0F18", bgBottom = "#1D0F18",
+        cardSurface = "#2B1824", solidSurface = "#24131E",
+        accent = "#F472B6", accentSecondary = "#FB7185",
+        isFullSolid = true, isGlass = false, showTopSheen = false, isDynamic = false,
+        enabled = true, sortOrder = 32
+    ),
+    AdminRemoteTheme(
+        slug = "nordic-pine",
+        name = "Nordic Pine",
+        subtitle = "Calm matte evergreen",
+        bgTop = "#0C1915", bgMid = "#0C1915", bgBottom = "#0C1915",
+        cardSurface = "#142620", solidSurface = "#10201B",
+        accent = "#6EE7B7", accentSecondary = "#34D399",
+        isFullSolid = true, isGlass = false, showTopSheen = false, isDynamic = false,
+        enabled = true, sortOrder = 33
+    ),
+    AdminRemoteTheme(
+        slug = "golden-hour",
+        name = "Golden Hour",
+        subtitle = "Honey sunset & warm indigo",
+        bgTop = "#331D0F", bgMid = "#1E1021", bgBottom = "#0D0610",
+        cardSurface = "#241720", solidSurface = "#1E121B",
+        accent = "#FCD34D", accentSecondary = "#F472B6",
+        isFullSolid = false, isGlass = false, showTopSheen = true, isDynamic = false,
+        enabled = true, sortOrder = 34
+    ),
+    AdminRemoteTheme(
+        slug = "titanium-ice",
+        name = "Titanium Ice",
+        subtitle = "Brushed titanium & ice blue",
+        bgTop = "#141923", bgMid = "#141923", bgBottom = "#141923",
+        cardSurface = "#1F2634", solidSurface = "#1A202D",
+        accent = "#93C5FD", accentSecondary = "#E2E8F0",
+        isFullSolid = true, isGlass = false, showTopSheen = false, isDynamic = false,
+        enabled = true, sortOrder = 35
     )
 )
 
@@ -283,7 +429,7 @@ fun ThemesTab(
     val themesBySlug = remember(themes) {
         themes.associateBy { it.slug.lowercase() }
     }
-    val allPresets = remember { BUILTIN_THEME_PRESETS + EXTRA_THEME_PRESETS }
+    val allPresets = remember { BUILTIN_THEME_PRESETS + GLASS_THEME_PRESETS + EXTRA_THEME_PRESETS }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -352,7 +498,9 @@ fun ThemesTab(
         } else {
             items(themes, key = { it.id }) { theme ->
                 val cTop = parseHex(theme.bgTop, Color(0xFF121829))
+                val cSec = parseHex(theme.accentSecondary, AdminColors.SkyAccent)
                 val cAcc = parseHex(theme.accent, AdminColors.CopperAccent)
+                val themeIsGlass = isGlassPreset(theme)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -369,7 +517,18 @@ fun ThemesTab(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(RoundedCornerShape(13.dp))
-                                .background(Brush.linearGradient(listOf(cTop, cAcc)))
+                                .background(Brush.linearGradient(listOf(cTop, cSec, cAcc)))
+                                .then(
+                                    if (themeIsGlass) {
+                                        Modifier.border(
+                                            width = 1.dp,
+                                            brush = Brush.linearGradient(
+                                                listOf(Color.White.copy(alpha = 0.78f), Color.White.copy(alpha = 0.18f))
+                                            ),
+                                            shape = RoundedCornerShape(13.dp)
+                                        )
+                                    } else Modifier
+                                )
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -464,7 +623,9 @@ fun ThemesTab(
                 busy = busy,
                 onPreview = { previewTheme = existing ?: preset },
                 onPublish = {
-                    if (existing != null) {
+                    if (existing != null && hasCorruptedGlassHex(existing)) {
+                        onSaveTheme(preset.copy(id = existing.id, enabled = true))
+                    } else if (existing != null) {
                         onSaveTheme(existing.copy(enabled = true))
                     } else {
                         onSaveTheme(preset.copy(id = "", enabled = true))
@@ -479,13 +640,51 @@ fun ThemesTab(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = "More Curated Themes",
+                    text = "Frosted Glass Studio",
                     color = AdminColors.TextPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "New studio palettes ready to publish to Vesper Music",
+                    text = "True translucent liquid glass palettes with optical glow & crisp rims",
+                    color = AdminColors.TextSecondary,
+                    fontSize = 11.5.sp
+                )
+            }
+        }
+
+        items(GLASS_THEME_PRESETS, key = { "glass_${it.slug}" }) { preset ->
+            val existing = themesBySlug[preset.slug.lowercase()]
+            PresetCatalogCard(
+                preset = preset,
+                existingOnServer = existing,
+                busy = busy,
+                onPreview = { previewTheme = existing ?: preset },
+                onPublish = {
+                    if (existing != null && hasCorruptedGlassHex(existing)) {
+                        onSaveTheme(preset.copy(id = existing.id, enabled = true))
+                    } else if (existing != null) {
+                        onSaveTheme(existing.copy(enabled = true))
+                    } else {
+                        onSaveTheme(preset.copy(id = "", enabled = true))
+                    }
+                }
+            )
+        }
+
+        item {
+            Column(
+                modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "More Curated Themes (${EXTRA_THEME_PRESETS.size})",
+                    color = AdminColors.TextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Unique OLED, luxury metallic, gradient & neon studio looks",
                     color = AdminColors.TextSecondary,
                     fontSize = 11.5.sp
                 )
@@ -500,7 +699,9 @@ fun ThemesTab(
                 busy = busy,
                 onPreview = { previewTheme = existing ?: preset },
                 onPublish = {
-                    if (existing != null) {
+                    if (existing != null && hasCorruptedGlassHex(existing)) {
+                        onSaveTheme(preset.copy(id = existing.id, enabled = true))
+                    } else if (existing != null) {
                         onSaveTheme(existing.copy(enabled = true))
                     } else {
                         onSaveTheme(preset.copy(id = "", enabled = true))
@@ -546,16 +747,18 @@ fun ThemesTab(
 
     val toPreview = previewTheme
     if (toPreview != null) {
-        val bgBrush = Brush.verticalGradient(
-            colors = listOf(
-                parseHex(toPreview.bgTop, Color(0xFF121829)),
-                parseHex(toPreview.bgMid, Color(0xFF090C14)),
-                parseHex(toPreview.bgBottom, Color(0xFF05060A))
-            )
-        )
-        val cardCol = parseHex(toPreview.cardSurface, Color(0xFF192033))
+        val previewIsGlass = isGlassPreset(toPreview)
+        val topCol = parseHex(toPreview.bgTop, Color(0xFF121829))
+        val midCol = parseHex(toPreview.bgMid, Color(0xFF090C14))
+        val botCol = parseHex(toPreview.bgBottom, Color(0xFF05060A))
+        val bgBrush = Brush.verticalGradient(colors = listOf(topCol, midCol, botCol))
         val accCol = parseHex(toPreview.accent, AdminColors.CopperAccent)
         val secCol = parseHex(toPreview.accentSecondary, AdminColors.SkyAccent)
+        val cardCol = if (previewIsGlass) {
+            Color.White.copy(alpha = 0.16f)
+        } else {
+            parseHex(toPreview.cardSurface, Color(0xFF192033))
+        }
 
         AlertDialog(
             onDismissRequest = { previewTheme = null },
@@ -569,43 +772,104 @@ fun ThemesTab(
                 )
             },
             text = {
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(20.dp))
                         .background(bgBrush)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .then(
+                            if (previewIsGlass) {
+                                Modifier.border(
+                                    width = 1.dp,
+                                    brush = Brush.linearGradient(
+                                        listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.10f), secCol.copy(alpha = 0.28f))
+                                    ),
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                            } else Modifier
+                        )
                 ) {
-                    Text(toPreview.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    if (toPreview.subtitle.isNotBlank()) {
-                        Text(toPreview.subtitle, color = Color(0xFFD4D4D8), fontSize = 12.sp)
+                    if (previewIsGlass) {
+                        Box(
+                            modifier = Modifier
+                                .size(140.dp)
+                                .offset(x = (-30).dp, y = (-26).dp)
+                                .clip(CircleShape)
+                                .background(Brush.radialGradient(listOf(accCol.copy(alpha = 0.55f), Color.Transparent)))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(130.dp)
+                                .align(Alignment.BottomEnd)
+                                .offset(x = 24.dp, y = 26.dp)
+                                .clip(CircleShape)
+                                .background(Brush.radialGradient(listOf(secCol.copy(alpha = 0.48f), Color.Transparent)))
+                        )
                     }
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(cardCol)
-                            .padding(14.dp)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Now Playing Surface", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(accCol)
-                                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                                ) {
-                                    Text("Primary", color = Color(0xFF09090B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(secCol)
-                                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                                ) {
-                                    Text("Secondary", color = Color(0xFF09090B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(toPreview.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        if (toPreview.subtitle.isNotBlank()) {
+                            Text(toPreview.subtitle, color = Color(0xFFE4E4E7), fontSize = 12.sp)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    if (previewIsGlass) {
+                                        Brush.linearGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.24f),
+                                                Color.White.copy(alpha = 0.08f),
+                                                accCol.copy(alpha = 0.10f)
+                                            )
+                                        )
+                                    } else {
+                                        Brush.linearGradient(listOf(cardCol, cardCol))
+                                    }
+                                )
+                                .then(
+                                    if (previewIsGlass) {
+                                        Modifier.border(
+                                            width = 1.dp,
+                                            brush = Brush.linearGradient(
+                                                listOf(Color.White.copy(alpha = 0.58f), Color.White.copy(alpha = 0.15f), secCol.copy(alpha = 0.30f))
+                                            ),
+                                            shape = RoundedCornerShape(16.dp)
+                                        )
+                                    } else Modifier
+                                )
+                                .padding(14.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = if (previewIsGlass) "Frosted Glass Surface" else "Now Playing Surface",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(accCol)
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Text("Primary", color = Color(0xFF09090B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(secCol)
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Text("Secondary", color = Color(0xFF09090B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                         }
@@ -828,9 +1092,11 @@ private fun PresetCatalogCard(
     onPublish: () -> Unit
 ) {
     val cTop = parseHex(preset.bgTop, Color(0xFF121829))
+    val cSec = parseHex(preset.accentSecondary, AdminColors.SkyAccent)
     val cAcc = parseHex(preset.accent, AdminColors.CopperAccent)
-    val isLive = existingOnServer?.enabled == true
-    val isDraft = existingOnServer != null && !existingOnServer.enabled
+    val needsRepair = existingOnServer != null && hasCorruptedGlassHex(existingOnServer)
+    val isLive = existingOnServer?.enabled == true && !needsRepair
+    val isDraft = existingOnServer != null && !existingOnServer.enabled && !needsRepair
 
     Column(
         modifier = Modifier
@@ -848,7 +1114,18 @@ private fun PresetCatalogCard(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Brush.linearGradient(listOf(cTop, cAcc)))
+                    .background(Brush.linearGradient(listOf(cTop, cSec, cAcc)))
+                    .then(
+                        if (preset.isGlass) {
+                            Modifier.border(
+                                width = 1.dp,
+                                brush = Brush.linearGradient(
+                                    listOf(Color.White.copy(alpha = 0.78f), Color.White.copy(alpha = 0.18f))
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        } else Modifier
+                    )
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -875,14 +1152,22 @@ private fun PresetCatalogCard(
                     enabled = !busy,
                     onClick = onPublish,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDraft) AdminColors.SkyAccent else AdminColors.CopperAccent,
+                        containerColor = when {
+                            needsRepair -> AdminColors.AmberWarn
+                            isDraft -> AdminColors.SkyAccent
+                            else -> AdminColors.CopperAccent
+                        },
                         contentColor = Color(0xFF09090B)
                     ),
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
-                        text = if (isDraft) "Enable" else "Publish",
+                        text = when {
+                            needsRepair -> "Repair"
+                            isDraft -> "Enable"
+                            else -> "Publish"
+                        },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -941,6 +1226,20 @@ private fun ThemeFlagSwitch(
             )
         )
     }
+}
+
+private fun hasCorruptedGlassHex(theme: AdminRemoteTheme): Boolean {
+    val card = theme.cardSurface.trim().removePrefix("#").uppercase()
+    val solid = theme.solidSurface.trim().removePrefix("#").uppercase()
+    return card == "28FFFF" || solid == "CC131B" || card == "24E0F2" || solid == "D90F1E" || card.length == 8 || solid.length == 8
+}
+
+private fun isGlassPreset(theme: AdminRemoteTheme): Boolean {
+    if (theme.isGlass) return true
+    val slug = theme.slug.lowercase()
+    val name = theme.name.lowercase()
+    return slug.contains("glass") || slug.contains("frost") || slug.contains("crystal") || slug.contains("prism") ||
+        name.contains("glass") || name.contains("frost")
 }
 
 private fun parseHex(hex: String, fallback: Color): Color {

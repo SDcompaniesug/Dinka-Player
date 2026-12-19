@@ -146,9 +146,29 @@ export async function sendFcmMessage(input: {
   }
   try {
     const accessToken = await getFirebaseAccessToken();
+    const title = clean(input.data.title, 180) || 'Vesper Music';
+    const body = clean(input.data.message, 500) || 'Tap to view details.';
+    const tag = clean(input.data.announcementId || input.data.type, 100) || 'vesper_alert';
     const message: Record<string, unknown> = {
+      notification: {
+        title,
+        body,
+      },
       data: input.data,
-      android: {priority: 'HIGH'},
+      android: {
+        priority: 'HIGH',
+        ttl: '86400s',
+        notification: {
+          channel_id: 'vesper_heads_up_v3',
+          notification_priority: 'PRIORITY_MAX',
+          default_sound: true,
+          default_vibrate_timings: true,
+          default_light_settings: true,
+          visibility: 'PUBLIC',
+          icon: 'ic_notifications',
+          tag,
+        },
+      },
     };
     if (input.token) {
       message.token = input.token;
@@ -209,6 +229,7 @@ export async function sendFcmUpdate(
     topic: 'vesper_all',
     data: {
       type: 'update',
+      announcementId: `update_${String(update.latestVersionCode)}`,
       title:
         clean(update.updateDialogTitle, 180) ||
         'A new release of Vesper Music is ready to download & install.',

@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 object VesperNotificationHelper {
-    const val CHANNEL_ID = "vesper_announcements_v2"
+    const val CHANNEL_ID = "vesper_heads_up_v3"
     const val EXTRA_OPEN_NOTIFICATIONS = "vesper_open_notifications"
     const val EXTRA_OPEN_SETTINGS = "vesper_open_settings"
     const val EXTRA_CHECK_UPDATE = "vesper_check_update"
@@ -53,12 +53,13 @@ object VesperNotificationHelper {
                     "Vesper Announcements & Updates",
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Official Vesper Music announcements and update alerts"
+                    description = "Heads-up alerts for new Vesper Music announcements, themes, and updates"
                     enableVibration(true)
                     vibrationPattern = longArrayOf(0, 220, 110, 220)
+                    enableLights(true)
+                    setShowBadge(true)
                     setSound(soundUri, attrs)
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
-                    setBypassDnd(true)
                 }
                 manager.createNotificationChannel(channel)
             }
@@ -71,6 +72,7 @@ object VesperNotificationHelper {
     ) {
         val repo = PreferencesRepository(context)
         val seenIds = repo.loadSeenAnnouncementIds()
+        val prevById = repo.loadNotificationItems().associateBy { it.id }
         var changedAny = false
         val activeIds = LinkedHashSet<String>()
 
@@ -98,6 +100,7 @@ object VesperNotificationHelper {
                 "theme" -> ann.ctaLabel.ifBlank { "Try" }
                 else -> ann.ctaLabel
             }
+            val prev = prevById[ann.id]
             val item = VesperNotificationItem(
                 id = ann.id,
                 title = resolvedTitle,
@@ -109,8 +112,12 @@ object VesperNotificationHelper {
                 receivedAt = if (ann.updatedAt > 0L) ann.updatedAt else System.currentTimeMillis(),
                 isRead = false
             )
+            val seenKey = if (ann.updatedAt > 0L) "${ann.id}:${ann.updatedAt}" else ann.id
             val isNew = repo.upsertNotification(item)
-            if (isNew && ann.id !in seenIds) {
+            val wasRepublished = prev != null && ann.updatedAt > prev.receivedAt
+            val shouldAlert = (ann.id !in seenIds && isNew) || (wasRepublished && seenKey !in seenIds)
+            if (shouldAlert) {
+                repo.markAnnouncementSeen(seenKey)
                 repo.markAnnouncementSeen(ann.id)
                 postSystemNotification(
                     context = context,
@@ -121,8 +128,9 @@ object VesperNotificationHelper {
                     openThemeSettings = normalizedType == "theme"
                 )
                 changedAny = true
-            } else if (isNew) {
-                changedAny = true
+            } else {
+                if (seenKey !in seenIds) repo.markAnnouncementSeen(seenKey)
+                if (isNew) changedAny = true
             }
         }
 
@@ -224,14 +232,20 @@ object VesperNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val smallIcon = if (openThemeSettings) R.drawable.ic_palette else R.drawable.ic_notifications
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(smallIcon)
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setSound(soundUri)
+            .setVibrate(longArrayOf(0, 220, 110, 220))
             .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setOnlyAlertOnce(false)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
 

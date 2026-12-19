@@ -81,6 +81,23 @@ private fun parseHexColorOr(hex: String, fallback: Color): Color {
     }
 }
 
+private fun isLegacyCorruptedGlassHex(hex: String): Boolean {
+    val clean = hex.trim().removePrefix("#").uppercase()
+    return clean == "28FFFF" || clean == "CC131B" || clean == "24E0F2" || clean == "D90F1E"
+}
+
+private fun isGlassThemeConfig(theme: RemoteThemeConfig): Boolean {
+    if (theme.isGlass) return true
+    val slug = theme.slug.lowercase()
+    val name = theme.name.lowercase()
+    return slug.contains("glass") ||
+        slug.contains("frost") ||
+        slug.contains("crystal") ||
+        slug.contains("prism") ||
+        name.contains("glass") ||
+        name.contains("frost")
+}
+
 private fun legacyStyleSlug(style: ThemeStyle): String {
     return when (style) {
         ThemeStyle.OBSIDIAN -> "obsidian-dark"
@@ -112,6 +129,7 @@ fun VesperMusicTheme(
         remoteThemes.firstOrNull { it.id == rid || it.slug == rid }
     } ?: remoteThemes.firstOrNull { it.slug == legacyStyleSlug(settings.themeStyle) }
 
+    val matchedIsGlass = matchedRemote?.let { isGlassThemeConfig(it) } == true
     val target = if (matchedRemote != null) {
         when {
             matchedRemote.isDynamic -> VesperPalette(
@@ -124,30 +142,52 @@ fun VesperMusicTheme(
                 accentSecondary = dynSecondary,
                 textPrimary = Color(0xFFF8FAFC),
                 textSecondary = Color(0xFFCBD5E1),
-                isGlass = matchedRemote.isGlass,
+                isGlass = matchedIsGlass,
                 isFullSolid = matchedRemote.isFullSolid,
                 showTopSheen = matchedRemote.showTopSheen
             )
-            matchedRemote.isGlass -> VesperPalette(
-                backgroundTop = if (settings.dynamicColorsEnabled) dynSurface else parseHexColorOr(matchedRemote.bgTopHex, Color(0xFF101930)),
-                backgroundMid = parseHexColorOr(matchedRemote.bgMidHex, Color(0xFF0A1022)),
-                backgroundBottom = parseHexColorOr(matchedRemote.bgBottomHex, Color(0xFF050812)),
-                cardSurface = parseHexColorOr(matchedRemote.cardSurfaceHex, Color(0x28FFFFFF)),
-                solidSurface = parseHexColorOr(matchedRemote.solidSurfaceHex, Color(0xCC131B30)),
-                accent = if (settings.dynamicColorsEnabled) dynPrimary else parseHexColorOr(matchedRemote.accentHex, Color(0xFFF0B48A)),
-                accentSecondary = if (settings.dynamicColorsEnabled) dynSecondary else parseHexColorOr(matchedRemote.accentSecondaryHex, Color(0xFF7DD3FC)),
-                textPrimary = Color(0xFFFFFFFF),
-                textSecondary = Color(0xFFE2E8F0),
-                isGlass = true,
-                isFullSolid = matchedRemote.isFullSolid,
-                showTopSheen = matchedRemote.showTopSheen
-            )
+            matchedIsGlass -> {
+                val safeTop = parseHexColorOr(matchedRemote.bgTopHex, Color(0xFF10213F))
+                val safeMid = parseHexColorOr(matchedRemote.bgMidHex, Color(0xFF0A1429))
+                val safeBottom = parseHexColorOr(matchedRemote.bgBottomHex, Color(0xFF050914))
+                val safeAccent = if (isLegacyCorruptedGlassHex(matchedRemote.accentHex)) {
+                    Color(0xFF8EC5FF)
+                } else {
+                    parseHexColorOr(matchedRemote.accentHex, Color(0xFF8EC5FF))
+                }
+                val safeAccentSec = if (isLegacyCorruptedGlassHex(matchedRemote.accentSecondaryHex)) {
+                    Color(0xFFC4B5FD)
+                } else {
+                    parseHexColorOr(matchedRemote.accentSecondaryHex, Color(0xFFC4B5FD))
+                }
+                val safeDialogTint = if (isLegacyCorruptedGlassHex(matchedRemote.solidSurfaceHex)) {
+                    safeTop
+                } else {
+                    parseHexColorOr(matchedRemote.solidSurfaceHex, safeTop)
+                }
+                VesperPalette(
+                    backgroundTop = if (settings.dynamicColorsEnabled) dynSurface else safeTop,
+                    backgroundMid = safeMid,
+                    backgroundBottom = safeBottom,
+                    cardSurface = Color(0x1FFFFFFF),
+                    solidSurface = safeDialogTint.copy(alpha = 0.84f),
+                    accent = if (settings.dynamicColorsEnabled) dynPrimary else safeAccent,
+                    accentSecondary = if (settings.dynamicColorsEnabled) dynSecondary else safeAccentSec,
+                    textPrimary = Color(0xFFFFFFFF),
+                    textSecondary = Color(0xFFE2E8F0),
+                    isGlass = true,
+                    isFullSolid = false,
+                    showTopSheen = matchedRemote.showTopSheen
+                )
+            }
             else -> VesperPalette(
                 backgroundTop = parseHexColorOr(matchedRemote.bgTopHex, Color(0xFF121829)),
                 backgroundMid = parseHexColorOr(matchedRemote.bgMidHex, Color(0xFF090C14)),
                 backgroundBottom = parseHexColorOr(matchedRemote.bgBottomHex, Color(0xFF05060A)),
-                cardSurface = parseHexColorOr(matchedRemote.cardSurfaceHex, Color(0xFF192033)),
-                solidSurface = parseHexColorOr(matchedRemote.solidSurfaceHex, Color(0xFF161C2C)),
+                cardSurface = if (isLegacyCorruptedGlassHex(matchedRemote.cardSurfaceHex)) Color(0xFF192033)
+                else parseHexColorOr(matchedRemote.cardSurfaceHex, Color(0xFF192033)),
+                solidSurface = if (isLegacyCorruptedGlassHex(matchedRemote.solidSurfaceHex)) Color(0xFF161C2C)
+                else parseHexColorOr(matchedRemote.solidSurfaceHex, Color(0xFF161C2C)),
                 accent = parseHexColorOr(matchedRemote.accentHex, Color(0xFFE5A478)),
                 accentSecondary = parseHexColorOr(matchedRemote.accentSecondaryHex, Color(0xFF60A5FA)),
                 textPrimary = Color(0xFFF8FAFC),
@@ -171,13 +211,13 @@ fun VesperMusicTheme(
             isGlass = false
         )
         ThemeStyle.GLASSIC -> VesperPalette(
-            backgroundTop = if (settings.dynamicColorsEnabled) dynSurface else Color(0xFF101930),
-            backgroundMid = Color(0xFF0A1022),
-            backgroundBottom = Color(0xFF050812),
-            cardSurface = Color(0x28FFFFFF),
-            solidSurface = Color(0xCC131B30),
-            accent = if (settings.dynamicColorsEnabled) dynPrimary else Color(0xFFF0B48A),
-            accentSecondary = if (settings.dynamicColorsEnabled) dynSecondary else Color(0xFF7DD3FC),
+            backgroundTop = if (settings.dynamicColorsEnabled) dynSurface else Color(0xFF10213F),
+            backgroundMid = Color(0xFF0A1429),
+            backgroundBottom = Color(0xFF050914),
+            cardSurface = Color(0x1FFFFFFF),
+            solidSurface = Color(0xD612213D),
+            accent = if (settings.dynamicColorsEnabled) dynPrimary else Color(0xFF8EC5FF),
+            accentSecondary = if (settings.dynamicColorsEnabled) dynSecondary else Color(0xFFC4B5FD),
             textPrimary = Color(0xFFFFFFFF),
             textSecondary = Color(0xFFE2E8F0),
             isGlass = true
@@ -377,8 +417,8 @@ fun VesperBackdrop(
                     .background(Color.Black.copy(alpha = settings.wallpaperDimAlpha.coerceIn(0.15f, 0.9f)))
             )
         } else if (palette.isGlass) {
-            // Rich diffused optical light fields behind Glassic surfaces for authentic glass refraction & depth
-            val bloomBlur = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(78.dp) else Modifier
+            // Layered optical bokeh light fields behind frosted glass surfaces for genuine liquid-glass depth & refraction
+            val bloomBlur = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(88.dp) else Modifier
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -386,14 +426,14 @@ fun VesperBackdrop(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(340.dp)
-                        .offset(x = (-60).dp, y = (-40).dp)
+                        .size(380.dp)
+                        .offset(x = (-80).dp, y = (-50).dp)
                         .clip(CircleShape)
                         .background(
                             Brush.radialGradient(
                                 colors = listOf(
-                                    palette.accent.copy(alpha = 0.44f),
-                                    palette.accent.copy(alpha = 0.14f),
+                                    palette.accent.copy(alpha = 0.52f),
+                                    palette.accent.copy(alpha = 0.18f),
                                     Color.Transparent
                                 )
                             )
@@ -401,52 +441,68 @@ fun VesperBackdrop(
                 )
                 Box(
                     modifier = Modifier
-                        .size(320.dp)
+                        .size(360.dp)
                         .align(Alignment.CenterEnd)
-                        .offset(x = 70.dp, y = (-50).dp)
+                        .offset(x = 85.dp, y = (-60).dp)
                         .clip(CircleShape)
                         .background(
                             Brush.radialGradient(
                                 colors = listOf(
-                                    palette.accentSecondary.copy(alpha = 0.36f),
-                                    palette.accentSecondary.copy(alpha = 0.10f),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                )
-                Box(
-                    modifier = Modifier
-                        .size(260.dp)
-                        .align(Alignment.CenterStart)
-                        .offset(x = (-60).dp, y = 40.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    Color(0xFF6366F1).copy(alpha = 0.24f),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                )
-                Box(
-                    modifier = Modifier
-                        .size(340.dp)
-                        .align(Alignment.BottomCenter)
-                        .offset(x = 40.dp, y = 70.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    palette.accent.copy(alpha = 0.28f),
+                                    palette.accentSecondary.copy(alpha = 0.44f),
                                     palette.accentSecondary.copy(alpha = 0.14f),
                                     Color.Transparent
                                 )
                             )
                         )
                 )
+                Box(
+                    modifier = Modifier
+                        .size(290.dp)
+                        .align(Alignment.CenterStart)
+                        .offset(x = (-70).dp, y = 70.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.14f),
+                                    palette.accentSecondary.copy(alpha = 0.16f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .size(380.dp)
+                        .align(Alignment.BottomCenter)
+                        .offset(x = 36.dp, y = 90.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    palette.accent.copy(alpha = 0.34f),
+                                    palette.accentSecondary.copy(alpha = 0.18f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
             }
+            // Subtle diagonal specular reflection veil across the glass canvas
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.06f),
+                                Color.Transparent,
+                                palette.accentSecondary.copy(alpha = 0.05f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
         }
 
         if (!palette.isFullSolid) {
@@ -500,10 +556,10 @@ fun Modifier.vesperGlassCard(cornerRadius: Dp = 18.dp): Modifier {
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.21f),
-                        Color.White.copy(alpha = 0.08f),
-                        palette.accent.copy(alpha = 0.07f),
-                        Color.White.copy(alpha = 0.12f)
+                        Color.White.copy(alpha = 0.24f),
+                        Color.White.copy(alpha = 0.09f),
+                        palette.accent.copy(alpha = 0.08f),
+                        Color.White.copy(alpha = 0.14f)
                     )
                 )
             )
@@ -511,9 +567,9 @@ fun Modifier.vesperGlassCard(cornerRadius: Dp = 18.dp): Modifier {
                 width = 1.dp,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.48f),
-                        Color.White.copy(alpha = 0.14f),
-                        palette.accentSecondary.copy(alpha = 0.26f)
+                        Color.White.copy(alpha = 0.54f),
+                        Color.White.copy(alpha = 0.16f),
+                        palette.accentSecondary.copy(alpha = 0.30f)
                     )
                 ),
                 shape = shape

@@ -99,9 +99,26 @@ async function sendFcmPayload({ topic = 'vesper_all', token: fcmToken, data }) {
   const sa = firebaseServiceAccount();
   if (!sa.project_id) throw new Error('Firebase service account project_id is missing');
   const accessToken = await firebaseAccessToken();
+  const title = clean(data?.title, 180) || 'Vesper Music';
+  const body = clean(data?.message, 500) || 'Tap to view details.';
+  const tag = clean(data?.announcementId || data?.type, 100) || 'vesper_alert';
   const message = {
+    notification: { title, body },
     data,
-    android: { priority: 'HIGH' },
+    android: {
+      priority: 'HIGH',
+      ttl: '86400s',
+      notification: {
+        channel_id: 'vesper_heads_up_v3',
+        notification_priority: 'PRIORITY_MAX',
+        default_sound: true,
+        default_vibrate_timings: true,
+        default_light_settings: true,
+        visibility: 'PUBLIC',
+        icon: 'ic_notifications',
+        tag
+      }
+    },
     ...(fcmToken ? { token: fcmToken } : { topic })
   };
   const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`, {
@@ -137,6 +154,7 @@ async function sendFcmUpdate(update) {
     topic: 'vesper_all',
     data: {
       type: 'update',
+      announcementId: `update_${String(update.latestVersionCode)}`,
       title: clean(update.updateDialogTitle, 180) || 'A new release of Vesper Music is ready to download & install.',
       message: clean(update.updateDialogMessage, 500),
       latestVersionCode: String(update.latestVersionCode),
@@ -256,17 +274,17 @@ async function createAdminSession(c, admin) {
 }
 
 const DEFAULT_VESPER_THEMES = [
-  ['builtin_obsidian_dark', 'obsidian-dark', 'Obsidian Dark', 'Deep midnight gradient', '#0E111A', '#090B11', '#06070B', '#161924', '#161924', '#E5A478', '#C9785C', false, false, true, false, true, 1],
-  ['builtin_pure_glassic', 'pure-glassic', 'Pure Glassic', 'Real frosted glass blur', '#101930', '#0A1022', '#050812', '#28FFFFFF', '#CC131B30', '#F0B48A', '#7DD3FC', false, true, true, false, true, 2],
-  ['builtin_midnight_aurora', 'midnight-aurora', 'Midnight Aurora', 'Violet nebula glow', '#21184B', '#101124', '#06070D', '#181730', '#181730', '#A78BFA', '#60A5FA', false, false, true, false, true, 3],
-  ['builtin_sunset_ember', 'sunset-ember', 'Sunset Ember', 'Warm copper dusk', '#3E1720', '#190E15', '#070609', '#1F141A', '#1F141A', '#F59E0B', '#FB7185', false, false, true, false, true, 4],
-  ['builtin_emerald_abyss', 'emerald-abyss', 'Emerald Abyss', 'Bioluminescent teal', '#0E3431', '#091A1D', '#05090B', '#102223', '#102223', '#34D399', '#2DD4BF', false, false, true, false, true, 5],
-  ['builtin_crimson_horizon', 'crimson-horizon', 'Crimson Horizon', 'Coral horizon gradient', '#0A070A', '#0A070A', '#070609', '#181116', '#181116', '#FB7185', '#F97316', false, false, false, false, true, 6],
-  ['builtin_cobalt_horizon', 'cobalt-horizon', 'Cobalt Horizon', 'Azure horizon gradient', '#070910', '#070910', '#06080D', '#101724', '#101724', '#38BDF8', '#818CF8', false, false, false, false, true, 7],
-  ['builtin_pitch_black', 'pitch-black', 'Pitch Black', 'True OLED solid black', '#050507', '#050507', '#050507', '#121318', '#121318', '#E5A478', '#9CA3AF', true, false, false, false, true, 8],
-  ['builtin_graphite_slate', 'graphite-slate', 'Graphite Slate', 'Pure matte dark slate', '#141821', '#141821', '#141821', '#1E2430', '#1E2430', '#60A5FA', '#818CF8', true, false, false, false, true, 9],
-  ['builtin_espresso_cocoa', 'espresso-cocoa', 'Espresso Cocoa', 'Pure matte warm dark', '#16100E', '#16100E', '#16100E', '#221916', '#221916', '#F59E0B', '#FB7185', true, false, false, false, true, 10],
-  ['builtin_dynamic_colors', 'dynamic-colors', 'Dynamic Colors', 'Matches system wallpaper', '#121829', '#0C0E16', '#07080C', '#151822', '#151822', '#E5A478', '#60A5FA', false, false, true, true, true, 11]
+  ['builtin_obsidian_dark', 'obsidian-dark', 'Obsidian Dark', 'Obsidian & champagne copper', '#111521', '#0A0C13', '#06070B', '#171C29', '#151925', '#E5A478', '#C9785C', false, false, true, false, true, 1],
+  ['builtin_pure_glassic', 'pure-glassic', 'Pure Glassic', 'Liquid frosted studio glass', '#12264A', '#0B1730', '#050A14', '#1D355E', '#10203B', '#7DD3FC', '#C4B5FD', false, true, true, false, true, 2],
+  ['builtin_midnight_aurora', 'midnight-aurora', 'Midnight Aurora', 'Electric violet nebula', '#24144F', '#120C29', '#06060F', '#1B1438', '#171130', '#A78BFA', '#38BDF8', false, false, true, false, true, 3],
+  ['builtin_sunset_ember', 'sunset-ember', 'Sunset Ember', 'Crimson dusk & coral glow', '#431521', '#1D0B12', '#090406', '#241118', '#1E0E14', '#FB7185', '#FDBA74', false, false, true, false, true, 4],
+  ['builtin_emerald_abyss', 'emerald-abyss', 'Emerald Abyss', 'Bioluminescent deep emerald', '#0A352A', '#071B17', '#040B09', '#0F2621', '#0D211D', '#34D399', '#10B981', false, false, true, false, true, 5],
+  ['builtin_crimson_horizon', 'crimson-horizon', 'Crimson Horizon', 'Velvet ruby horizon', '#26080E', '#130508', '#080305', '#220C12', '#1D090F', '#F43F5E', '#E11D48', false, false, false, false, true, 6],
+  ['builtin_cobalt_horizon', 'cobalt-horizon', 'Cobalt Horizon', 'Royal sapphire azure', '#091936', '#071022', '#040710', '#101F3B', '#0D1A33', '#3B82F6', '#60A5FA', false, false, false, false, true, 7],
+  ['builtin_pitch_black', 'pitch-black', 'Pitch Black', 'OLED black & platinum', '#050507', '#050507', '#050507', '#121318', '#101116', '#E4E4E7', '#94A3B8', true, false, false, false, true, 8],
+  ['builtin_graphite_slate', 'graphite-slate', 'Graphite Slate', 'Gunmetal & periwinkle', '#161B26', '#161B26', '#161B26', '#212838', '#1D2331', '#818CF8', '#6366F1', true, false, false, false, true, 9],
+  ['builtin_espresso_cocoa', 'espresso-cocoa', 'Espresso Cocoa', 'Roast mocha & caramel', '#1B120E', '#1B120E', '#1B120E', '#2A1D16', '#241812', '#D97706', '#B45309', true, false, false, false, true, 10],
+  ['builtin_dynamic_colors', 'dynamic-colors', 'Dynamic Colors', 'Adaptive wallpaper iris', '#101A26', '#0A1019', '#06090F', '#152030', '#121C2B', '#2DD4BF', '#818CF8', false, false, true, true, true, 11]
 ];
 
 let schemaChecked = false;
@@ -280,6 +298,7 @@ async function ensureExtendedSchemaAndSeed() {
     ALTER TABLE announcements ADD COLUMN IF NOT EXISTS notification_type TEXT NOT NULL DEFAULT 'announcement';
     UPDATE announcements SET notification_type='theme' WHERE notification_type='announcement' AND title ILIKE 'New Theme:%';
     UPDATE announcements SET notification_type='update' WHERE notification_type='announcement' AND title ILIKE 'New Update%';
+    UPDATE remote_themes SET bg_top='#12264A', bg_mid='#0B1730', bg_bottom='#050A14', card_surface='#1D355E', solid_surface='#10203B', accent='#7DD3FC', accent_secondary='#C4B5FD', is_glass=true, is_full_solid=false WHERE slug='pure-glassic' AND (card_surface IN ('#28FFFF', '#28FFFFFF') OR solid_surface IN ('#CC131B', '#CC131B30') OR is_glass=false);
   `);
   const st = await pool.query('SELECT themes_seeded FROM app_state WHERE id=1');
   if (!st.rows[0]?.themes_seeded) {
