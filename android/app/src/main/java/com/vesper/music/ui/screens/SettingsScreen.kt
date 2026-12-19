@@ -106,7 +106,7 @@ fun SettingsScreen(
     val activeRemoteTheme = settings.remoteThemeId?.let { rid ->
         publishedThemes.firstOrNull { it.id == rid || it.slug == rid }
     } ?: publishedThemes.firstOrNull { it.slug == activeSlug }
-    val currentThemeLabel = activeRemoteTheme?.name ?: settings.themeStyle.label
+    val currentThemeLabel = activeRemoteTheme?.name ?: "Default"
 
     val dialogBgColor = if (palette.isGlass) Color(0xE6182034) else palette.solidSurface
 
@@ -413,28 +413,7 @@ fun SettingsScreen(
     }
 
     if (showThemeDialog) {
-        val builtinSlugs = remember {
-            setOf(
-                "obsidian-dark",
-                "pure-glassic",
-                "midnight-aurora",
-                "sunset-ember",
-                "emerald-abyss",
-                "crimson-horizon",
-                "cobalt-horizon",
-                "pitch-black",
-                "graphite-slate",
-                "espresso-cocoa",
-                "dynamic-colors"
-            )
-        }
-        val customPublishedThemes = remember(publishedThemes) {
-            publishedThemes.filter { it.slug.lowercase() !in builtinSlugs }
-        }
-        val serverBySlug = remember(publishedThemes) {
-            publishedThemes.associateBy { it.slug.lowercase() }
-        }
-        val totalCount = customPublishedThemes.size + ThemeStyle.entries.size
+        val styleWord = if (publishedThemes.size == 1) "style" else "styles"
 
         AlertDialog(
             onDismissRequest = { showThemeDialog = false },
@@ -450,162 +429,94 @@ fun SettingsScreen(
                         color = Color.White
                     )
                     Text(
-                        text = "$totalCount visual styles · $currentThemeLabel",
+                        text = if (publishedThemes.isEmpty()) "No themes published yet"
+                        else "${publishedThemes.size} $styleWord · $currentThemeLabel",
                         fontSize = 12.sp,
                         color = palette.accent
                     )
                 }
             },
             text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    customPublishedThemes.forEach { rt ->
-                        val selected = settings.remoteThemeId == rt.id ||
-                            settings.remoteThemeId == rt.slug ||
-                            activeRemoteTheme?.id == rt.id
-                        val c1 = if (rt.isDynamic) palette.accent.copy(alpha = 0.7f)
-                        else parsePreviewHex(rt.bgTopHex, Color(0xFF121829))
-                        val c2 = if (rt.isDynamic) Color(0xFF07080C)
-                        else parsePreviewHex(rt.accentHex, palette.accent)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (selected) palette.accent.copy(alpha = 0.16f)
-                                    else Color.White.copy(alpha = 0.04f)
-                                )
-                                .clickable {
-                                    onUpdateSettings(settings.copy(remoteThemeId = rt.id))
-                                    showThemeDialog = false
-                                }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
+                if (publishedThemes.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No themes are published yet.\nThemes published from Vesper Admin will appear here.",
+                            color = Color(0xFFA1A1AA),
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        publishedThemes.forEach { rt ->
+                            val selected = settings.remoteThemeId == rt.id ||
+                                settings.remoteThemeId == rt.slug ||
+                                activeRemoteTheme?.id == rt.id
+                            val c1 = if (rt.isDynamic) palette.accent.copy(alpha = 0.7f)
+                            else parsePreviewHex(rt.bgTopHex, Color(0xFF121829))
+                            val c2 = if (rt.isDynamic) Color(0xFF07080C)
+                            else parsePreviewHex(rt.accentHex, palette.accent)
+                            Row(
                                 modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Brush.linearGradient(listOf(c1, c2)))
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(1.dp)
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        if (selected) palette.accent.copy(alpha = 0.16f)
+                                        else Color.White.copy(alpha = 0.04f)
+                                    )
+                                    .clickable {
+                                        onUpdateSettings(settings.copy(remoteThemeId = rt.id))
+                                        showThemeDialog = false
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = rt.name,
-                                    color = if (selected) palette.accent else Color.White,
-                                    fontSize = 14.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Brush.linearGradient(listOf(c1, c2)))
                                 )
-                                if (rt.subtitle.isNotBlank()) {
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                                ) {
                                     Text(
-                                        text = rt.subtitle,
-                                        color = Color(0xFFA1A1AA),
-                                        fontSize = 11.5.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = rt.name,
+                                        color = if (selected) palette.accent else Color.White,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                    )
+                                    if (rt.subtitle.isNotBlank()) {
+                                        Text(
+                                            text = rt.subtitle,
+                                            color = Color(0xFFA1A1AA),
+                                            fontSize = 11.5.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                if (selected) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_check_circle),
+                                        contentDescription = "Selected",
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
-                            }
-                            if (selected) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_check_circle),
-                                    contentDescription = "Selected",
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = "Built-in Themes",
-                        color = palette.accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = if (customPublishedThemes.isNotEmpty()) 6.dp else 0.dp, bottom = 2.dp)
-                    )
-
-                    ThemeStyle.entries.forEach { style ->
-                        val slug = when (style) {
-                            ThemeStyle.OBSIDIAN -> "obsidian-dark"
-                            ThemeStyle.GLASSIC -> "pure-glassic"
-                            ThemeStyle.MIDNIGHT_AURORA -> "midnight-aurora"
-                            ThemeStyle.SUNSET_EMBER -> "sunset-ember"
-                            ThemeStyle.EMERALD_ABYSS -> "emerald-abyss"
-                            ThemeStyle.CRIMSON_HORIZON -> "crimson-horizon"
-                            ThemeStyle.COBALT_HORIZON -> "cobalt-horizon"
-                            ThemeStyle.SOLID_PITCH -> "pitch-black"
-                            ThemeStyle.SOLID_SLATE -> "graphite-slate"
-                            ThemeStyle.SOLID_ESPRESSO -> "espresso-cocoa"
-                            ThemeStyle.DYNAMIC_ARTWORK -> "dynamic-colors"
-                        }
-                        val serverOverride = serverBySlug[slug]
-                        val selected = (settings.remoteThemeId == null && settings.themeStyle == style) ||
-                            (serverOverride != null && (settings.remoteThemeId == serverOverride.id || settings.remoteThemeId == serverOverride.slug))
-                        val (c1, c2) = if (serverOverride != null && !serverOverride.isDynamic) {
-                            parsePreviewHex(serverOverride.bgTopHex, themePreviewColors(style, palette.accent).first) to
-                                parsePreviewHex(serverOverride.accentHex, themePreviewColors(style, palette.accent).second)
-                        } else {
-                            themePreviewColors(style, palette.accent)
-                        }
-                        val displayName = serverOverride?.name?.ifBlank { style.label } ?: style.label
-                        val displaySubtitle = serverOverride?.subtitle?.ifBlank { themeSubtitle(style) } ?: themeSubtitle(style)
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (selected) palette.accent.copy(alpha = 0.16f)
-                                    else Color.White.copy(alpha = 0.04f)
-                                )
-                                .clickable {
-                                    onUpdateSettings(settings.copy(themeStyle = style, remoteThemeId = null))
-                                    showThemeDialog = false
-                                }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Brush.linearGradient(listOf(c1, c2)))
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(1.dp)
-                            ) {
-                                Text(
-                                    text = displayName,
-                                    color = if (selected) palette.accent else Color.White,
-                                    fontSize = 14.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                                )
-                                Text(
-                                    text = displaySubtitle,
-                                    color = Color(0xFFA1A1AA),
-                                    fontSize = 11.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (selected) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_check_circle),
-                                    contentDescription = "Selected",
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(20.dp)
-                                )
                             }
                         }
                     }
@@ -1008,34 +919,6 @@ private fun parsePreviewHex(hex: String, fallback: Color): Color {
         8 -> Color(value.toInt())
         else -> fallback
     }
-}
-
-private fun themePreviewColors(style: ThemeStyle, accent: Color): Pair<Color, Color> = when (style) {
-    ThemeStyle.OBSIDIAN -> Color(0xFF1A2030) to Color(0xFF090B11)
-    ThemeStyle.GLASSIC -> Color(0xFF1E3A6D) to Color(0xFF0A1022)
-    ThemeStyle.MIDNIGHT_AURORA -> Color(0xFF4C3A9E) to Color(0xFF0F1124)
-    ThemeStyle.SUNSET_EMBER -> Color(0xFF7C2D36) to Color(0xFF1A0E14)
-    ThemeStyle.EMERALD_ABYSS -> Color(0xFF115E59) to Color(0xFF07191C)
-    ThemeStyle.CRIMSON_HORIZON -> Color(0xFFFB7185) to Color(0xFF0A070A)
-    ThemeStyle.COBALT_HORIZON -> Color(0xFF38BDF8) to Color(0xFF070910)
-    ThemeStyle.SOLID_PITCH -> Color(0xFF18181B) to Color(0xFF050507)
-    ThemeStyle.SOLID_SLATE -> Color(0xFF283042) to Color(0xFF141821)
-    ThemeStyle.SOLID_ESPRESSO -> Color(0xFF382721) to Color(0xFF16100E)
-    ThemeStyle.DYNAMIC_ARTWORK -> accent.copy(alpha = 0.7f) to Color(0xFF07080C)
-}
-
-private fun themeSubtitle(style: ThemeStyle): String = when (style) {
-    ThemeStyle.OBSIDIAN -> "Deep midnight gradient"
-    ThemeStyle.GLASSIC -> "Real frosted glass blur"
-    ThemeStyle.MIDNIGHT_AURORA -> "Violet nebula glow"
-    ThemeStyle.SUNSET_EMBER -> "Warm copper dusk"
-    ThemeStyle.EMERALD_ABYSS -> "Bioluminescent teal"
-    ThemeStyle.CRIMSON_HORIZON -> "Coral horizon gradient"
-    ThemeStyle.COBALT_HORIZON -> "Azure horizon gradient"
-    ThemeStyle.SOLID_PITCH -> "True OLED solid black"
-    ThemeStyle.SOLID_SLATE -> "Pure matte dark slate"
-    ThemeStyle.SOLID_ESPRESSO -> "Pure matte warm dark"
-    ThemeStyle.DYNAMIC_ARTWORK -> "Matches system wallpaper"
 }
 
 @Composable
