@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.asStateFlow
 object VesperNotificationHelper {
     const val CHANNEL_ID = "vesper_announcements_v2"
     const val EXTRA_OPEN_NOTIFICATIONS = "vesper_open_notifications"
+    const val EXTRA_OPEN_SETTINGS = "vesper_open_settings"
     const val EXTRA_CHECK_UPDATE = "vesper_check_update"
     const val TOPIC_ALL = "vesper_all"
 
@@ -75,20 +76,38 @@ object VesperNotificationHelper {
 
         announcements.forEach { ann ->
             activeIds.add(ann.id)
-            val resolvedTitle = when (ann.type) {
+            val normalizedType = when {
+                ann.type.equals("update", ignoreCase = true) ||
+                    ann.title.startsWith("New Update", ignoreCase = true) -> "update"
+                ann.type.equals("theme", ignoreCase = true) ||
+                    ann.title.startsWith("New Theme:", ignoreCase = true) -> "theme"
+                else -> "announcement"
+            }
+            val resolvedTitle = when (normalizedType) {
                 "update" -> "New Update"
+                "theme" -> {
+                    val raw = ann.title.trim()
+                    if (raw.startsWith("New Theme", ignoreCase = true)) raw
+                    else if (raw.isNotBlank()) "New Theme: $raw"
+                    else "New Theme Available"
+                }
                 else -> ann.title.ifBlank { "Announcement" }
+            }
+            val resolvedCtaLabel = when (normalizedType) {
+                "update" -> "Download"
+                "theme" -> ann.ctaLabel.ifBlank { "Try" }
+                else -> ann.ctaLabel
             }
             val item = VesperNotificationItem(
                 id = ann.id,
                 title = resolvedTitle,
                 message = ann.message,
                 severity = ann.severity,
-                ctaLabel = if (ann.type == "update") "Download" else ann.ctaLabel,
+                ctaLabel = resolvedCtaLabel,
                 ctaUrl = ann.ctaUrl,
-                type = ann.type.ifBlank { "announcement" },
+                type = normalizedType,
                 receivedAt = if (ann.updatedAt > 0L) ann.updatedAt else System.currentTimeMillis(),
-                isRead = ann.id in seenIds
+                isRead = false
             )
             val isNew = repo.upsertNotification(item)
             if (isNew && ann.id !in seenIds) {
@@ -98,7 +117,8 @@ object VesperNotificationHelper {
                     notificationId = ann.id.hashCode(),
                     title = resolvedTitle,
                     message = ann.message,
-                    openUpdates = ann.type == "update"
+                    openUpdates = normalizedType == "update",
+                    openThemeSettings = normalizedType == "theme"
                 )
                 changedAny = true
             } else if (isNew) {
@@ -125,11 +145,29 @@ object VesperNotificationHelper {
         ctaLabel: String = "",
         ctaUrl: String = ""
     ) {
-        val cleanTitle = when (type) {
+        val normalizedType = when {
+            type.equals("update", ignoreCase = true) ||
+                title.startsWith("New Update", ignoreCase = true) -> "update"
+            type.equals("theme", ignoreCase = true) ||
+                title.startsWith("New Theme:", ignoreCase = true) -> "theme"
+            else -> "announcement"
+        }
+        val cleanTitle = when (normalizedType) {
             "update" -> "New Update"
+            "theme" -> {
+                val raw = title.trim()
+                if (raw.startsWith("New Theme", ignoreCase = true)) raw
+                else if (raw.isNotBlank()) "New Theme: $raw"
+                else "New Theme Available"
+            }
             else -> title.ifBlank { "Announcement" }
         }
         val cleanMessage = message.ifBlank { "Tap to view details." }
+        val cleanCta = when (normalizedType) {
+            "update" -> "Download"
+            "theme" -> ctaLabel.ifBlank { "Try" }
+            else -> ctaLabel
+        }
         val repo = PreferencesRepository(context)
         repo.markAnnouncementSeen(id)
         repo.upsertNotification(
@@ -138,9 +176,9 @@ object VesperNotificationHelper {
                 title = cleanTitle,
                 message = cleanMessage,
                 severity = severity,
-                ctaLabel = if (type == "update") "Download" else ctaLabel,
+                ctaLabel = cleanCta,
                 ctaUrl = ctaUrl,
-                type = type,
+                type = normalizedType,
                 receivedAt = System.currentTimeMillis(),
                 isRead = false
             )
@@ -151,7 +189,8 @@ object VesperNotificationHelper {
             notificationId = id.hashCode(),
             title = cleanTitle,
             message = cleanMessage,
-            openUpdates = type == "update"
+            openUpdates = normalizedType == "update",
+            openThemeSettings = normalizedType == "theme"
         )
     }
 
@@ -160,7 +199,8 @@ object VesperNotificationHelper {
         notificationId: Int,
         title: String,
         message: String,
-        openUpdates: Boolean = false
+        openUpdates: Boolean = false,
+        openThemeSettings: Boolean = false
     ) {
         ensureChannel(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -173,8 +213,9 @@ object VesperNotificationHelper {
 
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(EXTRA_OPEN_NOTIFICATIONS, !openUpdates)
+            putExtra(EXTRA_OPEN_NOTIFICATIONS, !openUpdates && !openThemeSettings)
             putExtra(EXTRA_CHECK_UPDATE, openUpdates)
+            putExtra(EXTRA_OPEN_SETTINGS, openThemeSettings)
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
@@ -183,14 +224,15 @@ object VesperNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val smallIcon = if (openThemeSettings) R.drawable.ic_palette else R.drawable.ic_notifications
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notifications)
+            .setSmallIcon(smallIcon)
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setAutoCancel(false)
+            .setAutoCancel(true)
             .setContentIntent(pendingIntent)
 
         runCatching {

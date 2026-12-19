@@ -37,7 +37,11 @@ class VesperMessagingService : FirebaseMessagingService() {
             ?: "fcm_${System.currentTimeMillis()}"
         val title = data["title"]?.trim()
             ?: notif?.title?.trim()
-            ?: if (type == "update") "Vesper Music Update Available" else "Vesper Music"
+            ?: when (type.lowercase()) {
+                "update" -> "New Update"
+                "theme" -> "New Theme"
+                else -> "Vesper Music"
+            }
         val message = data["message"]?.trim()
             ?: notif?.body?.trim()
             ?: "Tap to view details."

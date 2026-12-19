@@ -435,7 +435,7 @@ class PreferencesRepository(private val context: Context) {
         val isNew = existingIdx < 0
         if (existingIdx >= 0) {
             val prev = current[existingIdx]
-            current[existingIdx] = item.copy(isRead = prev.isRead && item.isRead)
+            current[existingIdx] = item.copy(isRead = prev.isRead)
         } else {
             current.add(0, item)
         }

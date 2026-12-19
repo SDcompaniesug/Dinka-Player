@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import 'dotenv/config';
 import express, {type NextFunction, type Request, type Response} from 'express';
+import nodemailer from 'nodemailer';
 import path from 'node:path';
 import {
   DEFAULT_UPDATE_MESSAGE,
@@ -122,30 +123,35 @@ function signClientToken(payload: Record<string, unknown>, ttlMs: number): strin
   return `${body}.${sig}`;
 }
 
-async function sendPasswordResetEmail(email: string, pin: string): Promise<void> {
-  const key = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.RESEND_FROM_EMAIL?.trim();
-  if (!key || !from) {
-    throw new Error('Password reset email is not configured');
+function isGmailConfigured(): boolean {
+  const user = (process.env.GMAIL_USER?.trim() || process.env.ADMIN_EMAIL?.trim() || '');
+  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '').trim();
+  return Boolean(user && pass);
+}
+
+async function sendPasswordResetEmail(toGmail: string, pin: string): Promise<void> {
+  const gmailUser = (process.env.GMAIL_USER?.trim() || process.env.ADMIN_EMAIL?.trim() || '');
+  const gmailAppPass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '').trim();
+  const fromName = process.env.GMAIL_FROM_NAME?.trim() || 'Vesper Admin';
+  if (!gmailUser || !gmailAppPass) {
+    throw new Error('GMAIL_NOT_CONFIGURED');
   }
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${key}`,
-      'Content-Type': 'application/json',
+  const transporter = nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    auth: {
+      user: gmailUser,
+      pass: gmailAppPass,
     },
-    body: JSON.stringify({
-      from,
-      to: [email],
-      subject: 'Your Vesper Admin password reset PIN',
-      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#171717"><h2>Vesper Admin</h2><p>Use this six-digit PIN to reset your administrator password:</p><div style="font-size:32px;letter-spacing:8px;font-weight:700;padding:18px;background:#f4f4f5;border-radius:12px;text-align:center">${pin}</div><p>This PIN expires in 10 minutes. If you did not request this reset, you can ignore this email.</p></div>`,
-    }),
   });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '');
-    console.error('[vesper-email] Resend rejected reset mail', response.status, detail);
-    throw new Error('Unable to deliver reset email');
-  }
+  await transporter.sendMail({
+    from: `"${fromName}" <${gmailUser}>`,
+    to: toGmail,
+    subject: 'Your Vesper Admin 6-digit reset PIN',
+    text: `Your Vesper Admin password reset PIN is: ${pin}\n\nThis 6-digit PIN expires in 10 minutes. If you did not request this reset, you can ignore this message.`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#171717"><h2>Vesper Admin</h2><p>Use this 6-digit PIN to reset your administrator password:</p><div style="font-size:32px;letter-spacing:8px;font-weight:700;padding:18px;background:#f4f4f5;border-radius:12px;text-align:center">${pin}</div><p>This PIN expires in 10 minutes. If you did not request this reset, you can safely ignore this message.</p></div>`,
+  });
 }
 
 async function broadcastPublicState(): Promise<{
@@ -257,7 +263,8 @@ async function start() {
         firebaseAdminConfigured: isFirebaseAdminConfigured(),
         firebaseRtdbConfigured: isFirebaseRtdbConfigured(),
         revision: snap.revision,
-        resendConfigured: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL),
+        gmailConfigured: isGmailConfigured(),
+        resendConfigured: isGmailConfigured(),
       },
       'Service is operational',
     );
@@ -547,7 +554,8 @@ async function start() {
       storage: store.hasNeon() ? 'neon' : 'local-preview',
       firebaseRtdbConfigured: isFirebaseRtdbConfigured(),
       rtdbUrl: getPublicFirebaseRtdbUrl(),
-      resendConfigured: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL),
+      gmailConfigured: isGmailConfigured(),
+      resendConfigured: isGmailConfigured(),
     });
   });
 
@@ -667,16 +675,23 @@ async function start() {
     const b = (req.body || {}) as Record<string, unknown>;
     const email = clean(b.email, 254).toLowerCase();
     if (!email.includes('@')) {
-      const msg = 'Enter a valid email address';
+      const msg = 'Enter a valid Gmail address';
       if (wrapEnvelope) sendError(res, 400, 'VALIDATION_ERROR', msg);
       else res.status(400).json({error: msg});
+      return;
+    }
+    if (!isGmailConfigured()) {
+      const msg =
+        'Gmail SMTP is not configured on the server. Set GMAIL_USER and GMAIL_APP_PASSWORD (Google App Password).';
+      if (wrapEnvelope) sendError(res, 503, 'GMAIL_NOT_CONFIGURED', msg);
+      else res.status(503).json({error: msg});
       return;
     }
     await store.ensureConfiguredAdmin();
     const admin = await store.findActiveAdminByEmail(email);
     if (!admin) {
-      // Do not disclose whether arbitrary email belongs to an administrator
-      if (wrapEnvelope) sendSuccess(res, {ok: true}, 'If this email is registered, a PIN has been sent.');
+      // Do not disclose whether arbitrary Gmail belongs to an administrator
+      if (wrapEnvelope) sendSuccess(res, {ok: true}, 'If this Gmail is registered, a 6-digit PIN has been sent.');
       else res.json({ok: true});
       return;
     }
@@ -686,13 +701,17 @@ async function start() {
       await sendPasswordResetEmail(admin.email, pin);
     } catch (err) {
       await store.deletePasswordResetsForAdmin(admin.id);
-      console.error('[vesper-reset]', err);
-      const msg = 'Password reset email is temporarily unavailable';
-      if (wrapEnvelope) sendError(res, 503, 'EMAIL_UNAVAILABLE', msg);
+      const errMsg = err instanceof Error ? err.message : 'SMTP error';
+      console.error('[vesper-gmail-reset]', errMsg);
+      const msg =
+        errMsg === 'GMAIL_NOT_CONFIGURED'
+          ? 'Gmail SMTP is not configured on the server. Set GMAIL_USER and GMAIL_APP_PASSWORD (Google App Password).'
+          : 'Unable to send 6-digit PIN via Gmail. Verify GMAIL_USER and GMAIL_APP_PASSWORD on the server.';
+      if (wrapEnvelope) sendError(res, 503, 'GMAIL_UNAVAILABLE', msg);
       else res.status(503).json({error: msg});
       return;
     }
-    if (wrapEnvelope) sendSuccess(res, {ok: true}, 'If this email is registered, a PIN has been sent.');
+    if (wrapEnvelope) sendSuccess(res, {ok: true}, 'If this Gmail is registered, a 6-digit PIN has been sent.');
     else res.json({ok: true});
   };
   app.post('/api/v1/admin/auth/password-reset/request', (req, res) =>
@@ -787,7 +806,8 @@ async function start() {
         firebaseAdminConfigured: isFirebaseAdminConfigured(),
         firebaseRtdbConfigured: isFirebaseRtdbConfigured(),
         rtdbUrl: getPublicFirebaseRtdbUrl(),
-        resendConfigured: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL),
+        gmailConfigured: isGmailConfigured(),
+        resendConfigured: isGmailConfigured(),
       });
     } catch (err) {
       res.status(500).json({
@@ -1111,20 +1131,31 @@ async function start() {
 
       const becameNewlyPublished =
         theme.enabled && (!previous || (!previous.enabled && theme.enabled));
+      let push: {sent: boolean; messageName?: string; error?: string; reason?: string} = {
+        sent: false,
+        reason: becameNewlyPublished ? 'Push not attempted' : 'No new publish event',
+      };
       if (becameNewlyPublished) {
         const themeTitle = `New Theme: ${theme.name}`;
         const themeMessage = theme.subtitle || 'Try this new look in Settings → Theme & Appearance';
+        const existingNotice = (await store.listAllAnnouncements()).find(
+          (a) =>
+            a.active &&
+            (a.type === 'theme' || a.title.toLowerCase().startsWith('new theme:')) &&
+            a.title.toLowerCase() === themeTitle.toLowerCase(),
+        );
         const notice = await store.upsertAnnouncement({
+          id: existingNotice?.id,
           title: themeTitle,
           message: themeMessage,
           severity: 'info',
           type: 'theme',
-          ctaLabel: '',
+          ctaLabel: 'Try',
           ctaUrl: '',
           dismissible: true,
           active: true,
         });
-        await sendFcmMessage({
+        push = await sendFcmMessage({
           topic: 'vesper_all',
           data: {
             type: 'theme',
@@ -1132,6 +1163,7 @@ async function start() {
             title: themeTitle,
             message: themeMessage,
             severity: 'info',
+            ctaLabel: 'Try',
           },
         });
       }
@@ -1153,6 +1185,7 @@ async function start() {
         revision,
         published: theme.enabled,
         theme,
+        push,
         firebaseSync: sync.firebaseSync,
       };
       if (wrapEnvelope) sendSuccess(res, body, id ? 'Theme updated' : 'Theme created', id ? 200 : 201);
@@ -1191,20 +1224,31 @@ async function start() {
       sendError(res, 404, 'NOT_FOUND', 'Theme not found');
       return;
     }
+    let push: {sent: boolean; messageName?: string; error?: string; reason?: string} = {
+      sent: false,
+      reason: enabled ? 'Already published' : 'Theme unpublished',
+    };
     if (enabled && (!previous || !previous.enabled)) {
       const themeTitle = `New Theme: ${out.theme.name}`;
       const themeMessage = out.theme.subtitle || 'Try this new look in Settings → Theme & Appearance';
+      const existingNotice = (await store.listAllAnnouncements()).find(
+        (a) =>
+          a.active &&
+          (a.type === 'theme' || a.title.toLowerCase().startsWith('new theme:')) &&
+          a.title.toLowerCase() === themeTitle.toLowerCase(),
+      );
       const notice = await store.upsertAnnouncement({
+        id: existingNotice?.id,
         title: themeTitle,
         message: themeMessage,
         severity: 'info',
         type: 'theme',
-        ctaLabel: '',
+        ctaLabel: 'Try',
         ctaUrl: '',
         dismissible: true,
         active: true,
       });
-      await sendFcmMessage({
+      push = await sendFcmMessage({
         topic: 'vesper_all',
         data: {
           type: 'theme',
@@ -1212,6 +1256,7 @@ async function start() {
           title: themeTitle,
           message: themeMessage,
           severity: 'info',
+          ctaLabel: 'Try',
         },
       });
     }
@@ -1228,7 +1273,7 @@ async function start() {
     const sync = await broadcastPublicState();
     sendSuccess(
       res,
-      {theme: out.theme, revision: out.revision, published: enabled, firebaseSync: sync.firebaseSync},
+      {theme: out.theme, revision: out.revision, published: enabled, push, firebaseSync: sync.firebaseSync},
       enabled ? 'Theme published' : 'Theme unpublished',
     );
   };

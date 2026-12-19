@@ -865,6 +865,7 @@ fun SongActionsBottomSheet(
     onAddToQueue: () -> Unit,
     onToggleFavorite: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    onShareSong: () -> Unit = {},
     onEditSong: () -> Unit,
     onAudioDetails: () -> Unit,
     onRemoveSong: () -> Unit
@@ -972,6 +973,15 @@ fun SongActionsBottomSheet(
                     onClick = {
                         onDismiss()
                         onAddToPlaylist()
+                    }
+                )
+                SheetActionItem(
+                    iconRes = R.drawable.ic_share,
+                    label = "Share",
+                    tint = Color.White,
+                    onClick = {
+                        onDismiss()
+                        onShareSong()
                     }
                 )
                 SheetActionItem(

@@ -73,9 +73,20 @@ fun NoticesAndLinksTab(
 
     val filteredAnnouncements = remember(announcements, filterType) {
         when (filterType) {
-            "announcement" -> announcements.filter { it.type.equals("announcement", ignoreCase = true) || it.type.isBlank() }
-            "update" -> announcements.filter { it.type.equals("update", ignoreCase = true) }
-            "theme" -> announcements.filter { it.type.equals("theme", ignoreCase = true) }
+            "announcement" -> announcements.filter {
+                !it.type.equals("update", ignoreCase = true) &&
+                    !it.type.equals("theme", ignoreCase = true) &&
+                    !it.title.startsWith("New Update", ignoreCase = true) &&
+                    !it.title.startsWith("New Theme:", ignoreCase = true)
+            }
+            "update" -> announcements.filter {
+                it.type.equals("update", ignoreCase = true) ||
+                    it.title.startsWith("New Update", ignoreCase = true)
+            }
+            "theme" -> announcements.filter {
+                it.type.equals("theme", ignoreCase = true) ||
+                    it.title.startsWith("New Theme:", ignoreCase = true)
+            }
             else -> announcements
         }
     }
@@ -211,7 +222,13 @@ fun NoticesAndLinksTab(
             }
         } else {
             items(filteredAnnouncements, key = { it.id }) { ann ->
-                val normType = ann.type.lowercase()
+                val normType = when {
+                    ann.type.equals("update", ignoreCase = true) ||
+                        ann.title.startsWith("New Update", ignoreCase = true) -> "update"
+                    ann.type.equals("theme", ignoreCase = true) ||
+                        ann.title.startsWith("New Theme:", ignoreCase = true) -> "theme"
+                    else -> "announcement"
+                }
                 val typeLabel = when (normType) {
                     "update" -> "UPDATE"
                     "theme" -> "THEME"

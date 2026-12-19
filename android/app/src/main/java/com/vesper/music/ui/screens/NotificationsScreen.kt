@@ -49,6 +49,7 @@ fun NotificationsScreen(
     onMarkRead: (String) -> Unit = {},
     onMarkAllRead: () -> Unit = {},
     onOpenUpdateDialog: (VesperNotificationItem) -> Unit = {},
+    onOpenThemeSettings: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val palette = LocalVesperPalette.current
@@ -136,7 +137,10 @@ fun NotificationsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(notifications, key = { it.id }) { item ->
-                    val isUpdate = item.type.equals("update", ignoreCase = true)
+                    val isUpdate = item.type.equals("update", ignoreCase = true) ||
+                        item.title.startsWith("New Update", ignoreCase = true)
+                    val isTheme = item.type.equals("theme", ignoreCase = true) ||
+                        item.title.startsWith("New Theme:", ignoreCase = true)
                     val accentTint = when {
                         isUpdate || item.severity == "release" -> Color(0xFF4ADE80)
                         item.severity == "warning" -> Color(0xFFF59E0B)
@@ -144,14 +148,15 @@ fun NotificationsScreen(
                     }
                     val itemIconRes = when {
                         isUpdate -> R.drawable.ic_download
-                        item.type.equals("theme", ignoreCase = true) -> R.drawable.ic_palette
+                        isTheme -> R.drawable.ic_palette
                         item.severity == "release" -> R.drawable.ic_campaign
                         else -> R.drawable.ic_notifications
                     }
-                    val resolvedTitle = if (isUpdate) {
-                        "New Update"
-                    } else {
-                        item.title.ifBlank { "Announcement" }
+                    val resolvedTitle = when {
+                        isUpdate -> "New Update"
+                        isTheme && !item.title.startsWith("New Theme", ignoreCase = true) ->
+                            "New Theme: ${item.title.ifBlank { "Available" }}"
+                        else -> item.title.ifBlank { "Announcement" }
                     }
 
                     Row(
@@ -263,6 +268,21 @@ fun NotificationsScreen(
                                             .clickable {
                                                 onMarkRead(item.id)
                                                 onOpenUpdateDialog(item)
+                                            }
+                                            .padding(horizontal = 11.dp, vertical = 4.dp)
+                                    )
+                                } else if (isTheme) {
+                                    Text(
+                                        text = item.ctaLabel.ifBlank { "Try" },
+                                        color = accentTint,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(accentTint.copy(alpha = 0.16f))
+                                            .clickable {
+                                                onMarkRead(item.id)
+                                                onOpenThemeSettings()
                                             }
                                             .padding(horizontal = 11.dp, vertical = 4.dp)
                                     )

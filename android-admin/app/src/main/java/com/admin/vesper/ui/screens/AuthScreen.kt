@@ -105,7 +105,7 @@ fun AuthScreen(
             text = when (mode) {
                 AuthFlowMode.LOGIN -> "Sign in to Vesper Control Center"
                 AuthFlowMode.RESET_REQUEST_PIN -> "Recover Admin Password"
-                AuthFlowMode.RESET_VERIFY_PIN -> "Verify 6-Digit Email PIN"
+                AuthFlowMode.RESET_VERIFY_PIN -> "Verify 6-Digit Gmail PIN"
                 AuthFlowMode.RESET_SET_PASSWORD -> "Set New Admin Password"
             },
             color = AdminColors.TextSecondary,
@@ -169,7 +169,7 @@ fun AuthScreen(
                     OutlinedTextField(
                         value = email,
                         onValueChange = { email = it },
-                        label = { Text("Administrator Email") },
+                        label = { Text("Administrator Gmail") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
@@ -248,7 +248,7 @@ fun AuthScreen(
 
                 AuthFlowMode.RESET_REQUEST_PIN -> {
                     Text(
-                        text = "Enter your administrator email. We will send a 6-digit recovery PIN that expires in 10 minutes.",
+                        text = "Enter your administrator Gmail. We will send a 6-digit recovery PIN to your Gmail inbox that expires in 10 minutes.",
                         color = AdminColors.TextSecondary,
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp
@@ -256,7 +256,7 @@ fun AuthScreen(
                     OutlinedTextField(
                         value = email,
                         onValueChange = { email = it },
-                        label = { Text("Administrator Email") },
+                        label = { Text("Administrator Gmail") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
@@ -298,7 +298,7 @@ fun AuthScreen(
 
                 AuthFlowMode.RESET_VERIFY_PIN -> {
                     Text(
-                        text = "Enter the 6-digit PIN sent to $email.",
+                        text = "Enter the 6-digit PIN sent to your Gmail ($email).",
                         color = AdminColors.TextSecondary,
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp

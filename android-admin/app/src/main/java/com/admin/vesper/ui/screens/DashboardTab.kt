@@ -279,6 +279,11 @@ fun DashboardTab(
                     if (overview.firebaseRtdbConfigured) "Firebase RTDB Live" else "Backend SSE",
                     if (overview.firebaseRtdbConfigured) AdminColors.MintSuccess else AdminColors.SkyAccent
                 )
+                StatusLine(
+                    "Gmail Reset PIN",
+                    if (overview.gmailConfigured) "Gmail SMTP Ready" else "Missing App Password",
+                    if (overview.gmailConfigured) AdminColors.MintSuccess else AdminColors.AmberWarn
+                )
                 StatusLine("API Endpoint", serverUrl, AdminColors.SkyAccent)
             }
         }

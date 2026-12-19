@@ -19,6 +19,7 @@ data class AdminAuthStatus(
     val storage: String, // "neon" | "local-preview"
     val firebaseRtdbConfigured: Boolean,
     val rtdbUrl: String,
+    val gmailConfigured: Boolean = false,
     val resendConfigured: Boolean = false
 )
 
@@ -117,6 +118,7 @@ data class AdminOverview(
     val firebaseAdminConfigured: Boolean = false,
     val firebaseRtdbConfigured: Boolean,
     val rtdbUrl: String,
+    val gmailConfigured: Boolean = false,
     val resendConfigured: Boolean = false,
     val updateConfig: AdminUpdateConfig,
     val remoteThemes: List<AdminRemoteTheme>,

@@ -88,6 +88,7 @@ object AdminApiClient {
             storage = o.optString("storage", "local-preview"),
             firebaseRtdbConfigured = o.optBoolean("firebaseRtdbConfigured", false),
             rtdbUrl = o.optString("rtdbUrl", ""),
+            gmailConfigured = o.optBoolean("gmailConfigured", o.optBoolean("resendConfigured", false)),
             resendConfigured = o.optBoolean("resendConfigured", false)
         )
     }
@@ -229,6 +230,7 @@ object AdminApiClient {
             firebaseAdminConfigured = o.optBoolean("firebaseAdminConfigured", false),
             firebaseRtdbConfigured = o.optBoolean("firebaseRtdbConfigured", false),
             rtdbUrl = o.optString("rtdbUrl", ""),
+            gmailConfigured = o.optBoolean("gmailConfigured", o.optBoolean("resendConfigured", false)),
             resendConfigured = o.optBoolean("resendConfigured", false),
             updateConfig = updateConfig,
             remoteThemes = themes,

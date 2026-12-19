@@ -537,6 +537,12 @@ export class VesperBackendStore {
         ADD COLUMN IF NOT EXISTS is_dynamic BOOLEAN NOT NULL DEFAULT FALSE;
       ALTER TABLE announcements
         ADD COLUMN IF NOT EXISTS notification_type TEXT NOT NULL DEFAULT 'announcement';
+      UPDATE announcements
+        SET notification_type = 'theme'
+        WHERE notification_type = 'announcement' AND title ILIKE 'New Theme:%';
+      UPDATE announcements
+        SET notification_type = 'update'
+        WHERE notification_type = 'announcement' AND title ILIKE 'New Update%';
 
       CREATE INDEX IF NOT EXISTS idx_admin_sessions_token_hash ON admin_sessions (token_hash);
       CREATE INDEX IF NOT EXISTS idx_admin_password_resets_admin_id ON admin_password_resets (admin_id);
@@ -666,14 +672,17 @@ export class VesperBackendStore {
           },
           remoteThemes: rawThemes,
           announcements: Array.isArray(parsed.announcements)
-            ? parsed.announcements.map((a) => ({
-                ...a,
-                type:
-                  (a as Partial<Announcement>).type === 'update' ||
-                  (a as Partial<Announcement>).type === 'theme'
-                    ? (a as Announcement).type
-                    : 'announcement',
-              }))
+            ? parsed.announcements.map((a) => {
+                const rawType = (a as Partial<Announcement>).type;
+                const titleLower = String(a.title || '').toLowerCase();
+                const type: AnnouncementType =
+                  rawType === 'update' || titleLower.startsWith('new update')
+                    ? 'update'
+                    : rawType === 'theme' || titleLower.startsWith('new theme:')
+                      ? 'theme'
+                      : 'announcement';
+                return {...a, type};
+              })
             : [],
           links: {...DEFAULT_LINKS, ...(parsed.links || {})},
           crashes: Array.isArray(parsed.crashes) ? parsed.crashes : [],
@@ -1993,12 +2002,18 @@ function mapThemeRow(r: Record<string, unknown>): RemoteTheme {
 
 function mapAnnouncementRow(r: Record<string, unknown>): Announcement {
   const sev = String(r.severity);
+  const title = String(r.title);
+  const titleLower = title.toLowerCase();
   const rawType = String(r.notification_type || 'announcement');
   const type: AnnouncementType =
-    rawType === 'update' || rawType === 'theme' ? rawType : 'announcement';
+    rawType === 'update' || titleLower.startsWith('new update')
+      ? 'update'
+      : rawType === 'theme' || titleLower.startsWith('new theme:')
+        ? 'theme'
+        : 'announcement';
   return {
     id: String(r.id),
-    title: String(r.title),
+    title,
     message: String(r.message),
     severity: sev === 'warning' || sev === 'release' ? sev : 'info',
     type,

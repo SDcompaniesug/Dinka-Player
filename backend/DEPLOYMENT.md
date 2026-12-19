@@ -8,8 +8,9 @@ Configure these variables in Vercel Project Settings -> Environment Variables:
 - `ADMIN_EMAIL` — Primary administrator email (`shakda256@gmail.com`)
 - `ADMIN_INITIAL_PASSWORD` — Strong initial admin password (never committed to source control or APKs)
 - `ADMIN_BOOTSTRAP_CODE` — Optional one-time initial claim code
-- `RESEND_API_KEY` — Resend API key for 6-digit reset PIN emails
-- `RESEND_FROM_EMAIL` — Verified sender in Resend
+- `GMAIL_USER` — Gmail address used to send 6-digit admin reset PINs (`shakda256@gmail.com`)
+- `GMAIL_APP_PASSWORD` — 16-character Google App Password (with 2-Step Verification enabled)
+- `GMAIL_FROM_NAME` — Optional sender display name (defaults to `Vesper Admin`)
 - `FIREBASE_DATABASE_URL` — `https://vesper-project-1eee1-default-rtdb.asia-southeast1.firebasedatabase.app`
 - `FIREBASE_PROJECT_ID` — `vesper-project-1eee1`
 - `FIREBASE_WEB_API_KEY` — Firebase project web API key

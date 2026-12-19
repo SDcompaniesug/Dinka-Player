@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
+import nodemailer from 'nodemailer';
 import { Pool } from 'pg';
 import { createHash, createSign, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 
@@ -190,25 +191,33 @@ async function ensureConfiguredAdmin() {
   }
 }
 
-async function sendPasswordResetEmail(email, pin) {
-  const key = process.env.RESEND_API_KEY;
-  const from = process.env.RESEND_FROM_EMAIL;
-  if (!key || !from) throw new Error('Password reset email is not configured');
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from,
-      to: [email],
-      subject: 'Your Vesper Admin password reset PIN',
-      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#171717"><h2>Vesper Admin</h2><p>Use this six-digit PIN to reset your administrator password:</p><div style="font-size:32px;letter-spacing:8px;font-weight:700;padding:18px;background:#f4f4f5;border-radius:12px;text-align:center">${pin}</div><p>This PIN expires in 10 minutes. If you did not request this reset, you can ignore this email.</p></div>`
-    })
+function isGmailConfigured() {
+  const user = clean(process.env.GMAIL_USER || process.env.ADMIN_EMAIL, 254);
+  const pass = String(process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '').trim();
+  return Boolean(user && pass);
+}
+
+async function sendPasswordResetEmail(toGmail, pin) {
+  const gmailUser = clean(process.env.GMAIL_USER || process.env.ADMIN_EMAIL, 254);
+  const gmailAppPass = String(process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '').trim();
+  const fromName = clean(process.env.GMAIL_FROM_NAME, 120) || 'Vesper Admin';
+  if (!gmailUser || !gmailAppPass) throw new Error('GMAIL_NOT_CONFIGURED');
+  const transporter = nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    auth: {
+      user: gmailUser,
+      pass: gmailAppPass
+    }
   });
-  if (!response.ok) {
-    const detail = await response.text();
-    console.error('[vesper-email] Resend rejected reset mail', response.status, detail);
-    throw new Error('Unable to deliver reset email');
-  }
+  await transporter.sendMail({
+    from: `"${fromName}" <${gmailUser}>`,
+    to: toGmail,
+    subject: 'Your Vesper Admin 6-digit reset PIN',
+    text: `Your Vesper Admin password reset PIN is: ${pin}\n\nThis 6-digit PIN expires in 10 minutes. If you did not request this reset, you can ignore this message.`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#171717"><h2>Vesper Admin</h2><p>Use this 6-digit PIN to reset your administrator password:</p><div style="font-size:32px;letter-spacing:8px;font-weight:700;padding:18px;background:#f4f4f5;border-radius:12px;text-align:center">${pin}</div><p>This PIN expires in 10 minutes. If you did not request this reset, you can safely ignore this message.</p></div>`
+  });
 }
 
 async function bumpRevision(client = pool) {
@@ -269,6 +278,8 @@ async function ensureExtendedSchemaAndSeed() {
     ALTER TABLE remote_themes ADD COLUMN IF NOT EXISTS show_top_sheen BOOLEAN NOT NULL DEFAULT TRUE;
     ALTER TABLE remote_themes ADD COLUMN IF NOT EXISTS is_dynamic BOOLEAN NOT NULL DEFAULT FALSE;
     ALTER TABLE announcements ADD COLUMN IF NOT EXISTS notification_type TEXT NOT NULL DEFAULT 'announcement';
+    UPDATE announcements SET notification_type='theme' WHERE notification_type='announcement' AND title ILIKE 'New Theme:%';
+    UPDATE announcements SET notification_type='update' WHERE notification_type='announcement' AND title ILIKE 'New Update%';
   `);
   const st = await pool.query('SELECT themes_seeded FROM app_state WHERE id=1');
   if (!st.rows[0]?.themes_seeded) {
@@ -323,19 +334,25 @@ const themeJson = (r) => ({
   updatedAt: new Date(r.updated_at).getTime()
 });
 
-const announcementJson = (r) => ({
-  id: r.id,
-  title: r.title,
-  message: r.message,
-  severity: r.severity,
-  type: r.notification_type === 'update' || r.notification_type === 'theme' ? r.notification_type : 'announcement',
-  ctaLabel: r.cta_label,
-  ctaUrl: r.cta_url,
-  dismissible: r.dismissible,
-  active: r.active,
-  createdAt: new Date(r.created_at).getTime(),
-  updatedAt: new Date(r.updated_at).getTime()
-});
+const announcementJson = (r) => {
+  const titleLower = String(r.title || '').toLowerCase();
+  const type = r.notification_type === 'update' || titleLower.startsWith('new update')
+    ? 'update'
+    : (r.notification_type === 'theme' || titleLower.startsWith('new theme:') ? 'theme' : 'announcement');
+  return {
+    id: r.id,
+    title: r.title,
+    message: r.message,
+    severity: r.severity,
+    type,
+    ctaLabel: r.cta_label,
+    ctaUrl: r.cta_url,
+    dismissible: r.dismissible,
+    active: r.active,
+    createdAt: new Date(r.created_at).getTime(),
+    updatedAt: new Date(r.updated_at).getTime()
+  };
+};
 
 const linksJson = (r) => ({
   rateAppUrl: r.rate_app_url,
@@ -362,7 +379,8 @@ app.get('/api/status', async (c) => {
     service: 'vesper-api',
     storage: 'neon',
     firebaseRtdbConfigured: firebaseRtdbConfigured(),
-    resendConfigured: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL),
+    gmailConfigured: isGmailConfigured(),
+    resendConfigured: isGmailConfigured(),
     revision: Number(s.rows[0]?.revision || 1)
   }, 'Service operational');
 });
@@ -567,7 +585,8 @@ app.get('/api/v1/admin/auth/status', async (c) => {
     storage: 'neon',
     firebaseRtdbConfigured: firebaseRtdbConfigured(),
     rtdbUrl: clean(process.env.FIREBASE_DATABASE_URL, 512),
-    resendConfigured: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL)
+    gmailConfigured: isGmailConfigured(),
+    resendConfigured: isGmailConfigured()
   });
 });
 
@@ -645,12 +664,16 @@ const forgotHandler = async (c, envelope) => {
   const b = await getBody(c);
   const email = clean(b.email, 254).toLowerCase();
   if (!email.includes('@')) {
-    const msg = 'Enter a valid email address';
+    const msg = 'Enter a valid Gmail address';
     return envelope ? errEnvelope(c, 400, 'VALIDATION_ERROR', msg) : json(c, { error: msg }, 400);
+  }
+  if (!isGmailConfigured()) {
+    const msg = 'Gmail SMTP is not configured on the server. Set GMAIL_USER and GMAIL_APP_PASSWORD (Google App Password).';
+    return envelope ? errEnvelope(c, 503, 'GMAIL_NOT_CONFIGURED', msg) : json(c, { error: msg }, 503);
   }
   const r = await pool.query('SELECT id FROM admin_users WHERE lower(username)=lower($1) AND active=true LIMIT 1', [email]);
   if (!r.rowCount) {
-    return envelope ? okEnvelope(c, { ok: true }, 'If registered, a PIN has been sent.') : json(c, { ok: true });
+    return envelope ? okEnvelope(c, { ok: true }, 'If registered, a 6-digit PIN has been sent to your Gmail.') : json(c, { ok: true });
   }
   const pin = String(randomInt(100000, 1000000));
   await pool.query('DELETE FROM admin_password_resets WHERE admin_id=$1', [r.rows[0].id]);
@@ -659,11 +682,14 @@ const forgotHandler = async (c, envelope) => {
     await sendPasswordResetEmail(email, pin);
   } catch (e) {
     await pool.query('DELETE FROM admin_password_resets WHERE admin_id=$1', [r.rows[0].id]);
-    console.error('[vesper-reset]', e);
-    const msg = 'Password reset email is temporarily unavailable';
-    return envelope ? errEnvelope(c, 503, 'EMAIL_UNAVAILABLE', msg) : json(c, { error: msg }, 503);
+    const errMsg = e?.message || 'SMTP error';
+    console.error('[vesper-gmail-reset]', errMsg);
+    const msg = errMsg === 'GMAIL_NOT_CONFIGURED'
+      ? 'Gmail SMTP is not configured on the server. Set GMAIL_USER and GMAIL_APP_PASSWORD (Google App Password).'
+      : 'Unable to send 6-digit PIN via Gmail. Verify GMAIL_USER and GMAIL_APP_PASSWORD on the server.';
+    return envelope ? errEnvelope(c, 503, 'GMAIL_UNAVAILABLE', msg) : json(c, { error: msg }, 503);
   }
-  return envelope ? okEnvelope(c, { ok: true }, 'If registered, a PIN has been sent.') : json(c, { ok: true });
+  return envelope ? okEnvelope(c, { ok: true }, 'If registered, a 6-digit PIN has been sent to your Gmail.') : json(c, { ok: true });
 };
 app.post('/api/v1/admin/auth/password-reset/request', (c) => forgotHandler(c, false));
 app.post('/api/admin/forgot-password', (c) => forgotHandler(c, true));
@@ -840,7 +866,8 @@ app.get('/api/v1/admin/overview', auth, async (c) => {
     storage: 'neon',
     firebaseRtdbConfigured: firebaseRtdbConfigured(),
     rtdbUrl: clean(process.env.FIREBASE_DATABASE_URL, 512),
-    resendConfigured: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL),
+    gmailConfigured: isGmailConfigured(),
+    resendConfigured: isGmailConfigured(),
     updateConfig: updateJson(u.rows[0]),
     remoteThemes: t.rows.map(themeJson),
     announcements: a.rows.map(announcementJson),
@@ -1011,20 +1038,32 @@ const createThemeHandler = async (c, envelope) => {
     `INSERT INTO remote_themes(slug,name,subtitle,bg_top,bg_mid,bg_bottom,card_surface,solid_surface,accent,accent_secondary,is_full_solid,is_glass,show_top_sheen,is_dynamic,enabled,sort_order) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
     [slug, clean(b.name, 120), clean(b.subtitle, 240), clean(b.bgTop, 9), clean(b.bgMid, 9), clean(b.bgBottom, 9), clean(b.cardSurface, 9), clean(b.solidSurface, 9), clean(b.accent, 9), clean(b.accentSecondary, 9), isFullSolid, isGlass, showTopSheen, isDynamic, enabled, asInt(b.sortOrder)]
   );
+  let push = { sent: false, reason: enabled ? 'Push not attempted' : 'Theme saved as draft' };
   if (enabled) {
     const themeTitle = `New Theme: ${clean(b.name, 120)}`;
     const themeMsg = clean(b.subtitle, 240) || 'Try this new look in Settings → Theme & Appearance';
-    const ann = await pool.query(
-      `INSERT INTO announcements(title,message,severity,notification_type,cta_label,cta_url,dismissible,active) VALUES($1,$2,'info','theme','','',true,true) RETURNING id`,
-      [themeTitle, themeMsg]
+    const existingAnn = await pool.query(
+      `SELECT id FROM announcements WHERE active=true AND lower(title)=lower($1) LIMIT 1`,
+      [themeTitle]
     );
+    const ann = existingAnn.rowCount
+      ? await pool.query(
+          `UPDATE announcements SET message=$1, notification_type='theme', cta_label='Try', updated_at=now() WHERE id=$2 RETURNING id`,
+          [themeMsg, existingAnn.rows[0].id]
+        )
+      : await pool.query(
+          `INSERT INTO announcements(title,message,severity,notification_type,cta_label,cta_url,dismissible,active) VALUES($1,$2,'info','theme','Try','',true,true) RETURNING id`,
+          [themeTitle, themeMsg]
+        );
     try {
-      await sendFcmPayload({ topic: 'vesper_all', data: { type: 'theme', announcementId: String(ann.rows[0].id), title: themeTitle, message: themeMsg, severity: 'info' } });
-    } catch {}
+      push = await sendFcmPayload({ topic: 'vesper_all', data: { type: 'theme', announcementId: String(ann.rows[0].id), title: themeTitle, message: themeMsg, severity: 'info', ctaLabel: 'Try' } });
+    } catch (e) {
+      push = { sent: false, error: e?.message || 'FCM send failed' };
+    }
   }
   const revision = await bumpRevision();
   await audit(c.get('admin').admin_id, 'theme.created', `Created theme ${clean(b.name, 120)}`, c, 'remote_theme', r.rows[0].id);
-  const payload = { ok: true, id: r.rows[0].id, revision, published: Boolean(r.rows[0].enabled), theme: themeJson(r.rows[0]) };
+  const payload = { ok: true, id: r.rows[0].id, revision, published: Boolean(r.rows[0].enabled), push, theme: themeJson(r.rows[0]) };
   return envelope ? okEnvelope(c, payload, 'Theme created', 201) : json(c, payload, 201);
 };
 app.post('/api/v1/admin/themes', auth, (c) => createThemeHandler(c, false));
@@ -1052,20 +1091,32 @@ const updateThemeHandler = async (c, envelope) => {
     [slug, clean(b.name, 120), clean(b.subtitle, 240), clean(b.bgTop, 9), clean(b.bgMid, 9), clean(b.bgBottom, 9), clean(b.cardSurface, 9), clean(b.solidSurface, 9), clean(b.accent, 9), clean(b.accentSecondary, 9), isFullSolid, isGlass, showTopSheen, isDynamic, enabled, asInt(b.sortOrder), idFrom(c)]
   );
   if (!r.rowCount) return envelope ? errEnvelope(c, 404, 'NOT_FOUND', 'Theme not found') : json(c, { error: 'Theme not found' }, 404);
+  let push = { sent: false, reason: 'No new publish event' };
   if (!wasEnabled && enabled) {
     const themeTitle = `New Theme: ${clean(b.name, 120)}`;
     const themeMsg = clean(b.subtitle, 240) || 'Try this new look in Settings → Theme & Appearance';
-    const ann = await pool.query(
-      `INSERT INTO announcements(title,message,severity,notification_type,cta_label,cta_url,dismissible,active) VALUES($1,$2,'info','theme','','',true,true) RETURNING id`,
-      [themeTitle, themeMsg]
+    const existingAnn = await pool.query(
+      `SELECT id FROM announcements WHERE active=true AND lower(title)=lower($1) LIMIT 1`,
+      [themeTitle]
     );
+    const ann = existingAnn.rowCount
+      ? await pool.query(
+          `UPDATE announcements SET message=$1, notification_type='theme', cta_label='Try', updated_at=now() WHERE id=$2 RETURNING id`,
+          [themeMsg, existingAnn.rows[0].id]
+        )
+      : await pool.query(
+          `INSERT INTO announcements(title,message,severity,notification_type,cta_label,cta_url,dismissible,active) VALUES($1,$2,'info','theme','Try','',true,true) RETURNING id`,
+          [themeTitle, themeMsg]
+        );
     try {
-      await sendFcmPayload({ topic: 'vesper_all', data: { type: 'theme', announcementId: String(ann.rows[0].id), title: themeTitle, message: themeMsg, severity: 'info' } });
-    } catch {}
+      push = await sendFcmPayload({ topic: 'vesper_all', data: { type: 'theme', announcementId: String(ann.rows[0].id), title: themeTitle, message: themeMsg, severity: 'info', ctaLabel: 'Try' } });
+    } catch (e) {
+      push = { sent: false, error: e?.message || 'FCM send failed' };
+    }
   }
   const revision = await bumpRevision();
   await audit(c.get('admin').admin_id, 'theme.updated', `Updated theme ${idFrom(c)}`, c, 'remote_theme', idFrom(c));
-  const payload = { ok: true, id: r.rows[0].id, revision, published: Boolean(r.rows[0].enabled), theme: themeJson(r.rows[0]) };
+  const payload = { ok: true, id: r.rows[0].id, revision, published: Boolean(r.rows[0].enabled), push, theme: themeJson(r.rows[0]) };
   return envelope ? okEnvelope(c, payload, 'Theme updated') : json(c, payload);
 };
 app.put('/api/v1/admin/themes/:id', auth, (c) => updateThemeHandler(c, false));
@@ -1077,21 +1128,33 @@ app.post('/api/admin/themes/:id/publish', auth, async (c) => {
   const wasEnabled = Boolean(prevRes.rows[0]?.enabled);
   const r = await pool.query('UPDATE remote_themes SET enabled=true,updated_at=now() WHERE id=$1 RETURNING *', [idFrom(c)]);
   if (!r.rowCount) return errEnvelope(c, 404, 'NOT_FOUND', 'Theme not found');
+  let push = { sent: false, reason: wasEnabled ? 'Already published' : 'Push not attempted' };
   if (!wasEnabled) {
     const row = r.rows[0];
     const themeTitle = `New Theme: ${row.name}`;
     const themeMsg = row.subtitle || 'Try this new look in Settings → Theme & Appearance';
-    const ann = await pool.query(
-      `INSERT INTO announcements(title,message,severity,notification_type,cta_label,cta_url,dismissible,active) VALUES($1,$2,'info','theme','','',true,true) RETURNING id`,
-      [themeTitle, themeMsg]
+    const existingAnn = await pool.query(
+      `SELECT id FROM announcements WHERE active=true AND lower(title)=lower($1) LIMIT 1`,
+      [themeTitle]
     );
+    const ann = existingAnn.rowCount
+      ? await pool.query(
+          `UPDATE announcements SET message=$1, notification_type='theme', cta_label='Try', updated_at=now() WHERE id=$2 RETURNING id`,
+          [themeMsg, existingAnn.rows[0].id]
+        )
+      : await pool.query(
+          `INSERT INTO announcements(title,message,severity,notification_type,cta_label,cta_url,dismissible,active) VALUES($1,$2,'info','theme','Try','',true,true) RETURNING id`,
+          [themeTitle, themeMsg]
+        );
     try {
-      await sendFcmPayload({ topic: 'vesper_all', data: { type: 'theme', announcementId: String(ann.rows[0].id), title: themeTitle, message: themeMsg, severity: 'info' } });
-    } catch {}
+      push = await sendFcmPayload({ topic: 'vesper_all', data: { type: 'theme', announcementId: String(ann.rows[0].id), title: themeTitle, message: themeMsg, severity: 'info', ctaLabel: 'Try' } });
+    } catch (e) {
+      push = { sent: false, error: e?.message || 'FCM send failed' };
+    }
   }
   const revision = await bumpRevision();
   await audit(c.get('admin').admin_id, 'theme.published', `Published theme ${idFrom(c)}`, c, 'remote_theme', idFrom(c));
-  return okEnvelope(c, { revision, published: true, theme: themeJson(r.rows[0]) }, 'Theme published');
+  return okEnvelope(c, { revision, published: true, push, theme: themeJson(r.rows[0]) }, 'Theme published');
 });
 
 app.post('/api/admin/themes/:id/unpublish', auth, async (c) => {

@@ -309,8 +309,12 @@ private fun VesperMusicAppRoot(
     LaunchedEffect(pendingIntent) {
         val intent = pendingIntent ?: return@LaunchedEffect
         val openNotifs = intent.getBooleanExtra(VesperNotificationHelper.EXTRA_OPEN_NOTIFICATIONS, false)
+        val openSettings = intent.getBooleanExtra(VesperNotificationHelper.EXTRA_OPEN_SETTINGS, false)
         val checkUpdate = intent.getBooleanExtra(VesperNotificationHelper.EXTRA_CHECK_UPDATE, false)
-        if (openNotifs) {
+        if (openSettings) {
+            activeScreen = ActiveScreen.SETTINGS
+            intent.removeExtra(VesperNotificationHelper.EXTRA_OPEN_SETTINGS)
+        } else if (openNotifs) {
             activeScreen = ActiveScreen.NOTIFICATIONS
             intent.removeExtra(VesperNotificationHelper.EXTRA_OPEN_NOTIFICATIONS)
         }
@@ -511,6 +515,7 @@ private fun VesperMusicAppRoot(
                             manualUpdateDialogRequested = true
                             syncWithServer()
                         },
+                        onOpenThemeSettings = { activeScreen = ActiveScreen.SETTINGS },
                         onBack = { activeScreen = ActiveScreen.LIBRARY }
                     )
                 }
@@ -806,6 +811,31 @@ private fun VesperMusicAppRoot(
                     },
                     onToggleFavorite = { toggleFavorite(sheetTrack.id) },
                     onAddToPlaylist = { playlistTargetTrack = sheetTrack },
+                    onShareSong = {
+                        val audioShare = Intent(Intent.ACTION_SEND).apply {
+                            type = sheetTrack.mimeType.ifBlank { "audio/*" }
+                            putExtra(Intent.EXTRA_STREAM, sheetTrack.contentUri)
+                            putExtra(Intent.EXTRA_SUBJECT, sheetTrack.title)
+                            putExtra(Intent.EXTRA_TEXT, "${sheetTrack.title} - ${sheetTrack.artist}")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        val launched = runCatching {
+                            context.startActivity(Intent.createChooser(audioShare, "Share ${sheetTrack.title}"))
+                            true
+                        }.getOrDefault(false)
+                        if (!launched) {
+                            val textShare = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, sheetTrack.title)
+                                putExtra(Intent.EXTRA_TEXT, "${sheetTrack.title} - ${sheetTrack.artist}")
+                            }
+                            runCatching {
+                                context.startActivity(Intent.createChooser(textShare, "Share ${sheetTrack.title}"))
+                            }.onFailure {
+                                Toast.makeText(context, "Unable to share this song", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
                     onEditSong = { editTargetTrack = sheetTrack },
                     onAudioDetails = { detailsTargetTrack = sheetTrack },
                     onRemoveSong = {
