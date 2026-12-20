@@ -58,6 +58,7 @@ fun UpdatesTab(
     var minCode by remember(config) { mutableStateOf(config.minSupportedVersionCode.toString()) }
     var apkUrl by remember(config) { mutableStateOf(config.apkDownloadUrl) }
     var sha256 by remember(config) { mutableStateOf(config.apkSha256) }
+    var signerSha256 by remember(config) { mutableStateOf(config.expectedSignerSha256) }
     var dialogTitle by remember(config) { mutableStateOf(config.updateDialogTitle) }
     var dialogMessage by remember(config) { mutableStateOf(config.updateDialogMessage) }
     var changelog by remember(config) { mutableStateOf(config.changelog) }
@@ -265,11 +266,28 @@ fun UpdatesTab(
                 OutlinedTextField(
                     value = sha256,
                     onValueChange = { sha256 = it },
-                    label = { Text("APK SHA-256 Checksum (optional)") },
+                    label = { Text("APK File SHA-256 Checksum (optional)") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = adminTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = signerSha256,
+                    onValueChange = { signerSha256 = it },
+                    label = { Text("App Signature SHA-256 (Signing Cert)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = adminTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text(
+                    text = "Update this fingerprint only when migrating the Vesper Music signing certificate. Accepts sha256:, colons, or 64 hex chars.",
+                    color = AdminColors.TextSecondary,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp
                 )
 
                 OutlinedTextField(
@@ -291,6 +309,12 @@ fun UpdatesTab(
                         val lCode = latestCode.toIntOrNull()?.coerceAtLeast(1) ?: 2
                         val rawMin = minCode.toIntOrNull()?.coerceIn(1, lCode) ?: lCode
                         val mCode = if (updateEnabled && forceUpdate) lCode else rawMin
+                        val normalizedSigner = signerSha256
+                            .trim()
+                            .replace(Regex("^sha256:", RegexOption.IGNORE_CASE), "")
+                            .replace(":", "")
+                            .replace(" ", "")
+                            .lowercase()
                         onSaveUpdate(
                             AdminUpdateConfig(
                                 updateEnabled = updateEnabled,
@@ -300,6 +324,7 @@ fun UpdatesTab(
                                 minSupportedVersionCode = mCode,
                                 apkDownloadUrl = apkUrl.trim(),
                                 apkSha256 = sha256.trim(),
+                                expectedSignerSha256 = normalizedSigner,
                                 changelog = changelog.trim(),
                                 updateDialogTitle = dialogTitle.trim()
                                     .ifBlank { "New Update" },

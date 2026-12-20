@@ -292,6 +292,7 @@ async function ensureExtendedSchemaAndSeed() {
   if (schemaChecked) return;
   await pool.query(`
     ALTER TABLE app_state ADD COLUMN IF NOT EXISTS themes_seeded BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE update_config ADD COLUMN IF NOT EXISTS expected_signer_sha256 TEXT NOT NULL DEFAULT 'a9b3997b1221720671117c6e07a94c88f7ac9c2a513cfa973c45bce8852088f3';
     ALTER TABLE remote_themes ADD COLUMN IF NOT EXISTS is_glass BOOLEAN NOT NULL DEFAULT FALSE;
     ALTER TABLE remote_themes ADD COLUMN IF NOT EXISTS show_top_sheen BOOLEAN NOT NULL DEFAULT TRUE;
     ALTER TABLE remote_themes ADD COLUMN IF NOT EXISTS is_dynamic BOOLEAN NOT NULL DEFAULT FALSE;
@@ -325,6 +326,7 @@ const updateJson = (r) => ({
   apkDownloadUrl: r.apk_download_url,
   apkUrl: r.apk_download_url,
   apkSha256: r.apk_sha256,
+  expectedSignerSha256: r.expected_signer_sha256 !== undefined && r.expected_signer_sha256 !== null ? String(r.expected_signer_sha256) : 'a9b3997b1221720671117c6e07a94c88f7ac9c2a513cfa973c45bce8852088f3',
   changelog: r.changelog,
   updateDialogTitle: r.update_dialog_title || 'A new release of Vesper Music is ready to download & install.',
   dialogTitle: r.update_dialog_title || 'A new release of Vesper Music is ready to download & install.',
@@ -931,12 +933,24 @@ const saveUpdateHandler = async (c, envelope) => {
   const minSupportedVersionCode = Math.max(1, asInt(b.minSupportedVersionCode, forceUpdate ? latestVersionCode : 1));
   const apkDownloadUrl = clean(b.apkDownloadUrl ?? b.apkUrl, 2048);
   const apkSha256 = clean(b.apkSha256, 64);
+  const normalizeSha256 = (val) => String(val ?? '').trim().replace(/^sha256:/i, '').replace(/[:\s]/g, '').toLowerCase();
   const changelog = clean(b.changelog, 5000);
   const updateDialogTitle = clean(b.updateDialogTitle ?? b.dialogTitle, 180) || 'A new release of Vesper Music is ready to download & install.';
   const updateDialogMessage = clean(b.updateDialogMessage ?? b.dialogMessage, 500) || 'An updated version is available. Download it to get the latest improvements.';
 
   const fail = (status, code, msg) => (envelope ? errEnvelope(c, status, code, msg) : json(c, { error: msg }, status));
   if (apkSha256 && !/^[a-f0-9]{64}$/i.test(apkSha256)) return fail(400, 'VALIDATION_ERROR', 'APK SHA-256 must be 64 hexadecimal characters');
+  await ensureExtendedSchemaAndSeed();
+  let expectedSignerSha256;
+  if (b.expectedSignerSha256 !== undefined) {
+    expectedSignerSha256 = normalizeSha256(b.expectedSignerSha256);
+    if (expectedSignerSha256 && !/^[a-f0-9]{64}$/i.test(expectedSignerSha256)) {
+      return fail(400, 'VALIDATION_ERROR', 'App signature SHA-256 must be 64 hexadecimal characters');
+    }
+  } else {
+    const curRow = await pool.query('SELECT expected_signer_sha256 FROM update_config WHERE id=1');
+    expectedSignerSha256 = curRow.rows[0]?.expected_signer_sha256 ?? 'a9b3997b1221720671117c6e07a94c88f7ac9c2a513cfa973c45bce8852088f3';
+  }
   if (apkDownloadUrl) {
     try {
       const parsed = new URL(apkDownloadUrl);
@@ -949,10 +963,9 @@ const saveUpdateHandler = async (c, envelope) => {
   if (forceUpdate && !updateEnabled) return fail(400, 'VALIDATION_ERROR', 'Enable the update prompt before enabling Force Update');
   if (minSupportedVersionCode > latestVersionCode) return fail(400, 'VALIDATION_ERROR', 'Minimum supported build cannot be higher than the latest build');
 
-  await ensureExtendedSchemaAndSeed();
   await pool.query(
-    `UPDATE update_config SET update_enabled=$1,force_update=$2,latest_version_code=$3,latest_version_name=$4,min_supported_version_code=$5,apk_download_url=$6,apk_sha256=$7,changelog=$8,update_dialog_title=$9,update_dialog_message=$10,updated_by=$11,updated_at=now() WHERE id=1`,
-    [updateEnabled, forceUpdate, latestVersionCode, latestVersionName, minSupportedVersionCode, apkDownloadUrl, apkSha256, changelog, updateDialogTitle, updateDialogMessage, c.get('admin').admin_id]
+    `UPDATE update_config SET update_enabled=$1,force_update=$2,latest_version_code=$3,latest_version_name=$4,min_supported_version_code=$5,apk_download_url=$6,apk_sha256=$7,expected_signer_sha256=$8,changelog=$9,update_dialog_title=$10,update_dialog_message=$11,updated_by=$12,updated_at=now() WHERE id=1`,
+    [updateEnabled, forceUpdate, latestVersionCode, latestVersionName, minSupportedVersionCode, apkDownloadUrl, apkSha256, expectedSignerSha256, changelog, updateDialogTitle, updateDialogMessage, c.get('admin').admin_id]
   );
   if (updateEnabled && apkDownloadUrl) {
     const existing = await pool.query(

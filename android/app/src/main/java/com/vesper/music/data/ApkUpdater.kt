@@ -2,10 +2,12 @@ package com.vesper.music.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import com.vesper.music.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -98,7 +100,8 @@ object ApkUpdater {
     suspend fun downloadAndAutoInstall(
         context: Context,
         downloadUrl: String,
-        expectedSha256: String = ""
+        expectedSha256: String = "",
+        expectedSignerSha256: String = BuildConfig.EXPECTED_SIGNING_SHA256
     ) = withContext(Dispatchers.IO) {
         val candidates = buildCandidateUrls(downloadUrl)
         if (candidates.isEmpty()) {
@@ -218,9 +221,22 @@ object ApkUpdater {
 
                 if (digest != null) {
                     val actualHex = digest.digest().joinToString("") { "%02x".format(it) }
-                    if (!actualHex.equals(expectedSha256.trim(), ignoreCase = true)) {
+                    if (!actualHex.equals(normalizeSha256(expectedSha256), ignoreCase = true)) {
                         outFile.delete()
                         _state.value = ApkDownloadState.Failed("Security check failed: APK SHA-256 mismatch.")
+                        return@withContext
+                    }
+                }
+
+                val normalizedExpectedSigner = normalizeSha256(expectedSignerSha256)
+                if (normalizedExpectedSigner.matches(Regex("^[a-f0-9]{64}$"))) {
+                    val signerDigests = getApkSigningSha256s(context, outFile)
+                    if (signerDigests.isEmpty() || signerDigests.none { it.equals(normalizedExpectedSigner, ignoreCase = true) }) {
+                        val foundPrefix = signerDigests.firstOrNull()?.take(12) ?: "unavailable"
+                        outFile.delete()
+                        _state.value = ApkDownloadState.Failed(
+                            "Security check failed: App signature mismatch (expected ${normalizedExpectedSigner.take(12)}…, got $foundPrefix…). Update App Signature SHA-256 in Vesper Admin if rotating keys."
+                        )
                         return@withContext
                     }
                 }
@@ -313,5 +329,37 @@ object ApkUpdater {
             }
         }
         throw IllegalStateException("Too many redirects while downloading APK")
+    }
+
+    private fun normalizeSha256(raw: String): String {
+        return raw.trim()
+            .replace(Regex("^sha256:", RegexOption.IGNORE_CASE), "")
+            .replace(":", "")
+            .replace(" ", "")
+            .lowercase()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getApkSigningSha256s(context: Context, apkFile: File): List<String> {
+        return runCatching {
+            val pm = context.packageManager
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
+            val pkgInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, flags) ?: return emptyList()
+            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val info = pkgInfo.signingInfo ?: return emptyList()
+                if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory
+            } else {
+                pkgInfo.signatures
+            } ?: return emptyList()
+            val md = MessageDigest.getInstance("SHA-256")
+            signatures.map { sig ->
+                md.reset()
+                md.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+            }
+        }.getOrDefault(emptyList())
     }
 }

@@ -7,6 +7,7 @@ export interface UpdateConfig {
   minSupportedVersionCode: number;
   apkDownloadUrl: string;
   apkSha256: string;
+  expectedSignerSha256: string;
   changelog: string;
   updateDialogTitle: string;
   updateDialogMessage: string;

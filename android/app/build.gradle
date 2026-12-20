@@ -75,9 +75,29 @@ android {
 
         buildConfigField 'int', 'APP_VERSION_CODE', "${versionCode}"
         buildConfigField 'String', 'APP_VERSION_NAME', "\"${versionName}\""
+        buildConfigField 'String', 'EXPECTED_SIGNING_SHA256', '"a9b3997b1221720671117c6e07a94c88f7ac9c2a513cfa973c45bce8852088f3"'
 
         vectorDrawables {
             useSupportLibrary true
+        }
+    }
+
+    def releaseKeystorePath = System.getenv('VESPER_KEYSTORE_PATH')
+    def releaseKeystoreFile = releaseKeystorePath ? file(releaseKeystorePath) : null
+    def hasReleaseKeystore = releaseKeystoreFile != null &&
+        releaseKeystoreFile.exists() &&
+        System.getenv('VESPER_KEYSTORE_PASSWORD') &&
+        System.getenv('VESPER_KEY_ALIAS') &&
+        System.getenv('VESPER_KEY_PASSWORD')
+
+    signingConfigs {
+        release {
+            if (hasReleaseKeystore) {
+                storeFile releaseKeystoreFile
+                storePassword System.getenv('VESPER_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('VESPER_KEY_ALIAS')
+                keyPassword System.getenv('VESPER_KEY_PASSWORD')
+            }
         }
     }
 
@@ -86,7 +106,7 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.debug
+            signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
         }
         debug {
             minifyEnabled false

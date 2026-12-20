@@ -957,7 +957,9 @@ private fun VesperMusicAppRoot(
                             ApkUpdater.downloadAndAutoInstall(
                                 context = context,
                                 downloadUrl = activeGateInfo.apkDownloadUrl,
-                                expectedSha256 = activeGateInfo.apkSha256
+                                expectedSha256 = activeGateInfo.apkSha256,
+                                expectedSignerSha256 = activeGateInfo.expectedSignerSha256
+                                    .ifBlank { BuildConfig.EXPECTED_SIGNING_SHA256 }
                             )
                         }
                     },

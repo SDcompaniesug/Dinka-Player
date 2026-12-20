@@ -46,6 +46,9 @@ export const DEFAULT_UPDATE_TITLE =
 export const DEFAULT_UPDATE_MESSAGE =
   'An updated version is available. Download it to get the latest improvements.';
 
+export const DEFAULT_USER_SIGNING_SHA256 =
+  'a9b3997b1221720671117c6e07a94c88f7ac9c2a513cfa973c45bce8852088f3';
+
 const DEFAULT_UPDATE_CONFIG: UpdateConfig = {
   id: 1,
   updateEnabled: false,
@@ -55,6 +58,7 @@ const DEFAULT_UPDATE_CONFIG: UpdateConfig = {
   minSupportedVersionCode: 2,
   apkDownloadUrl: '',
   apkSha256: '',
+  expectedSignerSha256: DEFAULT_USER_SIGNING_SHA256,
   changelog: 'Initial release of Vesper Music 2.0.0.',
   updateDialogTitle: DEFAULT_UPDATE_TITLE,
   updateDialogMessage: DEFAULT_UPDATE_MESSAGE,
@@ -407,6 +411,7 @@ export class VesperBackendStore {
         min_supported_version_code INTEGER NOT NULL DEFAULT 2,
         apk_download_url TEXT NOT NULL DEFAULT '',
         apk_sha256 TEXT NOT NULL DEFAULT '',
+        expected_signer_sha256 TEXT NOT NULL DEFAULT 'a9b3997b1221720671117c6e07a94c88f7ac9c2a513cfa973c45bce8852088f3',
         changelog TEXT NOT NULL DEFAULT '',
         update_dialog_title TEXT NOT NULL DEFAULT 'A new release of Vesper Music is ready to download & install.',
         update_dialog_message TEXT NOT NULL DEFAULT 'An updated version is available. Download it to get the latest improvements.',
@@ -523,6 +528,8 @@ export class VesperBackendStore {
         ADD COLUMN IF NOT EXISTS update_dialog_title TEXT NOT NULL DEFAULT 'A new release of Vesper Music is ready to download & install.';
       ALTER TABLE update_config
         ADD COLUMN IF NOT EXISTS update_dialog_message TEXT NOT NULL DEFAULT 'An updated version is available. Download it to get the latest improvements.';
+      ALTER TABLE update_config
+        ADD COLUMN IF NOT EXISTS expected_signer_sha256 TEXT NOT NULL DEFAULT 'a9b3997b1221720671117c6e07a94c88f7ac9c2a513cfa973c45bce8852088f3';
       ALTER TABLE audit_logs
         ADD COLUMN IF NOT EXISTS resource_type TEXT NOT NULL DEFAULT '';
       ALTER TABLE audit_logs
@@ -558,9 +565,9 @@ export class VesperBackendStore {
     await pool.query(
       `INSERT INTO update_config (
         id, update_enabled, force_update, latest_version_code, latest_version_name,
-        min_supported_version_code, apk_download_url, apk_sha256, changelog,
+        min_supported_version_code, apk_download_url, apk_sha256, expected_signer_sha256, changelog,
         update_dialog_title, update_dialog_message
-      ) VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      ) VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
       ON CONFLICT (id) DO NOTHING`,
       [
         DEFAULT_UPDATE_CONFIG.updateEnabled,
@@ -570,6 +577,7 @@ export class VesperBackendStore {
         DEFAULT_UPDATE_CONFIG.minSupportedVersionCode,
         DEFAULT_UPDATE_CONFIG.apkDownloadUrl,
         DEFAULT_UPDATE_CONFIG.apkSha256,
+        DEFAULT_UPDATE_CONFIG.expectedSignerSha256,
         DEFAULT_UPDATE_CONFIG.changelog,
         DEFAULT_UPDATE_CONFIG.updateDialogTitle,
         DEFAULT_UPDATE_CONFIG.updateDialogMessage,
@@ -665,6 +673,8 @@ export class VesperBackendStore {
           updateConfig: {
             ...DEFAULT_UPDATE_CONFIG,
             ...(parsed.updateConfig || {}),
+            expectedSignerSha256:
+              parsed.updateConfig?.expectedSignerSha256 ?? DEFAULT_USER_SIGNING_SHA256,
             updateDialogTitle:
               parsed.updateConfig?.updateDialogTitle || DEFAULT_UPDATE_TITLE,
             updateDialogMessage:
@@ -1471,6 +1481,7 @@ export class VesperBackendStore {
       minSupportedVersionCode: cfg.minSupportedVersionCode,
       apkDownloadUrl: cfg.apkDownloadUrl,
       apkSha256: cfg.apkSha256,
+      expectedSignerSha256: cfg.expectedSignerSha256,
       changelog: cfg.changelog,
       updateDialogTitle: cfg.updateDialogTitle || DEFAULT_UPDATE_TITLE,
       updateDialogMessage: cfg.updateDialogMessage || DEFAULT_UPDATE_MESSAGE,
@@ -1481,9 +1492,9 @@ export class VesperBackendStore {
         `UPDATE update_config
          SET update_enabled = $1, force_update = $2, latest_version_code = $3,
              latest_version_name = $4, min_supported_version_code = $5,
-             apk_download_url = $6, apk_sha256 = $7, changelog = $8,
-             update_dialog_title = $9, update_dialog_message = $10,
-             updated_by = $11, updated_at = now()
+             apk_download_url = $6, apk_sha256 = $7, expected_signer_sha256 = $8,
+             changelog = $9, update_dialog_title = $10, update_dialog_message = $11,
+             updated_by = $12, updated_at = now()
          WHERE id = 1`,
         [
           next.updateEnabled,
@@ -1493,6 +1504,7 @@ export class VesperBackendStore {
           next.minSupportedVersionCode,
           next.apkDownloadUrl,
           next.apkSha256,
+          next.expectedSignerSha256,
           next.changelog,
           next.updateDialogTitle,
           next.updateDialogMessage,
@@ -1544,6 +1556,7 @@ export class VesperBackendStore {
       minSupportedVersionCode: cur.minSupportedVersionCode,
       apkDownloadUrl: cur.apkDownloadUrl,
       apkSha256: cur.apkSha256,
+      expectedSignerSha256: cur.expectedSignerSha256,
       changelog: cur.changelog,
       updateDialogTitle: cur.updateDialogTitle,
       updateDialogMessage: cur.updateDialogMessage,
@@ -1970,6 +1983,11 @@ function mapUpdateRow(r: Record<string, unknown>): UpdateConfig {
     minSupportedVersionCode: Number(r.min_supported_version_code),
     apkDownloadUrl: String(r.apk_download_url || ''),
     apkSha256: String(r.apk_sha256 || ''),
+    expectedSignerSha256: String(
+      r.expected_signer_sha256 !== undefined && r.expected_signer_sha256 !== null
+        ? r.expected_signer_sha256
+        : DEFAULT_USER_SIGNING_SHA256,
+    ),
     changelog: String(r.changelog || ''),
     updateDialogTitle: String(r.update_dialog_title || DEFAULT_UPDATE_TITLE),
     updateDialogMessage: String(r.update_dialog_message || DEFAULT_UPDATE_MESSAGE),

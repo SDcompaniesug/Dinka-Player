@@ -73,8 +73,29 @@ android {
         versionCode 1
         versionName '1.0.0'
 
+        buildConfigField 'String', 'LOCKED_SIGNING_SHA256', '"fa0591cc4c9e4e183d33434a2deb526bfd94b4db5653d22a235e5ec5eb4b6b61"'
+
         vectorDrawables {
             useSupportLibrary true
+        }
+    }
+
+    def releaseKeystorePath = System.getenv('ADMIN_KEYSTORE_PATH')
+    def releaseKeystoreFile = releaseKeystorePath ? file(releaseKeystorePath) : null
+    def hasReleaseKeystore = releaseKeystoreFile != null &&
+        releaseKeystoreFile.exists() &&
+        System.getenv('ADMIN_KEYSTORE_PASSWORD') &&
+        System.getenv('ADMIN_KEY_ALIAS') &&
+        System.getenv('ADMIN_KEY_PASSWORD')
+
+    signingConfigs {
+        release {
+            if (hasReleaseKeystore) {
+                storeFile releaseKeystoreFile
+                storePassword System.getenv('ADMIN_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ADMIN_KEY_ALIAS')
+                keyPassword System.getenv('ADMIN_KEY_PASSWORD')
+            }
         }
     }
 
@@ -83,7 +104,7 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.debug
+            signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
         }
         debug {
             minifyEnabled false

@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS update_config (
   min_supported_version_code INTEGER NOT NULL DEFAULT 2,
   apk_download_url TEXT NOT NULL DEFAULT '',
   apk_sha256 TEXT NOT NULL DEFAULT '',
+  expected_signer_sha256 TEXT NOT NULL DEFAULT 'a9b3997b1221720671117c6e07a94c88f7ac9c2a513cfa973c45bce8852088f3',
   changelog TEXT NOT NULL DEFAULT '',
   updated_by TEXT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()

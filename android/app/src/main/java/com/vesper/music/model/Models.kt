@@ -127,6 +127,7 @@ data class UpdateGateInfo(
     val minSupportedVersionCode: Int = 1,
     val apkDownloadUrl: String = "",
     val apkSha256: String = "",
+    val expectedSignerSha256: String = "",
     val changelog: String = "",
     val updateDialogTitle: String = "A new release of Vesper Music is ready to download & install.",
     val updateDialogMessage: String = "An updated version is available. Download it to get the latest improvements.",

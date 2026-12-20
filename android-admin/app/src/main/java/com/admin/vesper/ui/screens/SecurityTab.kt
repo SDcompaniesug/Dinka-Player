@@ -30,10 +30,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.admin.vesper.BuildConfig
 import com.admin.vesper.R
 import com.admin.vesper.model.AdminAuditLogItem
 import com.admin.vesper.model.BackendConfigState
@@ -120,6 +123,43 @@ fun SecurityTab(
                     if (firebaseRtdbConfigured) "Connected (Live Push)" else "Backend SSE Fallback",
                     if (firebaseRtdbConfigured) AdminColors.MintSuccess else AdminColors.SkyAccent
                 )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AdminColors.ElevatedSurface.copy(alpha = 0.55f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Admin Signature (Permanent)",
+                            color = AdminColors.TextSecondary,
+                            fontSize = 12.sp
+                        )
+                        Text(
+                            text = "LOCKED FOREVER",
+                            color = AdminColors.CopperAccent,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp
+                        )
+                    }
+                    SelectionContainer {
+                        Text(
+                            text = "sha256:${BuildConfig.LOCKED_SIGNING_SHA256}",
+                            color = AdminColors.TextPrimary,
+                            fontSize = 10.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            lineHeight = 14.sp
+                        )
+                    }
+                }
 
                 if (!backendConfig?.firebaseError.isNullOrBlank()) {
                     Text(

@@ -92,8 +92,38 @@ jobs:
           fi
           test -f android/app/google-services.json && echo "android/app/google-services.json is ready"
 
+      - name: Configure release signing keystore (if secrets set)
+        id: signing
+        env:
+          VESPER_KEYSTORE_BASE64: ${{ secrets.VESPER_KEYSTORE_BASE64 }}
+          VESPER_KEYSTORE_PASSWORD: ${{ secrets.VESPER_KEYSTORE_PASSWORD }}
+          VESPER_KEY_ALIAS: ${{ secrets.VESPER_KEY_ALIAS }}
+          VESPER_KEY_PASSWORD: ${{ secrets.VESPER_KEY_PASSWORD }}
+        run: |
+          if [ -n "$VESPER_KEYSTORE_BASE64" ] && [ -n "$VESPER_KEYSTORE_PASSWORD" ] && [ -n "$VESPER_KEY_ALIAS" ] && [ -n "$VESPER_KEY_PASSWORD" ]; then
+            KS_PATH="$RUNNER_TEMP/vesper-release.jks"
+            printf '%s' "$VESPER_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KS_PATH"
+            echo "VESPER_KEYSTORE_PATH=$KS_PATH" >> "$GITHUB_ENV"
+            echo "use_debug=false" >> "$GITHUB_OUTPUT"
+            echo "Release keystore decoded to $KS_PATH"
+          else
+            echo "use_debug=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::VESPER_KEYSTORE_* secrets not configured; reusing cached debug keystore (note: GitHub caches expire after 7 idle days)."
+          fi
+
+      - name: Reuse cached debug keystore
+        if: steps.signing.outputs.use_debug == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: vesper-music-debug-keystore-v1
+
       - name: Build R8 Release APK
         working-directory: android
+        env:
+          VESPER_KEYSTORE_PASSWORD: ${{ secrets.VESPER_KEYSTORE_PASSWORD }}
+          VESPER_KEY_ALIAS: ${{ secrets.VESPER_KEY_ALIAS }}
+          VESPER_KEY_PASSWORD: ${{ secrets.VESPER_KEY_PASSWORD }}
         run: |
           for attempt in 1 2 3; do
             ./gradlew assembleRelease --no-daemon --max-workers=2 && exit 0
@@ -101,6 +131,24 @@ jobs:
             sleep 10
           done
           exit 1
+
+      - name: Verify APK signing certificate SHA-256
+        run: |
+          EXPECTED="a9b3997b1221720671117c6e07a94c88f7ac9c2a513cfa973c45bce8852088f3"
+          APK_FILE=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
+          APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+          ACTUAL=""
+          if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+            ACTUAL=$("$APKSIGNER" verify --print-certs "$APK_FILE" 2>/dev/null | grep -i 'SHA-256 digest:' | head -n 1 | awk -F':' '{print $2}' | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]' || true)
+          fi
+          if [ -z "$ACTUAL" ]; then
+            ACTUAL=$(keytool -printcert -jarfile "$APK_FILE" 2>/dev/null | grep -i 'SHA256:' | head -n 1 | sed 's/.*SHA256://I' | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]' || true)
+          fi
+          echo "Expected signer SHA-256: $EXPECTED"
+          echo "Actual   signer SHA-256: ${ACTUAL:-unknown}"
+          if [ -n "$ACTUAL" ] && [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::warning::APK signer SHA-256 ($ACTUAL) does not match expected ($EXPECTED). Upload your original release keystore to GitHub Secrets (VESPER_KEYSTORE_BASE64, VESPER_KEYSTORE_PASSWORD, VESPER_KEY_ALIAS, VESPER_KEY_PASSWORD) for seamless in-place updates."
+          fi
 
       - name: Print Release APK size
         run: ls -lh android/app/build/outputs/apk/release/*.apk

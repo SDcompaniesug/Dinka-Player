@@ -311,6 +311,7 @@ async function start() {
       apkUrl: upd.apkDownloadUrl,
       apkDownloadUrl: upd.apkDownloadUrl,
       apkSha256: upd.apkSha256,
+      expectedSignerSha256: upd.expectedSignerSha256,
       changelog: upd.changelog,
       dialogTitle: upd.updateDialogTitle,
       updateDialogTitle: upd.updateDialogTitle,
@@ -910,6 +911,17 @@ async function start() {
     const rawApkUrl = clean(b.apkDownloadUrl ?? b.apkUrl, 2048);
     const apkDownloadUrl = safeHttpUrl(rawApkUrl, true, true);
     const apkSha256 = clean(b.apkSha256, 64);
+    const normalizeSha256 = (val: unknown) =>
+      String(val ?? '')
+        .trim()
+        .replace(/^sha256:/i, '')
+        .replace(/[:\s]/g, '')
+        .toLowerCase();
+    const currentSnap = await store.getPublicSnapshot();
+    const expectedSignerSha256 =
+      b.expectedSignerSha256 !== undefined
+        ? normalizeSha256(b.expectedSignerSha256)
+        : currentSnap.updateConfig.expectedSignerSha256;
     const changelog = clean(b.changelog, 5000);
     const updateDialogTitle =
       clean(b.updateDialogTitle ?? b.dialogTitle, 180) || DEFAULT_UPDATE_TITLE;
@@ -923,6 +935,10 @@ async function start() {
 
     if (apkSha256 && !/^[a-f0-9]{64}$/i.test(apkSha256)) {
       fail(400, 'VALIDATION_ERROR', 'APK SHA-256 must be 64 hexadecimal characters');
+      return;
+    }
+    if (expectedSignerSha256 && !/^[a-f0-9]{64}$/i.test(expectedSignerSha256)) {
+      fail(400, 'VALIDATION_ERROR', 'App signature SHA-256 must be 64 hexadecimal characters');
       return;
     }
     if (apkDownloadUrl === null) {
@@ -950,6 +966,7 @@ async function start() {
       minSupportedVersionCode,
       apkDownloadUrl,
       apkSha256,
+      expectedSignerSha256,
       changelog,
       updateDialogTitle,
       updateDialogMessage,

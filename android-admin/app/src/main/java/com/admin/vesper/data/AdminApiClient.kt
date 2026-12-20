@@ -148,6 +148,11 @@ object AdminApiClient {
             minSupportedVersionCode = u.optInt("minSupportedVersionCode", 1),
             apkDownloadUrl = u.optString("apkDownloadUrl", ""),
             apkSha256 = u.optString("apkSha256", ""),
+            expectedSignerSha256 = if (u.has("expectedSignerSha256") && !u.isNull("expectedSignerSha256")) {
+                u.optString("expectedSignerSha256", "")
+            } else {
+                "a9b3997b1221720671117c6e07a94c88f7ac9c2a513cfa973c45bce8852088f3"
+            },
             changelog = u.optString("changelog", ""),
             updateDialogTitle = u.optString("updateDialogTitle")
                 .ifBlank { "A new release of Vesper Music is ready to download & install." },
@@ -280,6 +285,7 @@ object AdminApiClient {
             put("minSupportedVersionCode", cfg.minSupportedVersionCode)
             put("apkDownloadUrl", cfg.apkDownloadUrl)
             put("apkSha256", cfg.apkSha256)
+            put("expectedSignerSha256", cfg.expectedSignerSha256)
             put("changelog", cfg.changelog)
             put("updateDialogTitle", cfg.updateDialogTitle)
             put("updateDialogMessage", cfg.updateDialogMessage)

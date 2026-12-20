@@ -76,6 +76,11 @@ object VesperRemoteClient {
                 minSupportedVersionCode = updObj.optInt("minSupportedVersionCode", 1),
                 apkDownloadUrl = updObj.optString("apkDownloadUrl", ""),
                 apkSha256 = updObj.optString("apkSha256", ""),
+                expectedSignerSha256 = if (updObj.has("expectedSignerSha256") && !updObj.isNull("expectedSignerSha256")) {
+                    updObj.optString("expectedSignerSha256", "")
+                } else {
+                    BuildConfig.EXPECTED_SIGNING_SHA256
+                },
                 changelog = updObj.optString("changelog", ""),
                 updateDialogTitle = updObj.optString("updateDialogTitle")
                     .ifBlank { "A new release of Vesper Music is ready to download & install." },

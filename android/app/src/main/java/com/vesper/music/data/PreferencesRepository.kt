@@ -246,6 +246,7 @@ class PreferencesRepository(private val context: Context) {
             put("minSupportedVersionCode", info.minSupportedVersionCode)
             put("apkDownloadUrl", info.apkDownloadUrl)
             put("apkSha256", info.apkSha256)
+            put("expectedSignerSha256", info.expectedSignerSha256)
             put("changelog", info.changelog)
             put("updateDialogTitle", info.updateDialogTitle)
             put("updateDialogMessage", info.updateDialogMessage)
@@ -290,6 +291,11 @@ class PreferencesRepository(private val context: Context) {
                 minSupportedVersionCode = obj.optInt("minSupportedVersionCode", 1),
                 apkDownloadUrl = obj.optString("apkDownloadUrl", ""),
                 apkSha256 = obj.optString("apkSha256", ""),
+                expectedSignerSha256 = if (obj.has("expectedSignerSha256") && !obj.isNull("expectedSignerSha256")) {
+                    obj.optString("expectedSignerSha256", "")
+                } else {
+                    BuildConfig.EXPECTED_SIGNING_SHA256
+                },
                 changelog = obj.optString("changelog", ""),
                 updateDialogTitle = obj.optString("updateDialogTitle")
                     .ifBlank { "A new release of Vesper Music is ready to download & install." },
